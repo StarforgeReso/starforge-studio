@@ -1,0 +1,1749 @@
+{
+  "muscle_groups_count": 54,
+  "muscle_tracks_total": 95,
+  "muscle_max_error": 1.0311603546142578e-05,
+  "secondary_max_error": 3.635883331298828e-06,
+  "muscles": [
+    {
+      "group": 7,
+      "id_words": [
+        389632472,
+        3262168399,
+        350270123,
+        1026309277,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 112,
+          "muscle_name": "Left Ring 3 Stretched",
+          "max_error": 5.245208740234375e-06,
+          "second_error": 0.4291231296956539
+        }
+      ]
+    },
+    {
+      "group": 12,
+      "id_words": [
+        82082596,
+        1568080244,
+        3202528671,
+        840084286,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 117,
+          "muscle_name": "Right Thumb 1 Stretched",
+          "max_error": 2.6226043701171875e-06,
+          "second_error": 0.6002597957849503
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 118,
+          "muscle_name": "Right Thumb Spread",
+          "max_error": 7.748603820800781e-07,
+          "second_error": 0.48819755017757416
+        }
+      ]
+    },
+    {
+      "group": 18,
+      "id_words": [
+        938478500,
+        2076443896,
+        2248622069,
+        2981949012,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 121,
+          "muscle_name": "Right Index 1 Stretched",
+          "max_error": 7.539987564086914e-06,
+          "second_error": 0.3394070342183113
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 122,
+          "muscle_name": "Right Index Spread",
+          "max_error": 1.0132789611816406e-06,
+          "second_error": 0.33087196899577975
+        }
+      ]
+    },
+    {
+      "group": 22,
+      "id_words": [
+        9006608,
+        3263038739,
+        2700425311,
+        2766940238,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 136,
+          "muscle_name": "Right Little 3 Stretched",
+          "max_error": 6.139278411865234e-06,
+          "second_error": 0.4136444926261902
+        }
+      ]
+    },
+    {
+      "group": 24,
+      "id_words": [
+        3845546861,
+        1671664824,
+        3205484291,
+        2346697331,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 71,
+          "muscle_name": "Right Upper Leg Front-Back",
+          "max_error": 2.7120113372802734e-06,
+          "second_error": 0.5965278195217252
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 72,
+          "muscle_name": "Right Upper Leg In-Out",
+          "max_error": 6.854534149169922e-07,
+          "second_error": 0.2207755694581124
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 73,
+          "muscle_name": "Right Upper Leg Twist In-Out",
+          "max_error": 2.905726432800293e-06,
+          "second_error": 0.4672658145427704
+        }
+      ]
+    },
+    {
+      "group": 29,
+      "id_words": [
+        3353338558,
+        664890944,
+        4191694859,
+        2007466649,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 135,
+          "muscle_name": "Right Little 2 Stretched",
+          "max_error": 9.655952453613281e-06,
+          "second_error": 0.5232328772544861
+        }
+      ]
+    },
+    {
+      "group": 41,
+      "id_words": [
+        31665208,
+        2732938085,
+        1962208434,
+        3362255573,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 68,
+          "muscle_name": "Left Foot Up-Down",
+          "max_error": 4.585832357406616e-06,
+          "second_error": 0.5306947529315948
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 69,
+          "muscle_name": "Left Foot Twist In-Out",
+          "max_error": 3.3527612686157227e-06,
+          "second_error": 0.6240212917327881
+        }
+      ]
+    },
+    {
+      "group": 44,
+      "id_words": [
+        3974012353,
+        1083567800,
+        790118311,
+        3204473926,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 70,
+          "muscle_name": "Left Toes Up-Down",
+          "max_error": 7.904600352048874e-08,
+          "second_error": 0.01651492342352867
+        }
+      ]
+    },
+    {
+      "group": 46,
+      "id_words": [
+        1261466525,
+        3924111223,
+        651472390,
+        3648910712,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 90,
+          "muscle_name": "Right Arm Down-Up",
+          "max_error": 1.9669532775878906e-06,
+          "second_error": 0.6576007306575775
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 91,
+          "muscle_name": "Right Arm Front-Back",
+          "max_error": 1.7285346984863281e-06,
+          "second_error": 0.5739365518093109
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 92,
+          "muscle_name": "Right Arm Twist In-Out",
+          "max_error": 1.4565885066986084e-06,
+          "second_error": 0.5721563585102558
+        }
+      ]
+    },
+    {
+      "group": 47,
+      "id_words": [
+        278158239,
+        2901633967,
+        990110243,
+        3388409640,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 76,
+          "muscle_name": "Right Foot Up-Down",
+          "max_error": 3.9711594581604e-06,
+          "second_error": 0.4424867471680045
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 77,
+          "muscle_name": "Right Foot Twist In-Out",
+          "max_error": 1.8030405044555664e-06,
+          "second_error": 0.5534254610538483
+        }
+      ]
+    },
+    {
+      "group": 50,
+      "id_words": [
+        2251463587,
+        1749817375,
+        1641829029,
+        2367595171,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 107,
+          "muscle_name": "Left Middle 2 Stretched",
+          "max_error": 1.0311603546142578e-05,
+          "second_error": 0.32841314375400543
+        }
+      ]
+    },
+    {
+      "group": 59,
+      "id_words": [
+        611200007,
+        3840597184,
+        4273133812,
+        2045045053,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 100,
+          "muscle_name": "Left Thumb 3 Stretched",
+          "max_error": 7.227063179016113e-06,
+          "second_error": 0.35021764039993286
+        }
+      ]
+    },
+    {
+      "group": 60,
+      "id_words": [
+        3609652608,
+        1015307732,
+        2400246880,
+        2332179578,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 97,
+          "muscle_name": "Left Thumb 1 Stretched",
+          "max_error": 3.4570693969726562e-06,
+          "second_error": 0.9074499011039734
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 98,
+          "muscle_name": "Left Thumb Spread",
+          "max_error": 3.3974647521972656e-06,
+          "second_error": 0.4757722020149231
+        }
+      ]
+    },
+    {
+      "group": 63,
+      "id_words": [
+        3721148928,
+        2712117768,
+        588412959,
+        4191862634,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 127,
+          "muscle_name": "Right Middle 2 Stretched",
+          "max_error": 9.298324584960938e-06,
+          "second_error": 0.42172539234161377
+        }
+      ]
+    },
+    {
+      "group": 64,
+      "id_words": [
+        2988243732,
+        2516582112,
+        2099244745,
+        855322339,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 113,
+          "muscle_name": "Left Little 1 Stretched",
+          "max_error": 6.258487701416016e-06,
+          "second_error": 0.2610332742333412
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 114,
+          "muscle_name": "Left Little Spread",
+          "max_error": 3.635883331298828e-06,
+          "second_error": 0.8079999089241028
+        }
+      ]
+    },
+    {
+      "group": 74,
+      "id_words": [
+        1366237481,
+        632412307,
+        1267686004,
+        855884561,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 84,
+          "muscle_name": "Left Forearm Stretch",
+          "max_error": 3.516674041748047e-06,
+          "second_error": 0.6967562511563301
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 85,
+          "muscle_name": "Left Forearm Twist In-Out",
+          "max_error": 1.5497207641601562e-06,
+          "second_error": 0.7674488425254822
+        }
+      ]
+    },
+    {
+      "group": 76,
+      "id_words": [
+        638860527,
+        789646510,
+        1643929168,
+        1373526114,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 109,
+          "muscle_name": "Left Ring 1 Stretched",
+          "max_error": 6.616115570068359e-06,
+          "second_error": 0.18321778904646635
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 110,
+          "muscle_name": "Left Ring Spread",
+          "max_error": 8.58306884765625e-06,
+          "second_error": 1.0129567384719849
+        }
+      ]
+    },
+    {
+      "group": 78,
+      "id_words": [
+        3410455050,
+        927160497,
+        3988502599,
+        3944346340,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 66,
+          "muscle_name": "Left Lower Leg Stretch",
+          "max_error": 5.02169132232666e-06,
+          "second_error": 0.6286202222108841
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 67,
+          "muscle_name": "Left Lower Leg Twist In-Out",
+          "max_error": 1.1213123798370361e-06,
+          "second_error": 0.46376757816585723
+        }
+      ]
+    },
+    {
+      "group": 85,
+      "id_words": [
+        3179989459,
+        2271335789,
+        2617221123,
+        587726231,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 125,
+          "muscle_name": "Right Middle 1 Stretched",
+          "max_error": 7.033348083496094e-06,
+          "second_error": 0.33940696716308594
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 126,
+          "muscle_name": "Right Middle Spread",
+          "max_error": 7.271766662597656e-06,
+          "second_error": 1.0587256848812103
+        }
+      ]
+    },
+    {
+      "group": 95,
+      "id_words": [
+        2535260365,
+        1330926634,
+        3919856765,
+        1487475639,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 120,
+          "muscle_name": "Right Thumb 3 Stretched",
+          "max_error": 8.478760719299316e-06,
+          "second_error": 0.35790038108825684
+        }
+      ]
+    },
+    {
+      "group": 110,
+      "id_words": [
+        2866454938,
+        1532471548,
+        2680291992,
+        352445371,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 104,
+          "muscle_name": "Left Index 3 Stretched",
+          "max_error": 5.7220458984375e-06,
+          "second_error": 0.43053531646728516
+        }
+      ]
+    },
+    {
+      "group": 111,
+      "id_words": [
+        1276172703,
+        2997518449,
+        1587491160,
+        3039594365,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 128,
+          "muscle_name": "Right Middle 3 Stretched",
+          "max_error": 5.7220458984375e-06,
+          "second_error": 0.4217250943183899
+        }
+      ]
+    },
+    {
+      "group": 116,
+      "id_words": [
+        2252039939,
+        1576319369,
+        1767049446,
+        2627708631,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 119,
+          "muscle_name": "Right Thumb 2 Stretched",
+          "max_error": 6.318092346191406e-06,
+          "second_error": 0.43958598375320435
+        }
+      ]
+    },
+    {
+      "group": 117,
+      "id_words": [
+        1707865039,
+        2400811094,
+        2621097264,
+        3644711310,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 105,
+          "muscle_name": "Left Middle 1 Stretched",
+          "max_error": 6.467103958129883e-06,
+          "second_error": 0.18321777321398258
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 106,
+          "muscle_name": "Left Middle Spread",
+          "max_error": 4.231929779052734e-06,
+          "second_error": 0.7635985277593136
+        }
+      ]
+    },
+    {
+      "group": 119,
+      "id_words": [
+        3611102674,
+        342278021,
+        1996509305,
+        92624041,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 103,
+          "muscle_name": "Left Index 2 Stretched",
+          "max_error": 8.64267349243164e-06,
+          "second_error": 0.3284126818180084
+        }
+      ]
+    },
+    {
+      "group": 126,
+      "id_words": [
+        2762650030,
+        3757216114,
+        3113388199,
+        3299100053,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 111,
+          "muscle_name": "Left Ring 2 Stretched",
+          "max_error": 1.0192394256591797e-05,
+          "second_error": 0.32954883575439453
+        }
+      ]
+    },
+    {
+      "group": 127,
+      "id_words": [
+        577573477,
+        1529025392,
+        1043997953,
+        2967067121,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 42,
+          "muscle_name": "Spine Front-Back",
+          "max_error": 6.407499313354492e-07,
+          "second_error": 0.037222206592559814
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 43,
+          "muscle_name": "Spine Left-Right",
+          "max_error": 8.717179298400879e-07,
+          "second_error": 0.059681301936507225
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 44,
+          "muscle_name": "Spine Twist Left-Right",
+          "max_error": 1.8887221813201904e-06,
+          "second_error": 0.004535049200057983
+        }
+      ]
+    },
+    {
+      "group": 139,
+      "id_words": [
+        1156749824,
+        3161733483,
+        3430543182,
+        3156294916,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        }
+      ]
+    },
+    {
+      "group": 140,
+      "id_words": [
+        1791852206,
+        458868122,
+        2812752484,
+        2226099261,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 45,
+          "muscle_name": "Chest Front-Back",
+          "max_error": 8.046627044677734e-07,
+          "second_error": 0.0372220054268837
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 46,
+          "muscle_name": "Chest Left-Right",
+          "max_error": 7.82310962677002e-07,
+          "second_error": 0.059681301936507225
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 47,
+          "muscle_name": "Chest Twist Left-Right",
+          "max_error": 1.8775463104248047e-06,
+          "second_error": 0.004533708095550537
+        }
+      ]
+    },
+    {
+      "group": 141,
+      "id_words": [
+        212646466,
+        3339723702,
+        1851931041,
+        1663995894,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 131,
+          "muscle_name": "Right Ring 2 Stretched",
+          "max_error": 9.655952453613281e-06,
+          "second_error": 0.5162696838378906
+        }
+      ]
+    },
+    {
+      "group": 149,
+      "id_words": [
+        2077017152,
+        653248662,
+        1100041091,
+        3595586290,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 88,
+          "muscle_name": "Right Shoulder Down-Up",
+          "max_error": 3.606081008911133e-06,
+          "second_error": 0.5663156062364578
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 89,
+          "muscle_name": "Right Shoulder Front-Back",
+          "max_error": 2.3543834686279297e-06,
+          "second_error": 0.9651797860860825
+        }
+      ]
+    },
+    {
+      "group": 151,
+      "id_words": [
+        2999408059,
+        2968048921,
+        3279048852,
+        189876632,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 123,
+          "muscle_name": "Right Index 2 Stretched",
+          "max_error": 8.821487426757812e-06,
+          "second_error": 0.4025564193725586
+        }
+      ]
+    },
+    {
+      "group": 152,
+      "id_words": [
+        2637447534,
+        771323650,
+        1015973135,
+        2058559433,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 48,
+          "muscle_name": "UpperChest Front-Back",
+          "max_error": 4.001776687800884e-11,
+          "second_error": 4.7206867748172954e-05
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 49,
+          "muscle_name": "UpperChest Left-Right",
+          "max_error": 4.172306944383308e-11,
+          "second_error": 4.82797577205929e-06
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 50,
+          "muscle_name": "UpperChest Twist Left-Right",
+          "max_error": 4.656612873077393e-10,
+          "second_error": 0.0069941287038091104
+        }
+      ]
+    },
+    {
+      "group": 163,
+      "id_words": [
+        3053478471,
+        1373538849,
+        1479277106,
+        520988668,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 86,
+          "muscle_name": "Left Hand Down-Up",
+          "max_error": 9.5367431640625e-07,
+          "second_error": 0.5904518067836761
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 87,
+          "muscle_name": "Left Hand In-Out",
+          "max_error": 7.897615432739258e-07,
+          "second_error": 0.3466159701347351
+        }
+      ]
+    },
+    {
+      "group": 165,
+      "id_words": [
+        1986986231,
+        3577145847,
+        3363258283,
+        2455459942,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 115,
+          "muscle_name": "Left Little 2 Stretched",
+          "max_error": 9.834766387939453e-06,
+          "second_error": 0.33004020154476166
+        }
+      ]
+    },
+    {
+      "group": 169,
+      "id_words": [
+        2846812419,
+        1392713793,
+        3561634026,
+        556487292,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 78,
+          "muscle_name": "Right Toes Up-Down",
+          "max_error": 2.9802322387695312e-06,
+          "second_error": 0.3166428804397583
+        }
+      ]
+    },
+    {
+      "group": 170,
+      "id_words": [
+        317311260,
+        1491814330,
+        3275519488,
+        643738575,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 93,
+          "muscle_name": "Right Forearm Stretch",
+          "max_error": 4.500150680541992e-06,
+          "second_error": 0.7077100947499275
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 94,
+          "muscle_name": "Right Forearm Twist In-Out",
+          "max_error": 2.562999725341797e-06,
+          "second_error": 0.8271195888528382
+        }
+      ]
+    },
+    {
+      "group": 172,
+      "id_words": [
+        164277978,
+        2563874475,
+        3519552426,
+        3638640062,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 132,
+          "muscle_name": "Right Ring 3 Stretched",
+          "max_error": 5.8710575103759766e-06,
+          "second_error": 0.4136468768119812
+        }
+      ]
+    },
+    {
+      "group": 174,
+      "id_words": [
+        3493284373,
+        1027712057,
+        1982568466,
+        2852175068,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 108,
+          "muscle_name": "Left Middle 3 Stretched",
+          "max_error": 5.4836273193359375e-06,
+          "second_error": 0.42929574847221375
+        }
+      ]
+    },
+    {
+      "group": 180,
+      "id_words": [
+        3449331652,
+        980960812,
+        1869674670,
+        1398385514,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 124,
+          "muscle_name": "Right Index 3 Stretched",
+          "max_error": 6.318092346191406e-06,
+          "second_error": 0.4025564193725586
+        }
+      ]
+    },
+    {
+      "group": 181,
+      "id_words": [
+        2747357013,
+        2598377701,
+        949635441,
+        53864303,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 74,
+          "muscle_name": "Right Lower Leg Stretch",
+          "max_error": 3.516674041748047e-06,
+          "second_error": 0.7751274853944778
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 75,
+          "muscle_name": "Right Lower Leg Twist In-Out",
+          "max_error": 1.8328428268432617e-06,
+          "second_error": 0.34503933787343044
+        }
+      ]
+    },
+    {
+      "group": 188,
+      "id_words": [
+        282703580,
+        3051865031,
+        2185493245,
+        1063352961,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 95,
+          "muscle_name": "Right Hand Down-Up",
+          "max_error": 2.562999725341797e-06,
+          "second_error": 0.5906292200088501
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 96,
+          "muscle_name": "Right Hand In-Out",
+          "max_error": 1.7434358596801758e-06,
+          "second_error": 0.5560231059789658
+        }
+      ]
+    },
+    {
+      "group": 189,
+      "id_words": [
+        1588897366,
+        3142247170,
+        280435462,
+        2611782472,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 79,
+          "muscle_name": "Left Shoulder Down-Up",
+          "max_error": 1.8924474716186523e-06,
+          "second_error": 0.6299807727336884
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 80,
+          "muscle_name": "Left Shoulder Front-Back",
+          "max_error": 2.6226043701171875e-06,
+          "second_error": 0.9149168021976948
+        }
+      ]
+    },
+    {
+      "group": 195,
+      "id_words": [
+        2304867561,
+        3344029663,
+        1985528860,
+        791297628,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 133,
+          "muscle_name": "Right Little 1 Stretched",
+          "max_error": 5.900859832763672e-06,
+          "second_error": 0.4069419205188751
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 134,
+          "muscle_name": "Right Little Spread",
+          "max_error": 7.510185241699219e-06,
+          "second_error": 0.8706434965133667
+        }
+      ]
+    },
+    {
+      "group": 204,
+      "id_words": [
+        3637553694,
+        3153354955,
+        616360576,
+        1208535250,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 63,
+          "muscle_name": "Left Upper Leg Front-Back",
+          "max_error": 2.5406479835510254e-06,
+          "second_error": 0.5739359855651855
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 64,
+          "muscle_name": "Left Upper Leg In-Out",
+          "max_error": 1.4603137969970703e-06,
+          "second_error": 0.30819886829704046
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 65,
+          "muscle_name": "Left Upper Leg Twist In-Out",
+          "max_error": 2.9280781745910645e-06,
+          "second_error": 0.42751261545345187
+        }
+      ]
+    },
+    {
+      "group": 205,
+      "id_words": [
+        676550880,
+        1255733108,
+        2516056964,
+        1002886768,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        }
+      ]
+    },
+    {
+      "group": 208,
+      "id_words": [
+        96654773,
+        1327606941,
+        381476147,
+        4282742434,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 57,
+          "muscle_name": "Left Eye Down-Up",
+          "max_error": 0.0,
+          "second_error": 0.0
+        }
+      ]
+    },
+    {
+      "group": 213,
+      "id_words": [
+        803802995,
+        912310047,
+        2129381591,
+        3680457924,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 51,
+          "muscle_name": "Neck Nod Down-Up",
+          "max_error": 1.0132789611816406e-06,
+          "second_error": 0.493563711643219
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 52,
+          "muscle_name": "Neck Tilt Left-Right",
+          "max_error": 1.1026859283447266e-06,
+          "second_error": 0.2927336897701025
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 53,
+          "muscle_name": "Neck Turn Left-Right",
+          "max_error": 2.4437904357910156e-06,
+          "second_error": 0.028034090995788574
+        }
+      ]
+    },
+    {
+      "group": 215,
+      "id_words": [
+        2334348956,
+        3716034183,
+        3643542314,
+        389718674,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 81,
+          "muscle_name": "Left Arm Down-Up",
+          "max_error": 1.7583370208740234e-06,
+          "second_error": 0.5477383136749268
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 82,
+          "muscle_name": "Left Arm Front-Back",
+          "max_error": 1.862645149230957e-06,
+          "second_error": 0.5697752684354782
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 83,
+          "muscle_name": "Left Arm Twist In-Out",
+          "max_error": 1.7136335372924805e-06,
+          "second_error": 0.5697750896215439
+        }
+      ]
+    },
+    {
+      "group": 222,
+      "id_words": [
+        388966949,
+        4064272779,
+        1159052662,
+        645340885,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 54,
+          "muscle_name": "Head Nod Down-Up",
+          "max_error": 1.0728836059570312e-06,
+          "second_error": 0.39718494564294815
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 55,
+          "muscle_name": "Head Tilt Left-Right",
+          "max_error": 9.015202522277832e-07,
+          "second_error": 0.2927336525171995
+        },
+        {
+          "channel_index": 0,
+          "unity_attr": 56,
+          "muscle_name": "Head Turn Left-Right",
+          "max_error": 2.5033950805664062e-06,
+          "second_error": 0.028035208582878113
+        }
+      ]
+    },
+    {
+      "group": 227,
+      "id_words": [
+        2005252676,
+        1004130212,
+        434963855,
+        1001810854,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 129,
+          "muscle_name": "Right Ring 1 Stretched",
+          "max_error": 6.616115570068359e-06,
+          "second_error": 0.37110135704278946
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 130,
+          "muscle_name": "Right Ring Spread",
+          "max_error": 1.0251998901367188e-05,
+          "second_error": 1.1399662494659424
+        }
+      ]
+    },
+    {
+      "group": 229,
+      "id_words": [
+        3925949686,
+        1228261258,
+        400053683,
+        1159442921,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 116,
+          "muscle_name": "Left Little 3 Stretched",
+          "max_error": 5.245208740234375e-06,
+          "second_error": 0.4291236400604248
+        }
+      ]
+    },
+    {
+      "group": 230,
+      "id_words": [
+        2236479826,
+        870786221,
+        3962009916,
+        3090407951,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 99,
+          "muscle_name": "Left Thumb 2 Stretched",
+          "max_error": 5.9604644775390625e-06,
+          "second_error": 0.4396147131919861
+        }
+      ]
+    },
+    {
+      "group": 236,
+      "id_words": [
+        1622849638,
+        1215510639,
+        1566151075,
+        3508959942,
+        1
+      ],
+      "tracks": [
+        {
+          "channel_index": 2,
+          "unity_attr": 101,
+          "muscle_name": "Left Index 1 Stretched",
+          "max_error": 6.556510925292969e-06,
+          "second_error": 0.20085999183356762
+        },
+        {
+          "channel_index": 1,
+          "unity_attr": 102,
+          "muscle_name": "Left Index Spread",
+          "max_error": 1.2218952178955078e-06,
+          "second_error": 0.43738992512226105
+        }
+      ]
+    }
+  ],
+  "secondary": [
+    {
+      "index": 0,
+      "name": "RootT",
+      "id_word": 2428114633,
+      "unity_attrs": [
+        0,
+        1,
+        2
+      ],
+      "max_error": 0.0
+    },
+    {
+      "index": 1,
+      "name": "RootQ",
+      "id_word": 387870421,
+      "unity_attrs": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "max_error": 0.0
+    },
+    {
+      "index": 2,
+      "name": "BodyT",
+      "id_word": 1512330791,
+      "unity_attrs": [
+        7,
+        8,
+        9
+      ],
+      "max_error": 3.5762786865234375e-07
+    },
+    {
+      "index": 3,
+      "name": "BodyQ",
+      "id_word": 773052562,
+      "unity_attrs": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "max_error": 2.384185791015625e-06
+    },
+    {
+      "index": 4,
+      "name": "LeftFootT",
+      "id_word": 1789663795,
+      "unity_attrs": [
+        14,
+        15,
+        16
+      ],
+      "max_error": 1.6689300537109375e-06
+    },
+    {
+      "index": 5,
+      "name": "LeftFootQ",
+      "id_word": 3232041745,
+      "unity_attrs": [
+        17,
+        18,
+        19,
+        20
+      ],
+      "max_error": 2.4437904357910156e-06
+    },
+    {
+      "index": 6,
+      "name": "RightFootT",
+      "id_word": 2507984899,
+      "unity_attrs": [
+        21,
+        22,
+        23
+      ],
+      "max_error": 1.4435499906539917e-06
+    },
+    {
+      "index": 7,
+      "name": "RightFootQ",
+      "id_word": 3438446792,
+      "unity_attrs": [
+        24,
+        25,
+        26,
+        27
+      ],
+      "max_error": 1.6093254089355469e-06
+    },
+    {
+      "index": 8,
+      "name": "LeftHandT",
+      "id_word": 2007638834,
+      "unity_attrs": [
+        28,
+        29,
+        30
+      ],
+      "max_error": 8.344650268554688e-07
+    },
+    {
+      "index": 9,
+      "name": "LeftHandQ",
+      "id_word": 1239397193,
+      "unity_attrs": [
+        31,
+        32,
+        33,
+        34
+      ],
+      "max_error": 2.1457672119140625e-06
+    },
+    {
+      "index": 10,
+      "name": "RightHandT",
+      "id_word": 2053411089,
+      "unity_attrs": [
+        35,
+        36,
+        37
+      ],
+      "max_error": 1.2218952178955078e-06
+    },
+    {
+      "index": 11,
+      "name": "RightHandQ",
+      "id_word": 1603261202,
+      "unity_attrs": [
+        38,
+        39,
+        40,
+        41
+      ],
+      "max_error": 3.635883331298828e-06
+    }
+  ],
+  "multi_property": [
+    {
+      "group": 34,
+      "id_words": [
+        2245660125,
+        3582317488,
+        3312452257,
+        1401904851,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_UpLeg_Slide",
+          "max_error": 3.308722450212111e-24,
+          "second_error": 1.478056732562294e-09
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_UpLeg_Slide",
+          "max_error": 8.940696716308594e-07,
+          "second_error": 8.940696716308594e-07
+        }
+      }
+    },
+    {
+      "group": 73,
+      "id_words": [
+        3567058189,
+        693533741,
+        47789,
+        61453,
+        0
+      ],
+      "parts": {
+        "0": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+          "max_error": 0.0588766448199749,
+          "second_error": 0.059842146933078766
+        },
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/R_Leg_J/HLP_R_Leg_Slide",
+          "max_error": 4.205087655861918e-08,
+          "second_error": 5.3561454826933654e-08
+        }
+      }
+    },
+    {
+      "group": 83,
+      "id_words": [
+        4235797556,
+        3806985282,
+        1799450882,
+        3417198053,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/L_Leg_J/HLP_L_Leg_Slide",
+          "max_error": 3.308722450212111e-24,
+          "second_error": 1.4780567325622944e-09
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/L_Leg_J/HLP_L_Leg_Slide",
+          "max_error": 1.6689300537109375e-06,
+          "second_error": 1.7285346984863281e-06
+        }
+      }
+    },
+    {
+      "group": 91,
+      "id_words": [
+        1813148223,
+        57789982,
+        47789,
+        61453,
+        0
+      ],
+      "parts": {
+        "0": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+          "max_error": 0.38474178686197796,
+          "second_error": 0.38521389290150204
+        },
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2",
+          "max_error": 1.270488977428883,
+          "second_error": 1.2830560207333264
+        }
+      }
+    },
+    {
+      "group": 112,
+      "id_words": [
+        1039690668,
+        3929814554,
+        2718506657,
+        4120636738,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/HLP_L_ForeArm_Slide",
+          "max_error": 2.117582368135751e-22,
+          "second_error": 1.0429125847366551e-06
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/HLP_L_ForeArm_Slide",
+          "max_error": 8.940696716308594e-07,
+          "second_error": 9.5367431640625e-07
+        }
+      }
+    },
+    {
+      "group": 125,
+      "id_words": [
+        2275882851,
+        2338749351,
+        350117176,
+        3654537360,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Arm_Slide",
+          "max_error": 6.617444900424222e-24,
+          "second_error": 2.9873714169070815e-08
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Arm_Slide",
+          "max_error": 1.430511474609375e-06,
+          "second_error": 1.430511474609375e-06
+        }
+      }
+    },
+    {
+      "group": 131,
+      "id_words": [
+        93830511,
+        3656747545,
+        1591055285,
+        1164433170,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/HLP_L_UpLeg_Slide",
+          "max_error": 1.6543612251060553e-24,
+          "second_error": 1.3285500699566912e-08
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/HLP_L_UpLeg_Slide",
+          "max_error": 1.6689300537109375e-06,
+          "second_error": 1.7285346984863281e-06
+        }
+      }
+    },
+    {
+      "group": 132,
+      "id_words": [
+        767364434,
+        3704330811,
+        937838763,
+        492391991,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/HLP_L_Arm_Slide",
+          "max_error": 1.6543612251060553e-24,
+          "second_error": 8.198282941407342e-09
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/HLP_L_Arm_Slide",
+          "max_error": 8.940696716308594e-07,
+          "second_error": 9.5367431640625e-07
+        }
+      }
+    },
+    {
+      "group": 135,
+      "id_words": [
+        1762512507,
+        2034123186,
+        1226749410,
+        457546985,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/HLP_R_ForeArm_Slide",
+          "max_error": 4.235164736271502e-22,
+          "second_error": 3.4853401302825664e-06
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Arm_Slide",
+          "max_error": 1.430511474609375e-06,
+          "second_error": 1.430511474609375e-06
+        }
+      }
+    },
+    {
+      "group": 146,
+      "id_words": [
+        3697519349,
+        3593886742,
+        1531307876,
+        2236406654,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+          "max_error": 0.0,
+          "second_error": 0.06455540657043457
+        },
+        "0": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+          "max_error": 3.725290298461914e-09,
+          "second_error": 0.007281360449269414
+        }
+      }
+    },
+    {
+      "group": 155,
+      "id_words": [
+        1813148223,
+        57789982,
+        480172849,
+        913658406,
+        0
+      ],
+      "parts": {
+        "0": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+          "max_error": 0.38474178686197796,
+          "second_error": 0.38521389290150204
+        },
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2",
+          "max_error": 1.270488977428883,
+          "second_error": 1.2830560207333264
+        }
+      }
+    },
+    {
+      "group": 191,
+      "id_words": [
+        2121622724,
+        1219188279,
+        3166098823,
+        3138067386,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+          "max_error": 0.0,
+          "second_error": 0.38249431550502777
+        },
+        "0": {
+          "best_path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+          "max_error": 3.725290298461914e-09,
+          "second_error": 0.007281360449269414
+        }
+      }
+    },
+    {
+      "group": 228,
+      "id_words": [
+        1219977120,
+        2656323878,
+        1625266934,
+        3265947418,
+        0
+      ],
+      "parts": {
+        "1": {
+          "best_path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/R_Leg_J/HLP_R_Leg_Slide",
+          "max_error": 3.308722450212111e-24,
+          "second_error": 1.1510578268314479e-08
+        },
+        "4": {
+          "best_path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_UpLeg_Slide",
+          "max_error": 8.940696716308594e-07,
+          "second_error": 8.940696716308594e-07
+        }
+      }
+    }
+  ]
+}

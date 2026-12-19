@@ -1,0 +1,59 @@
+# BPSR StarForge Studio (Public)
+
+A clean, open-source desktop companion and pure-Lua plugin studio for **Blue Protocol: Star Resonance**.
+
+> **Public Scope & Safety Design**
+>
+> This public repository contains **zero** native DLL injectors, **zero** memory patching/hooking code, **zero** anti-cheat modifications, and **zero** redistributed third-party binaries. All runtime Lua modules use pure Lua / Unity reflection, and all asset/graphics/HUD/dance utilities run offline with immutable backups.
+
+## Features
+
+- **Desktop Studio UI (`studio_app.py` + `web/index.html`)** — FastAPI localhost server with a clean dark UI and native chromeless window launch.
+- **Performance & Graphics Presets (`bpsr_fps_tools.py`, `bpsr_graphics_tools.py`)** — Frame-cap tuning, custom graphics quality presets, optional CPU priority / CCD1 affinity helper, and 1-click restore.
+- **Zero-Stutter In-Game FPS Overlay (`fps_overlay.lua`)** — Frame-time and 1%/0.1% low metrics tuned for minimal Lua heap allocation.
+- **Modular Pure-Lua Plugin Framework (`plugin_manager.py`, `plugin_host.lua`)** — 14 built-in reflection-only plugins (wardrobe loadouts, photo essentials, combat/target utilities, entity inspector, raid/dungeon helpers) with static Lua safety scanning and optional environment-configured remote hub sync.
+- **Pure-Lua Poser & Reflection Studio** — Camera/lighting/time-of-day/visibility controls (`features/reflection/`) and full pure-Lua character posing (`features/photography/poser_studio/`, credited to **mrarm**).
+- **MMD / VMD Dance & Emote Studio (`stellar_mmd_engine.py`, `stellar_vmd_cli/`)** — Retarget `.vmd` / `.vpd` animations from source with the included C# `.NET` CLI project.
+- **Custom HUD, Color Wheel & 3D Asset Studio** — Offline HUD PNG slotting, weapon/VFX HSV color presets, and `.glb`/`.obj` model conversion with backups.
+
+## Quick Start (From Source)
+
+### 1. Python Environment (Windows, Python 3.11+)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python studio_app.py
+```
+
+Or double-click `Launch_StarForge_Studio.bat`.
+
+### 2. Optional: Build `StellarVmdCli` (C# VMD Retargeter)
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/) (or matching target framework in `stellar_vmd_cli/StellarVmdCli.csproj`):
+
+```powershell
+dotnet publish stellar_vmd_cli\StellarVmdCli.csproj -c Release -o stellar_vmd_cli\publish
+```
+
+### 3. Optional: Configure a Custom Plugin Hub
+
+By default, StarForge Studio runs **100% offline** using local plugins in `runtime/packs/starforge_unified/Lua/plugins/` and `bpsr_mod_data/plugins/`. To connect your own REST Plugin Hub, set these environment variables before launching:
+
+```powershell
+$env:STARFORGE_HUB_ENDPOINT = "https://your-hub.example.com/rest/v1"
+$env:STARFORGE_HUB_TOKEN    = "your-public-read-token"
+```
+
+### 4. Optional: ReShade
+
+StarForge Public does **not** redistribute `ReShade64.dll` or shader packs. Install ReShade directly from [reshade.me](https://reshade.me) into your BPSR game folder to use the ReShade toggle and Unity Reversed-Z depth preset helpers.
+
+## Credits
+
+See [CREDITS.md](CREDITS.md) for full attribution to **mrarm**, **StellarProtocol / StellarResonance**, and community contributors.
+
+## License
+
+Released under the [MIT License](LICENSE).

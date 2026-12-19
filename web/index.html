@@ -1,0 +1,3226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>StarForge Studio</title>
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css" />
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #0D0F12;
+    --panel: #12151A;
+    --card: #171B22;
+    --hover: #1C212A;
+    --well: #0F1217;
+    --border: #242A34;
+    --focus: #3A4352;
+    --text: #E7EBF0;
+    --text-muted: #949DA9;
+    --text-dim: #636C7A;
+    --accent: #D99B38;
+    --accent-hover: #E3AA4D;
+    --tint: rgba(217, 155, 56, 0.12);
+    --ok: #3FB978;
+    --danger: #D95858;
+    --info: #6E8CA8;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --gutter: clamp(18px, 2.35vw, 36px);
+    font: 13px/1.45 "Segoe UI Variable", "Inter", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing:border-box; min-width:0; scrollbar-width:thin; scrollbar-color:var(--focus) transparent; }
+  body,h1,h2,h3,h4,p { margin:0; }
+  body { background:var(--bg); color:var(--text); }
+  button,input,select { color:inherit; font:inherit; }
+  button,summary,select,input[type=checkbox],input[type=range] { cursor:pointer; }
+  button { background:none; border:0; padding:0; }
+  button:disabled { opacity:.48; cursor:default; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  input,select { accent-color:var(--accent); }
+  [hidden] { display:none !important; }
+  i.fa-solid { font-size:13px; flex:none; }
+  code,kbd,.mono,.activity-log,.range-val,.plugin-ver,.dz-file,.game-path { font:12px/1.5 var(--mono); font-variant-numeric:tabular-nums; }
+  kbd { padding:1px 6px; background:var(--well); border:1px solid var(--border); border-radius:4px; color:var(--text-muted); }
+  small,.hint,.plugin-desc,.dz-file { color:var(--text-muted); font-size:12px; }
+  .hint,.activity-log,.plugin-name,.dz-file,.settings-body,.status-bar-main { overflow-wrap:anywhere; }
+  .ok,.status-pill-icon.ok { color:var(--ok); }
+  .warn { color:var(--accent); }
+  .bad,#gamePathHint { color:var(--danger); }
+  .app-shell { display:grid; grid-template-columns:216px minmax(0,1fr); height:100dvh; }
+  .sidebar,.main { display:flex; flex-direction:column; min-height:0; }
+  .sidebar { background:var(--panel); border-right:1px solid var(--border); padding:0 14px; overflow-y:auto; }
+  .brand,.topbar { display:flex; align-items:center; height:70px; flex:none; }
+  .brand { gap:9px; padding:0 6px; font-size:16px; font-weight:640; letter-spacing:-.45px; }
+  .brand img { width:32px; height:32px; border-radius:8px; }
+  .brand span { font-weight:430; color:var(--text-muted); }
+  .nav,.nav-bottom { display:grid; gap:3px; }
+  .section-label,.settings-section-title { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:1.25px; color:var(--text-dim); }
+  .nav .section-label { padding:22px 12px 7px; }
+  .nav-btn,.nav-bottom button { display:flex; align-items:center; gap:12px; height:37px; color:var(--text-muted); text-align:left; font-weight:520; padding:0 12px; border-radius:8px; }
+  .nav-btn i,.nav-bottom i,.link-row>i:first-child { width:16px; text-align:center; color:var(--text-muted); }
+  .nav-btn:hover,.nav-bottom button:hover,.link-row:hover { background:var(--hover); color:var(--text); }
+  .nav-btn.active,.nav-btn.active i { background:var(--tint); color:var(--accent-hover); }
+  .nav-btn.active i { background:none; }
+  .nav-bottom { margin-top:auto; padding:20px 0 15px; }
+  .client-status { padding:16px 12px 0; margin-top:12px; border-top:1px solid var(--border); color:var(--text-muted); font-size:12px; }
+  .status-dot { width:7px; height:7px; background:var(--text-dim); border-radius:50%; display:inline-block; flex:none; }
+  .status-dot.ok { background:var(--ok); }
+  .status-dot.bad { background:var(--danger); }
+  .status-dot.warn { background:var(--accent); }
+  .topbar { padding:0 var(--gutter); justify-content:space-between; gap:12px; background:var(--bg); border-bottom:1px solid var(--border); }
+  h1 { font-size:20px; font-weight:620; letter-spacing:-.55px; }
+  .toolbar,.btn-row,.inline,.card-title,.runtime-status-line,.status-bar-main,.client-status { display:flex; align-items:center; gap:8px; }
+  .toolbar { gap:18px; color:var(--text-muted); font-size:12px; }
+  .toolbar label { cursor:pointer; }
+  .toolbar .icon-btn { border-left:1px solid var(--border); border-radius:0; padding-left:15px; }
+  #backupBadge i { color:var(--ok); }
+  .btn-row,.status-bar,.card-head { flex-wrap:wrap; }
+  .content { overflow-y:auto; flex:1; min-height:0; padding:24px var(--gutter) 36px; }
+  .tab-panel { display:none; max-width:1330px; margin:auto; }
+  .tab-panel.active { display:block; }
+  .stack,.settings-body,.settings-section { display:flex; flex-direction:column; gap:14px; }
+  .grid-2,.grid-3,.grid-4,.color-swatch-grid { display:grid; gap:14px; }
+  .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .grid-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .grid-4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .card,.hud-card,.plugin-card,.custom-drawer,.status-bar,.link-group { background:var(--panel); border:1px solid var(--border); padding:18px; border-radius:10px; }
+  .card-head,.status-bar,.range-head,.toggle-row,.activity-head,.settings-head,.plugin-card-foot,.custom-drawer summary { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .card:not(.stack,.game-box)>.card-head,.card:not(.stack)>.card-title { margin-bottom:14px; }
+  .card-title,.settings-title,.settings-head h3 { font-size:14px; font-weight:610; letter-spacing:-.15px; }
+  .card-title i,.toggle-row-label i,.settings-head i,.btn:not(.btn-primary,.btn-danger) i,.plugin-icon,.subtab-btn i { color:var(--text-muted); }
+  .status-bar { padding:12px 16px; }
+  .status-val,.muted,.status-sep,.range-head,.toggle-row,.field-label { color:var(--text-muted); }
+  .status-bar-main b { font-weight:600; }
+  .badge,#reshadePackChips span,.plugin-cat { display:inline-flex; align-items:center; gap:5px; color:var(--text-muted); font-size:11.5px; line-height:20px; }
+  .scroll-list .badge { font:11px var(--mono); flex:none; }
+  .status-sep { color:var(--focus); }
+  .btn,.icon-btn,.seg-btn,.subtab-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:12.5px; font-weight:550; line-height:1.2; white-space:nowrap; }
+  .btn { min-height:34px; background:var(--card); border:1px solid var(--focus); padding:0 14px; border-radius:8px; }
+  .btn-sm { min-height:32px; padding:0 11px; font-size:12px; }
+  .btn:hover:enabled,.icon-btn:hover { background:var(--hover); color:var(--text); }
+  .btn-primary { background:var(--accent); color:var(--bg); font-weight:650; border-color:transparent; }
+  .btn-primary:hover:enabled { color:var(--bg); background:var(--accent-hover); }
+  .btn-danger { color:var(--danger); background:transparent; border-color:var(--border); }
+  .btn-danger:hover:enabled { color:var(--danger); border-color:var(--danger); }
+  .icon-btn { height:32px; min-width:32px; border-radius:8px; color:var(--text-muted); }
+  .seg-group { background:var(--well); display:inline-flex; flex-wrap:wrap; gap:2px; padding:3px; border:1px solid var(--border); border-radius:8px; }
+  .seg-btn { padding:0 13px; height:27px; background:transparent; color:var(--text-muted); font-size:12px; border-radius:5px; }
+  .seg-btn:hover,.subtab-btn:hover { color:var(--text); }
+  .seg-btn.active { background:var(--hover); color:var(--text); }
+  .subtabs { display:flex; gap:24px; border-bottom:1px solid var(--border); margin:0 0 18px; }
+  .subtab-btn { color:var(--text-muted); padding:0 2px 13px; border-bottom:2px solid transparent; }
+  .subtab-btn.active { color:var(--text); border-color:var(--accent); }
+  .subtab-btn.active i { color:var(--accent); }
+  .field-label,.range-head { display:block; font-size:12px; font-weight:500; margin-bottom:6px; }
+  .range-head { display:flex; }
+  .range-val { color:var(--text); }
+  select,input:not([type=checkbox],[type=range],[type=file]) { border:1px solid var(--border); border-radius:8px; background:var(--well); padding:0 10px; font-size:12.5px; height:36px; width:100%; }
+  select:hover,input:hover,select:focus,input:focus { border-color:var(--focus); }
+  input::placeholder { color:var(--text-dim); }
+  input[type=range] { width:100%; display:block; margin:8px 0; height:12px; }
+  input[type=file] { width:100%; font:12px var(--mono); color:var(--text-muted); }
+  input::file-selector-button { color:var(--text); background:var(--card); padding:7px 12px; margin-right:10px; font:12px "Segoe UI",sans-serif; border:1px solid var(--focus); border-radius:8px; cursor:pointer; }
+  input::file-selector-button:hover { background:var(--hover); }
+  .toggle-row { min-height:28px; font-size:12.5px; color:var(--text); }
+  .toggle-row-label { display:inline-flex; align-items:center; gap:10px; }
+  .toggle-row-label i { width:15px; text-align:center; }
+  .switch { display:inline-flex; position:relative; flex:none; }
+  .switch input { appearance:none; margin:0; width:30px; height:17px; display:flex; align-items:center; background:var(--focus); border-radius:10px; padding:3px; }
+  .switch input:before { content:""; width:11px; height:11px; border-radius:50%; background:var(--text); }
+  .switch input:checked { justify-content:flex-end; background:var(--accent); }
+  .switch input:checked:before { background:var(--bg); }
+  .switch input:disabled { opacity:.5; cursor:default; }
+  .custom-drawer { padding:0; }
+  .card .custom-drawer { background:var(--well); }
+  .custom-drawer summary { list-style:none; padding:12px 14px; font-size:12.5px; color:var(--text-muted); }
+  .custom-drawer summary span { display:flex; gap:9px; align-items:center; }
+  .custom-drawer:not([open])>div { display:none; }
+  .custom-drawer[open] .fa-chevron-down { transform:rotate(180deg); }
+  .custom-drawer>div { margin:0 14px 14px; }
+
+  /* Home and launch */
+  .home { gap:22px; }
+  .game-header { position:relative; isolation:isolate; overflow:hidden; padding:28px; border:1px solid var(--border); border-radius:10px; background:var(--panel); }
+  .game-header svg { position:absolute; right:0; top:0; height:100%; width:58%; z-index:-1; color:var(--accent); }
+  .game-header h2 { font-size:clamp(23px,2vw,30px); font-weight:610; letter-spacing:-.85px; margin:6px 0 22px; }
+  .game-header .btn { height:36px; padding:0 18px; }
+  .home .section-label { margin:0 0 10px 2px; }
+  .link-group { padding:0 15px; }
+  .link-row { display:flex; width:100%; align-items:center; gap:12px; min-height:49px; text-align:left; padding:0 4px; }
+  .link-row+.link-row,.divider { border-top:1px solid var(--border); }
+  .link-row .value { margin-left:auto; font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .link-row i:last-child { font-size:10px; color:var(--text-dim); }
+  .game-box { padding:14px 16px; }
+  .game-path { text-align:left; cursor:text; color:var(--text-muted); overflow-wrap:anywhere; }
+  .game-path:hover { color:var(--text); }
+  .game-box .path-info { flex:1; display:grid; gap:4px; }
+  #manualGamePathRow { gap:8px; margin-top:10px; }
+  #manualGamePathInput { font-family:var(--mono); }
+  .launch-controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .launch-controls select { flex:1; min-width:150px; }
+  #rtLog { height:84px; }
+  .divider { padding-top:12px; }
+  #rtInstalledDances,#rtPackDesc,#rtReshadeStateText { color:var(--text-muted); font-size:12px; }
+  #devRuntime { flex-direction:column; gap:12px; }
+  .risk-warning { color:var(--accent-hover); font-size:12px; }
+  #devRuntime { display:flex; flex-direction:column; gap:10px; }
+
+  /* Profiles and libraries */
+  #fpsPresetGrid { gap:9px; }
+  .preset-chip,.preset-tile,.channel-pill,.color-preset-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:12px; cursor:pointer; text-align:left; }
+  .preset-chip,.channel-pill { display:flex; align-items:center; gap:12px; }
+  .preset-chip i { color:var(--text-muted); }
+  .preset-chip small { display:block; font-size:11.5px; color:var(--text-muted); font-weight:400; margin-top:2px; }
+  .preset-chip strong,.preset-tile h4 { font-size:13px; font-weight:600; }
+  .preset-chip-check { margin-left:auto; width:13px; height:13px; border:1px solid var(--focus); border-radius:50%; flex:none; }
+  .preset-chip.selected .preset-chip-check { border:4px solid var(--accent); }
+  .preset-chip.selected i { color:var(--accent); }
+  .preset-chip:hover,.preset-tile:hover,.channel-pill:hover,.color-preset-card:hover,.list-item:hover { background:var(--hover); border-color:var(--focus); }
+  .preset-chip.selected,.color-preset-card.selected,.channel-pill.active { border-color:var(--accent); background:var(--tint); }
+  #fpsLayerPills,#reshadePackChips,#installedDancePacksBar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+  #fpsLayerPills span,#reshadePackChips span { border-radius:5px; background:var(--card); border:1px solid var(--border); font-size:11px; padding:2px 7px; color:var(--text-muted); }
+  #fpsLayerPills .ok { color:var(--ok); }
+  #fpsCustomPanel .toggle-row { border-bottom:1px solid var(--border); padding-bottom:7px; }
+  #installedDancePacksBar:empty { display:none; }
+  .scroll-list { background:var(--well); border:1px solid var(--border); border-radius:8px; overflow-y:auto; max-height:400px; }
+  .list-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; font-size:12.5px; cursor:pointer; overflow-wrap:anywhere; border-bottom:1px solid var(--border); }
+  .list-item:last-child { border:0; }
+  .list-item.selected { background:var(--tint); color:var(--accent-hover); }
+  .list-item small { display:block; color:var(--text-dim); font:11px/1.5 var(--mono); }
+  #emoteSourceList,#emoteTargetList { height:clamp(230px,calc(100dvh - 464px),560px); max-height:none; }
+  #sub-emotes-dance .card .card-head,#sub-emotes-dance .card.stack>.card-title { min-height:35px; }
+  .hud-card { display:grid; gap:10px; padding:12px; }
+  .hud-preview,.dropzone { display:flex; align-items:center; justify-content:center; background:var(--well); border:1px dashed var(--focus); border-radius:8px; cursor:pointer; }
+  .hud-preview { height:96px; }
+  .hud-preview img { max-width:90%; max-height:80px; object-fit:contain; }
+  .dropzone { flex-direction:column; padding:18px; gap:6px; font-size:12px; }
+  .dz-icon { color:var(--text-muted); }
+  .dropzone:hover,.hud-preview:hover,.dragging { background:var(--tint); border-color:var(--accent); }
+  .color-swatch-grid { grid-template-columns:repeat(auto-fill,minmax(152px,1fr)); gap:10px; }
+  .color-preset-card { position:relative; font-size:12px; padding:10px; overflow-wrap:anywhere; }
+  .color-preset-del { position:absolute; top:5px; right:5px; width:24px; height:24px; color:var(--text); background:var(--panel); border-radius:6px; }
+  .color-strip { display:flex; height:40px; border-radius:5px; overflow:hidden; margin-bottom:8px; }
+  .color-strip span { flex:1; }
+  .wheel-wrap { display:grid; grid-template-columns:204px 1fr; gap:34px; align-items:center; padding:16px; }
+  .wheel-box { width:204px; height:204px; position:relative; }
+  .wheel-canvas { cursor:crosshair; }
+  .wheel-cursor { width:14px; height:14px; transform:translate(-50%,-50%); border-radius:50%; border:2px solid white; outline:1px solid var(--bg); pointer-events:none; position:absolute; }
+  .channel-chip { flex:none; width:28px; height:28px; border-radius:6px; }
+  .plugin-card { display:flex; flex-direction:column; gap:12px; padding:16px; background:var(--card); }
+  .plugin-card-top,.plugin-title-row { display:flex; gap:10px; align-items:center; }
+  .plugin-title-row { flex-wrap:wrap; gap:6px; }
+  .plugin-name { font-size:13.5px; font-weight:610; }
+  .plugin-meta { flex:1; }
+  .plugin-desc { margin-top:4px; overflow-wrap:anywhere; }
+  .plugin-icon { align-self:flex-start; margin-top:2px; width:18px; text-align:center; }
+  .plugin-ver { color:var(--text-muted); font-size:11px; }
+  .plugin-cat { text-transform:capitalize; gap:7px; }
+  .plugin-card-foot { margin-top:auto; flex-wrap:wrap; min-height:32px; }
+  .plugin-card.enabled .plugin-cat:before { content:""; width:6px; height:6px; border-radius:50%; background:var(--ok); }
+  .plugin-cfg-drawer { border-top:1px solid var(--border); padding-top:6px; }
+  .plugin-cfg-drawer .toggle-row { padding:5px 0; }
+  #pluginsGrid { align-items:start; gap:12px; }
+  #pluginScope { flex:none; }
+  #pluginSearchInput { width:190px; }
+  #colorWeaponSelectWrap { width:clamp(196px,20vw,320px); }
+  #colorClassSelect { width:160px; }
+  #rtLog { max-height:100px; }
+  #rtReshadeStateText:empty { display:none; }
+  .game-header h2 { text-wrap:balance; }
+
+  /* Dialogs and activity */
+  .settings-overlay,.settings-backdrop { display:none; position:fixed; inset:0; background:rgba(0,0,0,.62); place-items:center; z-index:10; }
+  .settings-overlay.show,.settings-backdrop.open { display:grid; }
+  .settings-modal,dialog { width:min(550px,94vw); max-height:90dvh; overflow:auto; display:flex; flex-direction:column; padding:0; color:var(--text); background:var(--panel); border:1px solid var(--focus); border-radius:10px; }
+  dialog { width:min(410px,92vw); padding:20px; gap:15px; }
+  dialog:not([open]) { display:none; }
+  dialog::backdrop { background:rgba(0,0,0,.65); }
+  dialog .btn-row { justify-content:flex-end; }
+  .settings-head { padding:12px 18px; border-bottom:1px solid var(--border); flex:none; }
+  .settings-head h3,.settings-title { display:flex; align-items:center; gap:9px; }
+  .settings-body { overflow-y:auto; padding:20px; }
+  .settings-section+.settings-section { padding-top:16px; border-top:1px solid var(--border); }
+  #hubSubList { max-height:140px; }
+  #hubSubFeedback:empty { display:none; }
+  .activity-bar { display:none; position:fixed; bottom:16px; right:18px; width:min(420px,90vw); border:1px solid var(--focus); background:var(--card); padding:10px 14px 14px; border-radius:10px; z-index:20; }
+  .activity-bar.show { display:block; }
+  .activity-head { font-weight:600; margin-bottom:6px; }
+  .activity-log { white-space:pre-wrap; color:var(--text-muted); max-height:170px; overflow:auto; background:var(--well); border:1px solid var(--border); padding:10px; border-radius:8px; }
+  .spinner { display:inline-block; width:13px; height:13px; border:2px solid var(--focus); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (max-width:1190px) {
+    .app-shell { grid-template-columns:188px minmax(0,1fr); }
+    .sidebar { padding:0 10px; }
+    .brand { font-size:15px; gap:7px; }
+    .card { padding:14px; }
+    .game-header svg { width:52%; }
+    .seg-btn { padding:0 10px; }
+    .grid-4 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  }
+  @media (max-height:760px) {
+    .brand,.topbar { height:58px; }
+    .content { padding-top:18px; }
+    .nav .section-label { padding-top:16px; }
+    .game-header { padding:21px; }
+    .home { gap:16px; }
+    .link-row { min-height:44px; }
+  }
+  @media (max-width:1000px) {
+    .grid-3,.grid-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .grid-2:not(.grid-2 .grid-2) { grid-template-columns:1fr; }
+    .game-header svg,#backupBadge { display:none; }
+    .wheel-wrap { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="/img/starforge_logo.png" alt="" width="32" height="32">
+      <div>StarForge <span>Studio</span></div>
+    </div>
+    <nav class="nav" aria-label="Studio">
+      <div class="section-label">Workspace</div>
+      <button class="nav-btn active" data-tab="home" aria-current="page"><i class="fa-solid fa-house"></i>Home</button>
+      <button class="nav-btn" data-tab="launch"><i class="fa-solid fa-play"></i>Launch</button>
+      <button class="nav-btn" data-tab="fps"><i class="fa-solid fa-gauge-high"></i>Performance</button>
+      <div class="section-label">Customize</div>
+      <button class="nav-btn" data-tab="emotes"><i class="fa-solid fa-person-running"></i>Emotes</button>
+      <button class="nav-btn" data-tab="hud"><i class="fa-solid fa-layer-group"></i>HUD</button>
+      <button class="nav-btn" data-tab="colors"><i class="fa-solid fa-palette"></i>Colors</button>
+      <button class="nav-btn" data-tab="models"><i class="fa-solid fa-cube"></i>Models</button>
+      <div class="section-label">Extensions</div>
+      <button class="nav-btn" data-tab="plugins"><i class="fa-solid fa-puzzle-piece"></i>Plugins</button>
+    </nav>
+    <div class="nav-bottom">
+      <button id="settingsBtn" aria-haspopup="dialog"><i class="fa-solid fa-gear"></i>Settings</button>
+      <div class="client-status"><span class="status-dot" id="rtDotGame"></span><span id="rtGameText">Checking game…</span></div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <h1 id="pageHeading">Home</h1>
+      <div class="toolbar">
+        <span class="inline" id="backupBadge"><i class="fa-solid fa-shield-halved"></i>Auto-backup</span>
+        <label class="inline" id="topbarReshadePill" title="ReShade on launch">
+          <i class="fa-solid fa-sliders" id="topbarReshadeIcon"></i>
+          <span id="topbarReshadeLabel">ReShade</span>
+          <span class="switch"><input type="checkbox" id="topbarReshadeToggle" onchange="setReshadeOnLaunch(this.checked)"></span>
+        </label>
+        <button class="icon-btn" title="Refresh status" aria-label="Refresh status" onclick="refreshStudio()"><i class="fa-solid fa-arrows-rotate"></i></button>
+      </div>
+    </header>
+    <div class="content">
+      <section id="tab-home" class="tab-panel active">
+        <div class="stack home">
+          <div class="game-header">
+            <svg viewBox="0 0 560 180" preserveAspectRatio="none" aria-hidden="true" id="terrain"></svg>
+            <div id="pageSub" class="inline hint"><span id="gameDot" class="status-dot"></span><span id="gameStatusLabel">Checking folder…</span></div>
+            <h2>Blue Protocol: Star Resonance</h2>
+            <div class="btn-row">
+              <button class="btn btn-primary launch-game" onclick="launchGame()" disabled><i class="fa-solid fa-play"></i>Launch Game</button>
+              <button class="btn" onclick="switchTab('launch')"><i class="fa-solid fa-sliders"></i>Launch options</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <h2 class="section-label">Configuration</h2>
+              <div class="link-group">
+                <button class="link-row" onclick="switchTab('fps')"><i class="fa-solid fa-gauge-high"></i>Performance<span class="value" id="homeFps">Checking…</span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="openSettings()"><i class="fa-solid fa-display"></i>FPS overlay<span class="value" id="homeOverlay">Checking…</span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="switchTab('launch')"><i class="fa-solid fa-box"></i>Lua pack<span class="value" id="homePack">Checking…</span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="switchTab('plugins')"><i class="fa-solid fa-puzzle-piece"></i>Plugins<span class="value">Manage</span><i class="fa-solid fa-chevron-right"></i></button>
+              </div>
+            </div>
+            <div>
+              <h2 class="section-label">Library</h2>
+              <div class="link-group">
+                <button class="link-row" onclick="openSubtab('emotes','dance')"><i class="fa-solid fa-music"></i>Dances<span class="value mono" id="homeDances"></span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="openSubtab('emotes','attack')"><i class="fa-solid fa-person-running"></i>Attack animations<span class="value" id="homeClasses"></span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="switchTab('hud')"><i class="fa-solid fa-layer-group"></i>HUD images<span class="value">Edit slots</span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="switchTab('colors')"><i class="fa-solid fa-swatchbook"></i>Color presets<span class="value mono" id="homeColors"></span><i class="fa-solid fa-chevron-right"></i></button>
+                <button class="link-row" onclick="switchTab('models')"><i class="fa-solid fa-cube"></i>3D models<span class="value">Import</span><i class="fa-solid fa-chevron-right"></i></button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h2 class="section-label">Game folder</h2>
+            <div class="card game-box">
+              <div class="card-head">
+                <div class="path-info">
+                  <button id="gamePathText" class="game-path" onclick="toggleManualGamePath()">Detecting…</button>
+                  <div id="gamePathHint" class="hint" style="display:none;"></div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-sm" onclick="detectRunningClient()"><i class="fa-solid fa-crosshairs"></i>Auto-detect</button>
+                  <button class="btn btn-sm" onclick="browseGameFolder()"><i class="fa-solid fa-folder-open"></i>Browse</button>
+                </div>
+              </div>
+              <div id="manualGamePathRow" style="display:none;">
+                <input id="manualGamePathInput" type="text" aria-label="Game folder" placeholder="Paste game folder" onkeydown="if(event.key==='Enter') applyManualGamePath()" />
+                <button class="btn btn-primary" onclick="applyManualGamePath()">Set</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-launch" class="tab-panel">
+        <div class="stack">
+          <div class="status-bar">
+            <div class="runtime-status-line"><span class="status-dot" id="rtDotGame"></span><span id="rtGameText">Checking game…</span></div>
+            <div class="btn-row">
+              <button class="btn btn-primary launch-game" onclick="launchGame()" disabled><i class="fa-solid fa-play"></i>Launch Game</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card stack">
+              <div class="card-head"><div class="card-title"><i class="fa-solid fa-wand-magic-sparkles"></i>Launch options</div><span class="badge">Pure-Lua Public</span></div>
+              <div class="toggle-row">
+                <span>ReShade on launch</span>
+                <label class="switch"><input type="checkbox" id="reshadeOnLaunchToggle" onchange="setReshadeOnLaunch(this.checked)"></label>
+              </div>
+              <span id="rtReshadeStateText" class="hint"></span>
+              <div class="hint">Launches stock BPSR.exe with zero memory patching or native DLL hooks.</div>
+            </div>
+            <div class="card stack">
+              <div class="card-head"><div class="card-title"><i class="fa-solid fa-microchip"></i>CPU priority</div><span class="badge" id="keeperStatus"></span></div>
+              <div class="toggle-row"><span>Game process</span><span class="hint">High priority</span></div>
+              <div class="toggle-row"><span>Background processes</span><span class="hint">CCD1 when supported</span></div>
+              <div class="btn-row divider">
+                <button class="btn" id="boostBtn" onclick="boostLivePriority()" disabled>Apply priority</button>
+                <button class="btn" id="stopKeeperBtn" onclick="stopKeeper()" disabled>Stop keeper</button>
+              </div>
+              <div id="priorityHint" class="hint"></div>
+            </div>
+          </div>
+          <div class="card stack">
+            <div class="card-head">
+              <div class="card-title"><i class="fa-solid fa-code"></i>Lua packs</div>
+              <button class="btn btn-sm" onclick="openSettings()"><i class="fa-solid fa-gear"></i>Settings</button>
+            </div>
+            <div id="devRuntime">
+              <div class="launch-controls">
+                <select id="rtPackSelect" aria-label="Lua pack" onchange="updatePackDesc()"></select>
+                <button class="btn" onclick="rtDeploy()">Deploy</button>
+                <button class="btn btn-danger" onclick="rtUndeploy()">Remove</button>
+              </div>
+              <div id="rtPackDesc" class="hint"></div>
+              <div class="btn-row">
+                <input type="file" id="rtDanceZipInput" accept=".zip" hidden onchange="uploadStageDancePackZip(this, true)" />
+                <button class="btn btn-sm" onclick="document.getElementById('rtDanceZipInput').click()">Import stage pack</button>
+                <span id="rtInstalledDances"></span>
+              </div>
+            </div>
+          </div>
+          <div class="card stack">
+            <div class="card-head"><div class="card-title"><i class="fa-solid fa-terminal"></i>Activity</div>
+              <button class="btn btn-sm" onclick="refreshRuntime(true)"><i class="fa-solid fa-rotate"></i>Reload</button>
+            </div>
+            <div class="activity-log" id="rtLog" role="log">Idle.</div>
+          </div>
+        </div>
+      </section>
+      <!-- Performance -->
+      <section id="tab-fps" class="tab-panel">
+        <div class="stack">
+          <div class="status-bar" id="fpsStatusBanner">
+            <div class="status-bar-main" id="fpsStatusHeadline">Checking client...</div>
+            <div id="fpsLayerPills"></div>
+            <span id="fpsStatusDetail" style="display:none;"></span>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title"><i class="fa-solid fa-sliders"></i> Graphics profile</div>
+              <div class="seg-group">
+                <button class="seg-btn active" id="fpsModePresetsBtn" onclick="setFpsProfileMode('presets')">Presets</button>
+                <button class="seg-btn" id="fpsModeCustomBtn" onclick="setFpsProfileMode('custom')">Custom</button>
+              </div>
+            </div>
+            <div class="grid-3" id="fpsPresetGrid"></div>
+          </div>
+
+          <!-- CUSTOM EDITOR (Only shown when Custom is selected) -->
+          <div class="card stack" id="fpsCustomPanel" style="display:none;">
+            <div class="card-head">
+              <div class="card-title"><i class="fa-solid fa-wrench"></i> Custom graphics</div>
+              <select id="fpsTargetScope" style="width:220px;">
+                <option value="all_tiers" selected>All Quality Presets</option>
+                <option value="low_only">In-Game Low Only</option>
+              </select>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label class="field-label">Shadows</label>
+                <select id="fpsShadowRes">
+                  <option value="0">Off</option>
+                  <option value="256">256px</option>
+                  <option value="512" selected>512px</option>
+                  <option value="1024">1024px</option>
+                </select>
+              </div>
+              <div>
+                <div class="range-head"><span>Shadow Distance</span><span id="fpsShadowDistLbl" class="range-val">22m</span></div>
+                <input type="range" id="fpsShadowDist" min="0" max="60" step="2" value="22" oninput="document.getElementById('fpsShadowDistLbl').textContent=this.value+'m'" />
+              </div>
+              <div>
+                <div class="range-head"><span>Render Scale</span><span id="fpsRenderScaleLbl" class="range-val">100%</span></div>
+                <input type="range" id="fpsRenderScale" min="65" max="100" step="5" value="100" oninput="document.getElementById('fpsRenderScaleLbl').textContent=this.value+'%'" />
+              </div>
+              <div>
+                <div class="range-head"><span>LOD Bias</span><span id="fpsLodBiasLbl" class="range-val">0.75x</span></div>
+                <input type="range" id="fpsLodBias" min="0.35" max="1.25" step="0.05" value="0.75" oninput="document.getElementById('fpsLodBiasLbl').textContent=parseFloat(this.value).toFixed(2)+'x'" />
+              </div>
+              <div>
+                <div class="range-head"><span>Crowd Cap</span><span id="fpsCrowdFarLbl" class="range-val">28</span></div>
+                <input type="range" id="fpsCrowdFar" min="8" max="60" step="2" value="28" oninput="document.getElementById('fpsCrowdFarLbl').textContent=this.value" />
+              </div>
+              <div>
+                <div class="range-head"><span>VFX Budget</span><span id="fpsVfxBudgetLbl" class="range-val">45%</span></div>
+                <input type="range" id="fpsVfxBudget" min="20" max="100" step="5" value="45" oninput="document.getElementById('fpsVfxBudgetLbl').textContent=this.value+'%'" />
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="toggle-row"><span>Disable GI / SSR / SSAO</span><label class="switch"><input type="checkbox" id="fpsStripGi" checked /></label></div>
+              <div class="toggle-row"><span>Disable Volumetrics</span><label class="switch"><input type="checkbox" id="fpsStripVol" checked /></label></div>
+              <div class="toggle-row"><span>Disable Reflections</span><label class="switch"><input type="checkbox" id="fpsStripPlanar" checked /></label></div>
+              <div class="toggle-row"><span>Disable Bloom / Blur</span><label class="switch"><input type="checkbox" id="fpsStripBloom" checked /></label></div>
+              <div class="toggle-row"><span>Disable Outlines</span><label class="switch"><input type="checkbox" id="fpsStripOutlines" /></label></div>
+              <div class="toggle-row"><span>Disable Shadows</span><label class="switch"><input type="checkbox" id="fpsStripShadows" /></label></div>
+              <div class="toggle-row"><span>Disable Foliage</span><label class="switch"><input type="checkbox" id="fpsStripGrass" /></label></div>
+              <div class="toggle-row"><span>Disable Boss Fog</span><label class="switch"><input type="checkbox" id="fpsStripSnnFog" /></label></div>
+              <div class="toggle-row"><span>Half-Res Textures</span><label class="switch"><input type="checkbox" id="fpsHalfTex" /></label></div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="field-label">GC Time Slice</label>
+                <select id="fpsGcSliceSelect">
+                  <option value="1">1 ms (Tightest)</option>
+                  <option value="2" selected>2 ms (Balanced)</option>
+                  <option value="3">3 ms (Stock)</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Worker Threads</label>
+                <select id="fpsWorkerSelect">
+                  <option value="0" selected>Auto</option>
+                  <option value="6">6 Threads</option>
+                  <option value="8">8 Threads</option>
+                  <option value="12">12 Threads</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card stack">
+              <div class="card-title"><i class="fa-solid fa-microchip"></i> Engine</div>
+              <div class="toggle-row">
+                <span class="toggle-row-label"><i class="fa-solid fa-display"></i> Remove 120 FPS cap</span>
+                <label class="switch"><input type="checkbox" id="fpsUncapToggle" checked /></label>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-row-label"><i class="fa-solid fa-layer-group"></i> Allocator Tuning</span>
+                <label class="switch"><input type="checkbox" id="fpsBootToggle" checked /></label>
+              </div>
+              <div class="toggle-row">
+                <span class="toggle-row-label"><i class="fa-solid fa-microchip"></i> High-Performance GPU</span>
+                <label class="switch"><input type="checkbox" id="fpsWinGpuToggle" checked /></label>
+              </div>
+              <div style="border-top:1px solid var(--border); padding-top:10px; margin-top:2px; display:flex; flex-direction:column; gap:8px;">
+                <div class="toggle-row">
+                  <span class="toggle-row-label"><i class="fa-solid fa-gauge-high"></i> FPS overlay</span>
+                  <label class="switch"><input type="checkbox" id="fpsOverlayToggle" checked onchange="saveFpsOverlaySettings()" /></label>
+                </div>
+                <div class="grid-2" style="gap:8px;">
+                  <div>
+                    <label class="field-label">Overlay Position</label>
+                    <select id="fpsOverlayPos" onchange="saveFpsOverlaySettings()">
+                      <option value="top_right">Top Right</option>
+                      <option value="top_left">Top Left</option>
+                      <option value="bottom_right">Bottom Right</option>
+                      <option value="bottom_left">Bottom Left</option>
+                    </select>
+                  </div>
+                  <div style="display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
+                    <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-muted); cursor:pointer;">
+                      <input type="checkbox" id="fpsOverlayFt" checked onchange="saveFpsOverlaySettings()" /> Frame Time (ms) &amp; 1% Low
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card stack">
+              <div class="card-title"><i class="fa-solid fa-display"></i> Frame rate and upscaling</div>
+              <div>
+                <label class="field-label">FPS Cap</label>
+                <select id="fpsCapSelect">
+                  <option value="0" selected>Unlimited</option>
+                  <option value="141">141 FPS</option>
+                  <option value="162">162 FPS</option>
+                  <option value="200">200 FPS</option>
+                  <option value="230">230 FPS</option>
+                  <option value="237">237 FPS</option>
+                  <option value="357">357 FPS</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">DLSS Mode</label>
+                <select id="fpsDlssSelect">
+                  <option value="balanced" selected>DLSS 4 Balanced</option>
+                  <option value="performance">DLSS 4 Performance</option>
+                  <option value="quality">DLSS 4 Quality</option>
+                  <option value="ultra_performance">DLSS 4 Ultra Performance</option>
+                </select>
+              </div>
+              <div class="btn-row" style="margin-top:auto;">
+                <button class="btn btn-primary" style="flex:1" onclick="applyFps()"><i class="fa-solid fa-check"></i> Apply</button>
+                <button class="btn btn-danger" onclick="restoreFps()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+              </div>
+            </div>
+          </div>
+
+
+          <details class="custom-drawer">
+            <summary><span><i class="fa-solid fa-sliders"></i>ReShade <span id="reshadeStatusBadge">Checking…</span></span><i class="fa-solid fa-chevron-down"></i></summary>
+            <div class="stack">
+              <div class="hint"><kbd>Home</kbd> Settings &nbsp; <kbd>End</kbd> Toggle shaders</div>
+              <div id="reshadePackChips"></div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="reshadeInstallBtn" onclick="installReshadeSuite()">Install</button>
+                <button class="btn btn-danger" id="reshadeUninstallBtn" onclick="uninstallReshadeSuite()">Uninstall</button>
+                <span class="hint">Close the game before changing ReShade.</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Plugins -->
+      <section id="tab-plugins" class="tab-panel">
+        <div class="stack">
+          <div class="status-bar">
+            <div class="status-bar-main" id="pluginsStatusHeadline">Loading plugins...</div>
+            <div class="btn-row">
+              <span class="badge" id="pluginsHubBadge"><i class="fa-solid fa-shield-halved" style="margin-right:5px;"></i>Connecting...</span>
+              <input type="file" id="pluginZipInput" accept=".zip" style="display:none" onchange="importPluginZip(this)" />
+              <button class="btn btn-sm" onclick="document.getElementById('pluginZipInput').click()"><i class="fa-solid fa-file-zipper"></i> Import</button>
+              <button class="btn btn-sm" onclick="openPluginSubmitModal()"><i class="fa-solid fa-cloud-arrow-up"></i> Upload</button>
+              <button class="btn btn-sm btn-primary" onclick="syncPluginsNow()"><i class="fa-solid fa-arrows-rotate"></i> Sync</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div class="seg-group" id="pluginCatPills">
+              <button class="seg-btn active" onclick="setPluginCategory('all', this)">All</button>
+              <button class="seg-btn" onclick="setPluginCategory('combat', this)">Combat</button>
+              <button class="seg-btn" onclick="setPluginCategory('qol', this)">Utilities</button>
+              <button class="seg-btn" onclick="setPluginCategory('gameplay', this)">Gameplay</button>
+              <button class="seg-btn" onclick="setPluginCategory('appearance', this)">Appearance</button>
+              <button class="seg-btn" onclick="setPluginCategory('visuals', this)">Visuals</button>
+            </div>
+            <div class="inline"><select id="pluginScope" aria-label="Plugin source" style="width:124px" onchange="renderPlugins()"><option value="all">All sources</option><option value="installed">Installed</option><option value="catalog">Catalog</option></select>
+            <input type="text" id="pluginSearchInput" placeholder="Search plugins" oninput="renderPlugins()" /></div>
+          </div>
+
+          <div class="grid-2" id="pluginsGrid"></div>
+        </div>
+      </section>
+
+      <!-- Emotes & Attacks -->
+      <section id="tab-emotes" class="tab-panel">
+        <div class="subtabs">
+          <button class="subtab-btn active" data-sub="dance" onclick="switchSubtab('emotes', 'dance', this)"><i class="fa-solid fa-music"></i> Dances</button>
+          <button class="subtab-btn" data-sub="mmd" onclick="switchSubtab('emotes', 'mmd', this)"><i class="fa-solid fa-video"></i> MMD</button>
+          <button class="subtab-btn" data-sub="attack" onclick="switchSubtab('emotes', 'attack', this)"><i class="fa-solid fa-person-running"></i> Attacks</button>
+        </div>
+
+        <!-- SUBTAB: DANCES -->
+        <div id="sub-emotes-dance" class="stack">
+          <div class="status-bar">
+            <div class="card-title"><i class="fa-solid fa-box-open"></i> Dances <span class="hint mono">.bpsrdance · .vmd · .zip</span></div>
+            <div class="btn-row">
+              <input type="file" id="dancePackInput" accept=".bpsrdance,.ecsblob,.fbx,.vmd,.vpd,.zip" style="display:none" onchange="uploadDancePack(this)" />
+              <button class="btn btn-primary" onclick="document.getElementById('dancePackInput').click()"><i class="fa-solid fa-file-import"></i> Import</button>
+              <input type="file" id="stageDanceZipInput" accept=".zip" style="display:none" onchange="uploadStageDancePackZip(this)" />
+              <button class="btn" onclick="document.getElementById('stageDanceZipInput').click()"><i class="fa-solid fa-file-zipper"></i> Stage pack</button>
+              <button class="btn btn-danger" onclick="restoreAllEmotes()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+
+          <div id="installedDancePacksBar" class="hint"></div>
+
+          <div class="grid-2">
+            <div class="card stack">
+              <div class="card-head">
+                <div class="card-title"><i class="fa-solid fa-film"></i> Source</div>
+                <div class="seg-group">
+                  <button class="seg-btn active" id="srcLibBtn" onclick="setEmoteSourceMode('library'); this.classList.add('active'); document.getElementById('srcIngameBtn').classList.remove('active');">Library</button>
+                  <button class="seg-btn" id="srcIngameBtn" onclick="setEmoteSourceMode('ingame'); this.classList.add('active'); document.getElementById('srcLibBtn').classList.remove('active');">In-Game</button>
+                </div>
+              </div>
+              <input type="text" id="emoteSrcSearch" placeholder="Search dances" oninput="renderEmoteLists()" />
+              <div class="scroll-list" id="emoteSourceList"></div>
+            </div>
+
+            <div class="card stack">
+              <div class="card-title"><i class="fa-solid fa-arrows-rotate"></i> Target slot</div>
+              <input type="text" id="emoteTargetSearch" placeholder="Search slots" oninput="renderEmoteLists()" />
+              <div class="scroll-list" id="emoteTargetList"></div>
+              <button class="btn btn-primary" onclick="applyEmoteSwap()"><i class="fa-solid fa-right-left"></i> Swap Emote</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB: MMD STUDIO -->
+        <div id="sub-emotes-mmd" class="stack" style="display:none;">
+          <div class="grid-2">
+            <div class="card stack">
+              <div class="card-head">
+                <div class="card-title"><i class="fa-solid fa-person-dress"></i> Convert VMD / VPD</div>
+                <span class="badge" id="mmdEngineBadge">Ready</span>
+              </div>
+              <input type="file" id="mmdPrimaryFile" accept=".vmd,.vpd" onchange="onMmdFileSelected(this)" />
+              <div id="mmdPeekBanner" style="display:none;"></div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Body Rig</label>
+                  <select id="mmdBodyType">
+                    <option value="female" selected>Female</option>
+                    <option value="male">Male</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Auto-Swap Slot</label>
+                  <select id="mmdAutoSlot"><option value="">Library Only</option></select>
+                </div>
+              </div>
+
+              <details class="custom-drawer">
+                <summary><span><i class="fa-solid fa-sliders" style="margin-right:6px;"></i>Options</span><i class="fa-solid fa-chevron-down"></i></summary>
+                <div class="stack">
+                  <div class="grid-2" style="gap:8px;">
+                    <div><label class="field-label">Title</label><input type="text" id="mmdTitle" placeholder="Auto" /></div>
+                    <div>
+                      <label class="field-label">FPS</label>
+                      <select id="mmdFps"><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select>
+                    </div>
+                  </div>
+                  <div class="grid-2" style="gap:8px;">
+                    <div>
+                      <label class="field-label">T-Pose Fix</label>
+                      <select id="mmdTposeDeg">
+                        <option value="0" selected>Off</option><option value="25">+25°</option><option value="30">+30°</option><option value="35">+35°</option><option value="40">+40°</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="field-label">Skirt Follow</label>
+                      <select id="mmdSkirtMode"><option value="dynamic" selected>Dynamic</option><option value="fixed">Fixed</option></select>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="range-head"><span>Skirt Strength</span><span id="mmdSkirtLbl" class="range-val">0.80</span></div>
+                    <input type="range" id="mmdSkirtStrength" min="0" max="1.2" step="0.05" value="0.8" oninput="document.getElementById('mmdSkirtLbl').textContent=parseFloat(this.value).toFixed(2)" />
+                  </div>
+                  <div class="grid-2" style="gap:8px;">
+                    <div><label class="field-label">Layer VMD</label><input type="file" id="mmdLayerFile" accept=".vmd" /></div>
+                    <div><label class="field-label">Skeleton (.pmx)</label><input type="file" id="mmdPmxFile" accept=".pmx,.pmd" /></div>
+                  </div>
+                  <div class="grid-2" style="gap:8px;">
+                    <div><label class="field-label">Start Frame</label><input type="number" id="mmdStartFrame" placeholder="0" min="0" /></div>
+                    <div><label class="field-label">End Frame</label><input type="number" id="mmdEndFrame" placeholder="Auto" min="0" /></div>
+                  </div>
+                  <div class="grid-3" style="gap:8px;">
+                    <div class="toggle-row"><span>Loop</span><label class="switch"><input type="checkbox" id="mmdLoopToggle" checked /></label></div>
+                    <div class="toggle-row"><span>Hip Pivot</span><label class="switch"><input type="checkbox" id="mmdSkirtShared" /></label></div>
+                    <div class="toggle-row"><span>No IK</span><label class="switch"><input type="checkbox" id="mmdNoIk" /></label></div>
+                  </div>
+                </div>
+              </details>
+
+              <button class="btn btn-primary" onclick="runStellarMmdConvert()"><i class="fa-solid fa-check"></i> Convert</button>
+              <div id="mmdBakeReport" class="activity-log" style="display:none;"></div>
+            </div>
+
+            <div class="card stack">
+              <div class="card-title"><i class="fa-solid fa-video"></i> Camera track</div>
+              <input type="file" id="mmdCamFile" accept=".vmd" />
+              <div class="grid-2">
+                <div><label class="field-label">FPS</label><select id="mmdCamFps"><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></div>
+                <div><label class="field-label">Scale</label><input type="number" id="mmdCamScale" value="0.0889" step="0.002" min="0.02" max="0.25" /></div>
+              </div>
+              <button class="btn btn-primary" onclick="importMmdCamera()"><i class="fa-solid fa-clapperboard"></i> Import and deploy</button>
+              <div style="font-size:11.5px; color:var(--text-dim);">Hotkeys: <code>Alt+F9</code> Play · <code>Alt+F8</code> Pause · <code>Alt+F7</code> Loop</div>
+              <div class="scroll-list" id="mmdCameraList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB: ATTACKS -->
+        <div id="sub-emotes-attack" class="stack" style="display:none;">
+          <div class="status-bar">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <select id="atkClassSelect" style="width:180px;" onchange="loadClassAttacks()"></select>
+              <div class="seg-group">
+                <button class="seg-btn active" id="atkModeSimpleBtn" onclick="toggleSectionMode('atk','simple')">Presets</button>
+                <button class="seg-btn" id="atkModeCustomBtn" onclick="toggleSectionMode('atk','custom')">Custom</button>
+              </div>
+            </div>
+            <button class="btn btn-danger" onclick="restoreClassAttacks()"><i class="fa-solid fa-rotate-left"></i> Restore Class</button>
+          </div>
+
+          <div id="atkSimpleView" class="stack">
+            <div class="card">
+              <div class="card-title"><i class="fa-solid fa-box"></i> Animation packs</div>
+              <div class="grid-4" id="atkComboGrid"></div>
+            </div>
+            <div class="card">
+              <div class="card-title"><i class="fa-solid fa-cubes"></i> Projectile shapes</div>
+              <div class="grid-3" id="atkMorphGrid"></div>
+            </div>
+          </div>
+
+          <div id="atkCustomView" class="grid-2" style="display:none;">
+            <div class="card stack">
+              <div class="card-title"><i class="fa-solid fa-list-ul"></i> Skill Clip</div>
+              <input type="text" id="atkClipSearch" placeholder="Filter skills..." oninput="renderAttackClips()" />
+              <div class="scroll-list" id="atkClipList"></div>
+            </div>
+            <div class="card stack">
+              <div class="card-head">
+                <div class="card-title"><i class="fa-solid fa-repeat"></i> Replacement</div>
+                <div class="seg-group">
+                  <button class="seg-btn active" id="atkModeStyleBtn" onclick="setAtkRightMode('style'); this.classList.add('active'); document.getElementById('atkModeSwapBtn').classList.remove('active');">Style</button>
+                  <button class="seg-btn" id="atkModeSwapBtn" onclick="setAtkRightMode('swap'); this.classList.add('active'); document.getElementById('atkModeStyleBtn').classList.remove('active');">Cross-Class</button>
+                </div>
+              </div>
+              <div id="atkStylePanel" class="stack">
+                <div class="scroll-list" id="atkStyleList"></div>
+                <button class="btn btn-primary" onclick="applySingleAttackStyle()"><i class="fa-solid fa-person-running"></i> Apply Style</button>
+              </div>
+              <div id="atkSwapPanel" class="stack" style="display:none; gap:10px;">
+                <div style="display:flex; gap:8px;">
+                  <select id="atkSrcClassSelect" onchange="loadSourceAttackClips()" style="flex:1"></select>
+                  <input type="text" id="atkSrcSearch" placeholder="Filter..." oninput="renderSourceAttackClips()" style="flex:1" />
+                </div>
+                <div class="scroll-list" id="atkSrcClipList"></div>
+                <button class="btn btn-primary" onclick="applyCrossClassAttackSwap()"><i class="fa-solid fa-right-left"></i> Swap Attack</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Custom Hud -->
+      <section id="tab-hud" class="tab-panel">
+        <div class="stack">
+          <div class="status-bar">
+            <div class="card-title"><i class="fa-solid fa-images"></i> Image slots</div>
+            <div class="btn-row">
+              <button class="btn btn-primary" onclick="applyHud()"><i class="fa-solid fa-check"></i> Apply</button>
+              <button class="btn btn-danger" onclick="restoreHud()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+
+          <div class="grid-3" id="hudSlotGrid"></div>
+
+          <details class="custom-drawer">
+            <summary><span><i class="fa-solid fa-eye-slash" style="margin-right:6px;"></i>Hide HUD elements</span><i class="fa-solid fa-chevron-down"></i></summary>
+            <div class="grid-3" id="hudClutterGrid"></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Weapon & Vfx Colors -->
+      <section id="tab-colors" class="tab-panel">
+        <div class="stack">
+          <div class="status-bar">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="seg-group">
+                <button class="seg-btn active" id="colModeWeaponBtn" onclick="setColorMode('weapon')">Weapons</button>
+                <button class="seg-btn" id="colModeVfxBtn" onclick="setColorMode('vfx')">Skill VFX</button>
+              </div>
+              <select id="colorClassSelect" onchange="loadColorWeapons()"></select>
+              <div id="colorWeaponSelectWrap"><select id="colorWeaponSelect"></select></div>
+            </div>
+            <div class="btn-row">
+              <div class="seg-group">
+                <button class="seg-btn active" id="colorsModeSimpleBtn" onclick="toggleSectionMode('colors','simple')">Presets</button>
+                <button class="seg-btn" id="colorsModeCustomBtn" onclick="toggleSectionMode('colors','custom')">Custom</button>
+              </div>
+              <button class="btn btn-danger btn-sm" onclick="restoreClassColors()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+
+          <!-- SIMPLE: Pure Color Presets -->
+          <div id="colorsSimpleView" class="stack">
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+                <div class="card-title" id="presetGalleryTitle" style="margin:0;"><i class="fa-solid fa-swatchbook"></i> Color Presets</div>
+                <div class="btn-row">
+                  <button class="btn btn-sm" onclick="saveCurrentColorPreset()"><i class="fa-solid fa-bookmark"></i> Save Current</button>
+                  <button class="btn btn-primary btn-sm" id="applySelectedPresetBtn" onclick="applySelectedColorPreset()"><i class="fa-solid fa-paintbrush"></i> Apply</button>
+                </div>
+              </div>
+              <div class="color-swatch-grid" id="colorPresetGrid"></div>
+            </div>
+          </div>
+
+          <!-- CUSTOM: Interactive Color Wheel -->
+          <div id="colorsCustomView" class="stack" style="display:none;">
+            <div class="card">
+              <div class="card-title"><i class="fa-solid fa-eye-dropper"></i> Color wheel</div>
+              <div class="wheel-wrap">
+                <div style="display:flex; flex-direction:column; align-items:center; gap:10px;">
+                  <div class="wheel-box">
+                    <canvas id="colorWheel" class="wheel-canvas" width="204" height="204"></canvas>
+                    <div id="wheelCursor" class="wheel-cursor" style="left:102px; top:102px;"></div>
+                  </div>
+                  <div style="width:204px;">
+                    <div class="range-head"><span>Brightness</span><span id="wheelValLbl" class="range-val">100%</span></div>
+                    <input type="range" id="wheelBrightness" min="15" max="100" value="100" oninput="onBrightnessChange()" />
+                  </div>
+                </div>
+
+                <div style="flex:1; min-width:250px;" class="stack">
+                  <div id="colorChannelList" class="grid-2"></div>
+                  <div id="weaponColorSliders" class="grid-2">
+                    <div>
+                      <div class="range-head"><span>Body Brightness</span><span id="wpBrightLbl" class="range-val">0.78</span></div>
+                      <input type="range" id="wpBright" min="0.20" max="0.95" step="0.02" value="0.78" oninput="document.getElementById('wpBrightLbl').textContent=this.value" />
+                    </div>
+                    <div>
+                      <div class="range-head"><span>Rune Glow</span><span id="wpGlowLbl" class="range-val">3.2x</span></div>
+                      <input type="range" id="wpGlow" min="1.0" max="5.0" step="0.1" value="3.2" oninput="document.getElementById('wpGlowLbl').textContent=this.value+'x'" />
+                    </div>
+                  </div>
+                  <div id="vfxColorSliders" class="grid-2" style="display:none;">
+                    <div>
+                      <div class="range-head"><span>Size</span><span id="vfxSizeLbl" class="range-val">1.30x</span></div>
+                      <input type="range" id="vfxSize" min="0.50" max="2.00" step="0.05" value="1.30" oninput="document.getElementById('vfxSizeLbl').textContent=this.value+'x'" />
+                    </div>
+                    <div>
+                      <div class="range-head"><span>Density</span><span id="vfxDensLbl" class="range-val">1.65x</span></div>
+                      <input type="range" id="vfxDens" min="0.40" max="2.50" step="0.05" value="1.65" oninput="document.getElementById('vfxDensLbl').textContent=this.value+'x'" />
+                    </div>
+                  </div>
+                  <div class="btn-row" style="width:100%;">
+                    <button class="btn btn-primary" style="flex:1;" id="applyColorBtn" onclick="applyCustomColors()"><i class="fa-solid fa-paintbrush"></i> Apply</button>
+                    <button class="btn" onclick="saveCurrentColorPreset()"><i class="fa-solid fa-bookmark"></i> Save Preset</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3D Weapons & Pets -->
+      <section id="tab-models" class="tab-panel">
+        <div class="subtabs">
+          <button class="subtab-btn active" data-sub="weapon" onclick="switchSubtab('models', 'weapon', this)"><i class="fa-solid fa-person-running"></i> Weapon</button>
+          <button class="subtab-btn" data-sub="attack" onclick="switchSubtab('models', 'attack', this)"><i class="fa-solid fa-burst"></i> Attack Mesh</button>
+          <button class="subtab-btn" data-sub="pet" onclick="switchSubtab('models', 'pet', this)"><i class="fa-solid fa-paw"></i> Pet</button>
+        </div>
+
+        <!-- WEAPON -->
+        <div id="sub-models-weapon" class="grid-2">
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-crosshairs"></i> Target Weapon</div>
+            <div><label class="field-label">Class</label><select id="modWpClass" onchange="loadWeaponSlots()"></select></div>
+            <div><label class="field-label">Weapon Skin</label><select id="modWpTier" disabled><option value="">Loading skins…</option></select></div>
+            <details class="custom-drawer">
+              <summary><span><i class="fa-solid fa-sliders" style="margin-right:6px;"></i>Fit</span><i class="fa-solid fa-chevron-down"></i></summary>
+              <div class="stack">
+                <div class="grid-2">
+                  <div>
+                    <div class="range-head"><span>Scale</span><span id="modWpScaleLbl" class="range-val">1.00x</span></div>
+                    <input type="range" id="modWpScale" min="0.4" max="2.0" step="0.05" value="1.0" oninput="document.getElementById('modWpScaleLbl').textContent=parseFloat(this.value).toFixed(2)+'x'" />
+                  </div>
+                  <div><label class="field-label">Rotate Y</label><input type="number" id="modWpRotY" value="0" step="15" /></div>
+                </div>
+                <div class="toggle-row"><span>Auto-Align to Hand</span><label class="switch"><input type="checkbox" id="modWpAlign" checked /></label></div>
+              </div>
+            </details>
+          </div>
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-upload"></i> Model File</div>
+            <div class="dropzone" tabindex="0" role="button" onclick="document.getElementById('wpModelFile').click()">
+              <div class="dz-icon"><i class="fa-solid fa-cubes"></i></div>
+              <div>Choose <b>.glb</b>, <b>.gltf</b>, or <b>.obj</b></div>
+              <div id="wpModelFileName" class="dz-file">No file selected</div>
+              <input type="file" id="wpModelFile" accept=".glb,.gltf,.obj" style="display:none" onchange="onFilePicked(this, 'wpModelFileName')" />
+            </div>
+            <div class="dropzone" tabindex="0" role="button" style="padding:12px;" onclick="document.getElementById('wpTexFile').click()">
+              <div>Optional Texture (<b>.png</b> / <b>.jpg</b>)</div>
+              <div id="wpTexFileName" class="dz-file">Auto</div>
+              <input type="file" id="wpTexFile" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="onFilePicked(this, 'wpTexFileName')" />
+            </div>
+            <div class="btn-row" style="margin-top:auto;">
+              <button class="btn btn-primary" style="flex:1" id="applyWpModel" onclick="uploadWeaponModel()" disabled><i class="fa-solid fa-check"></i> Apply</button>
+              <button class="btn btn-danger" onclick="restoreCustomModels()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ATTACK MESH -->
+        <div id="sub-models-attack" class="grid-2" style="display:none;">
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-burst"></i> Target Attack Mesh</div>
+            <div><label class="field-label">Class</label><select id="modAtkClass" onchange="loadAttackMeshSlots()"></select></div>
+            <div><label class="field-label">Mesh</label><select id="modAtkMesh"></select></div>
+            <details class="custom-drawer">
+              <summary><span><i class="fa-solid fa-sliders" style="margin-right:6px;"></i>Fit</span><i class="fa-solid fa-chevron-down"></i></summary>
+              <div class="grid-2">
+                <div>
+                  <div class="range-head"><span>Scale</span><span id="modAtkScaleLbl" class="range-val">1.00x</span></div>
+                  <input type="range" id="modAtkScale" min="0.3" max="2.5" step="0.05" value="1.0" oninput="document.getElementById('modAtkScaleLbl').textContent=parseFloat(this.value).toFixed(2)+'x'" />
+                </div>
+                <div><label class="field-label">Rotate Y</label><input type="number" id="modAtkRotY" value="0" step="15" /></div>
+              </div>
+            </details>
+          </div>
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-upload"></i> Model File</div>
+            <div class="dropzone" tabindex="0" role="button" onclick="document.getElementById('atkModelFile').click()">
+              <div class="dz-icon"><i class="fa-solid fa-cubes"></i></div>
+              <div>Choose <b>.glb</b>, <b>.gltf</b>, or <b>.obj</b></div>
+              <div id="atkModelFileName" class="dz-file">No file selected</div>
+              <input type="file" id="atkModelFile" accept=".glb,.gltf,.obj" style="display:none" onchange="onFilePicked(this, 'atkModelFileName')" />
+            </div>
+            <div class="btn-row" style="margin-top:auto;">
+              <button class="btn btn-primary" style="flex:1" id="applyAtkModel" onclick="uploadAttackModel()" disabled><i class="fa-solid fa-check"></i> Apply</button>
+              <button class="btn btn-danger" onclick="restoreCustomModels()"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PET -->
+        <div id="sub-models-pet" class="grid-2" style="display:none;">
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-paw"></i> Driftkit</div>
+            <div class="dropzone" tabindex="0" role="button" onclick="document.getElementById('petModelFile').click()">
+              <div class="dz-icon"><i class="fa-solid fa-cube"></i></div>
+              <div>Choose <b>.glb</b>, <b>.gltf</b>, or <b>.obj</b></div>
+              <div id="petModelFileName" class="dz-file">No file selected</div>
+              <input type="file" id="petModelFile" accept=".glb,.gltf,.obj" style="display:none" onchange="onFilePicked(this, 'petModelFileName')" />
+            </div>
+            <div class="dropzone" tabindex="0" role="button" style="padding:12px;" onclick="document.getElementById('petTexFile').click()">
+              <div>Optional Texture (<b>.png</b> / <b>.jpg</b>)</div>
+              <div id="petTexFileName" class="dz-file">Auto</div>
+              <input type="file" id="petTexFile" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="onFilePicked(this, 'petTexFileName')" />
+            </div>
+          </div>
+          <div class="card stack">
+            <div class="card-title"><i class="fa-solid fa-sliders"></i> Orientation</div>
+            <div>
+              <div class="range-head"><span>Size</span><span id="modPetScaleLbl" class="range-val">1.00x</span></div>
+              <input type="range" id="modPetScale" min="0.4" max="2.0" step="0.05" value="1.0" oninput="document.getElementById('modPetScaleLbl').textContent=parseFloat(this.value).toFixed(2)+'x'" />
+            </div>
+            <div><label class="field-label">Rotate Y (deg)</label><input type="number" id="modPetRotY" value="0" step="15" /></div>
+            <div class="btn-row" style="margin-top:auto;">
+              <button class="btn btn-primary" style="flex:1" onclick="uploadPetModel()"><i class="fa-solid fa-check"></i> Apply</button>
+              <button class="btn btn-danger" onclick="restoreCustomModels('pet:driftkit')"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- LIVE PROGRESS TOAST -->
+<div role="status" id="activityBar" class="activity-bar">
+  <div class="activity-head">
+    <span style="display:flex; align-items:center; gap:8px;">
+      <span id="actSpinner" class="spinner"></span>
+      <span id="actTitle">Working...</span>
+    </span>
+    <button class="btn btn-sm" onclick="document.getElementById('activityBar').classList.remove('show')"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div id="actLog" class="activity-log"></div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settingsOverlay" role="dialog" aria-modal="true" aria-label="Settings" class="settings-overlay">
+  <div class="settings-modal">
+    <div class="settings-head">
+      <h3><i class="fa-solid fa-gear"></i>Settings</h3>
+      <button class="icon-btn" aria-label="Close settings" onclick="closeSettings()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-section">
+        <div class="settings-section-title">FPS overlay</div>
+        <div class="toggle-row">
+          <span>Show FPS</span>
+          <label class="switch"><input type="checkbox" id="settingsFpsOverlayToggle" checked onchange="syncFpsOverlayFromSettings(this.checked)"></label>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+          <span style="font-size:12px; color:var(--text-muted); flex:1;">Position</span>
+          <select id="settingsFpsOverlayPos" style="width:150px;" onchange="syncFpsOverlayPosFromSettings(this.value)">
+            <option value="top_right">Top Right</option>
+            <option value="top_left">Top Left</option>
+            <option value="bottom_right">Bottom Right</option>
+            <option value="bottom_left">Bottom Left</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Lua packs</div>
+        <p class="hint">Manage pure-Lua packs and ReShade launch options in Launch Options.</p>
+        <button class="btn" onclick="closeSettings(); switchTab('launch')">Launch options</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ================= UPLOAD TO PLUGIN HUB MODAL ================= -->
+<div class="settings-backdrop" id="pluginSubmitBackdrop" role="dialog" aria-modal="true" aria-label="Upload plugin" onclick="if(event.target===this) closePluginSubmitModal();">
+  <div class="settings-modal" style="max-width:480px;">
+    <div class="settings-head">
+      <div class="settings-title"><i class="fa-solid fa-cloud-arrow-up"></i>Upload plugin</div>
+      <button class="icon-btn" onclick="closePluginSubmitModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="settings-body" style="display:flex; flex-direction:column; gap:12px;">
+      <div>
+        <label class="field-label">Plugin ZIP · plugin.json and main.lua</label>
+        <input type="file" id="hubSubFile" accept=".zip" />
+      </div>
+      <div>
+        <label class="field-label">Author</label>
+        <input type="text" id="hubSubAuthor" placeholder="Use package author" maxlength="48" />
+      </div>
+      <div>
+        <label class="field-label">Review note</label>
+        <input type="text" id="hubSubNote" placeholder="What does this plugin do?" maxlength="240" />
+      </div>
+      <div class="toggle-row">
+        <span>Install locally</span>
+        <label class="switch"><input type="checkbox" id="hubSubLocal" checked /></label>
+      </div>
+      <button class="btn btn-primary" id="hubSubBtn" onclick="submitPluginToHub()"><i class="fa-solid fa-shield-halved"></i> Submit for review</button>
+      <div id="hubSubFeedback" style="font-size:12px; color:var(--text-dim);"></div>
+      <div style="border-top:1px solid var(--border); padding-top:10px;">
+        <div class="settings-section-title">Your Submissions</div>
+        <div id="hubSubList" class="scroll-list" style="max-height:150px; gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <h3 id="confirmTitle"></h3>
+  <p class="hint" id="confirmText"></p>
+  <form method="dialog" class="btn-row">
+    <button class="btn" value="cancel" autofocus>Cancel</button>
+    <button class="btn btn-primary" value="ok" id="confirmAction">Continue</button>
+  </form>
+</dialog>
+<script>
+const byId = id => document.getElementById(id);
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+
+// Static terrain contours in the game header. Use the same line weights at every width.
+function drawTerrain() {
+  const svg = byId("terrain");
+  const ridge = [[0,152],[68,133],[106,108],[138,115],[193,80],[220,88],[244,83],
+    [285,51],[298,55],[333,26],[352,45],[368,49],[397,79],[416,88],[472,61],[496,69],[560,38]];
+  let paths = "";
+  for (let row = 0; row < 16; row++) {
+    const coords = ridge.map(([x,y],i) => {
+      const depth = row / 15;
+      const u = x + depth * (x - 285) * .19;
+      const v = y + depth * (248 - y + Math.sin(i * .65) * 16);
+      return `${u.toFixed(1)},${v.toFixed(1)}`;
+    });
+    paths += `<polyline points="${coords.join(" ")}" stroke="${row ? "#3A4352" : "currentColor"}" fill="none" vector-effect="non-scaling-stroke"/>`;
+  }
+  svg.innerHTML = `<path d="M333 0V180 M263 26H403 M472 0V180 M402 61H542" stroke="#3A4352" stroke-dasharray="2 5"/>${paths}
+    <path d="M327 26h12M333 20v12M468 61h8M472 57v8" stroke="currentColor" stroke-width="1.5"/>`;
+}
+drawTerrain();
+
+async function responseData(response) {
+  const data = await response.json();
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Request failed (${response.status})`);
+  return data;
+}
+window.addEventListener("unhandledrejection", event => {
+  showQuickToast("Request failed", event.reason?.message || String(event.reason), true);
+});
+
+function confirmAction(title, message, action) {
+  const dialog = byId("confirmDialog");
+  byId("confirmTitle").textContent = title;
+  byId("confirmText").textContent = message;
+  byId("confirmAction").textContent = action;
+  dialog.returnValue = "cancel";
+  dialog.showModal();
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "ok"), {once:true});
+  });
+}
+
+function bindDropzone(zone, input) {
+  zone.addEventListener("dragover", event => {
+    event.preventDefault();
+    zone.classList.add("dragging");
+  });
+  zone.addEventListener("dragleave", () => zone.classList.remove("dragging"));
+  zone.addEventListener("drop", event => {
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    if (!input.accept.split(",").some(ext => file.name.toLowerCase().endsWith(ext))) {
+      showQuickToast("Unsupported file", input.accept, true);
+      return;
+    }
+    const selection = new DataTransfer();
+    selection.items.add(file);
+    input.files = selection.files;
+    input.dispatchEvent(new Event("change", {bubbles:true}));
+  });
+}
+document.querySelectorAll(".dropzone").forEach(zone => {
+  const file = zone.querySelector('input[type="file"]');
+  file.addEventListener("click", event => event.stopPropagation());
+  bindDropzone(zone, file);
+});
+document.addEventListener("keydown", event => {
+  if (byId("confirmDialog").open) return;
+  if (event.key === "Escape") {
+    if (byId("pluginSubmitBackdrop").classList.contains("open")) closePluginSubmitModal();
+    else if (byId("settingsOverlay").classList.contains("show")) closeSettings();
+    else byId("activityBar").classList.remove("show");
+  }
+  if (event.target.matches('[role="button"]') && ["Enter"," "].includes(event.key)) {
+    event.preventDefault();
+    event.target.click();
+  }
+});
+document.querySelectorAll(".field-label").forEach(label => {
+  const field = label.nextElementSibling;
+  if (field?.id) label.htmlFor = field.id;
+});
+document.querySelectorAll(".toggle-row input[type=checkbox], .range-head + input").forEach(input => {
+  const name = input.parentNode.closest(".toggle-row")?.querySelector("span") || input.previousElementSibling?.firstElementChild;
+  if (name) input.setAttribute("aria-label", name.textContent.trim());
+});
+
+let APP = {
+  classes: [],
+  fpsPreset: "uncap_only",
+  fpsPresetsData: [],
+  emotes: { library: [], ingame: [], mode: "library", selectedSrc: null, selectedTarget: null },
+  attacks: { clips: [], styles: [], morphs: [], srcClips: [], rightMode: "style", selectedClip: null, selectedStyle: null, selectedSrcClip: null },
+  hud: { slots: [], clutter: [], skinToggles: {} },
+  colors: {
+    mode: "weapon",
+    vfxPresets: [],
+    weaponPresets: [],
+    selectedPresetId: null,
+    activeChannel: "body",
+    wheelH: 205, wheelS: 0.75, wheelV: 1.0,
+    weapon: { body: "#edf5ff", trim: "#d8e4ff", accent: "#1258e0", glow: "#40d9ff" },
+    vfx: { primary: "#0a38fa", accent: "#61e0ff" },
+  },
+};
+
+// Navigation
+document.querySelectorAll(".nav-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll(".nav-btn").forEach(b => {
+      b.classList.toggle("active", b === btn);
+      if (b === btn) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tab));
+    byId("pageHeading").textContent = btn.textContent.trim();
+    document.querySelector(".content").scrollTop = 0;
+    if (tab === "launch" || tab === "home") refreshRuntime(false);
+    if (tab === "emotes" && !APP.emotes.loaded) loadEmotes();
+    if (tab === "hud" && !APP.hud.loaded) loadHud();
+    if (tab === "colors") { drawWheel(); renderColorPanels(); }
+    if (tab === "models") loadWeaponSlots();
+    if (tab === "plugins") loadPlugins();
+  });
+});
+
+function switchTab(tab) {
+  if (tab === "settings") return openSettings();
+  const name = tab === "performance" ? "fps" : tab;
+  document.querySelector(`.nav-btn[data-tab="${CSS.escape(name)}"]`)?.click();
+}
+
+function openSubtab(group, sub) {
+  switchTab(group);
+  byId("tab-" + group).querySelector(`[data-sub="${sub}"]`).click();
+}
+
+function switchSubtab(group, sub, el) {
+  el.parentElement.querySelectorAll(".subtab-btn").forEach(b => b.classList.remove("active"));
+  el.classList.add("active");
+  document.querySelectorAll(`[id^="sub-${group}-"]`).forEach(d => d.style.display = "none");
+  const target = document.getElementById(`sub-${group}-${sub}`);
+  target.style.display = target.classList.contains("grid-2") ? "grid" : "flex";
+  if (group === "emotes" && sub === "attack") { loadClassAttacks(); loadSourceAttackClips(); }
+  if (group === "emotes" && sub === "mmd") loadMmdStudio();
+  if (group === "models" && sub === "attack") loadAttackMeshSlots();
+}
+
+// Job polling & toast
+async function trackJob(jobId, title, onDone) {
+  if (!jobId) return showQuickToast("Unable to start", "No job returned.", true);
+  clearTimeout(toastTimer);
+  const bar = document.getElementById("activityBar");
+  const sp = document.getElementById("actSpinner");
+  const ttl = document.getElementById("actTitle");
+  const log = document.getElementById("actLog");
+  bar.classList.add("show");
+  sp.style.display = "inline-block";
+  ttl.className = "";
+  ttl.textContent = title || "Working…";
+  log.textContent = "Starting...";
+
+  while (true) {
+    const res = await fetch(`/api/job/${jobId}`).then(responseData);
+    log.textContent = (res.logs || []).slice(-6).join("\n");
+    log.scrollTop = log.scrollHeight;
+    if (res.status === "done") {
+      sp.style.display = "none";
+      ttl.textContent = (title || "Task") + " · Done";
+      ttl.className = "ok";
+      if (onDone) onDone(res.result);
+      return;
+    }
+    if (res.status === "error") {
+      sp.style.display = "none";
+      ttl.textContent = "Error";
+      ttl.className = "bad";
+      log.textContent += "\n" + res.error;
+      return;
+    }
+    await new Promise(r => setTimeout(r, 450));
+  }
+}
+
+let toastTimer;
+function showQuickToast(title, msg, error = false) {
+  clearTimeout(toastTimer);
+  if (!error) toastTimer = setTimeout(() => byId("activityBar").classList.remove("show"), 4800);
+  const bar = document.getElementById("activityBar");
+  document.getElementById("actSpinner").style.display = "none";
+  byId("actTitle").className = error ? "bad" : "";
+  document.getElementById("actTitle").textContent = title;
+  document.getElementById("actLog").textContent = msg;
+  bar.classList.add("show");
+}
+
+// Init status
+async function initApp() {
+  const st = await fetch("/api/status").then(responseData);
+  APP.classes = st.classes || [];
+  updateGameStatus(st.game_root, st.game_valid);
+  renderFpsStatusBanner(st.fps_status);
+
+  // Fill class dropdowns
+  for (const id of ["atkClassSelect", "atkSrcClassSelect", "colorClassSelect", "modWpClass", "modAtkClass"]) {
+    const sel = document.getElementById(id);
+    if (sel) sel.innerHTML = APP.classes.map(c => `<option value="${c.id}">${escapeHtml(c.label.split(" (")[0])}</option>`).join("");
+  }
+  const srcSel = document.getElementById("atkSrcClassSelect");
+  if (srcSel && APP.classes.length > 1) srcSel.selectedIndex = 1;
+
+  // Load FPS presets + Color presets + Class weapons
+  const fpsRes = await fetch("/api/fps/presets").then(responseData);
+  renderFpsPresets(fpsRes.presets || []);
+  const colRes = await fetch("/api/colors/presets").then(responseData);
+  APP.colors.vfxPresets = colRes.vfx_presets || [];
+  APP.colors.weaponPresets = colRes.weapon_presets || [];
+  loadColorWeapons();
+  drawWheel();
+  renderColorPanels();
+
+  renderHome(st);
+  if (byId("tab-models").classList.contains("active")) loadWeaponSlots();
+  // Optional ?tab= query param for direct tab navigation
+  const tabParam = new URLSearchParams(window.location.search).get("tab");
+  if (tabParam) {
+    switchTab(tabParam);
+  }
+}
+
+async function refreshFpsStatusBanner() {
+  try {
+    const st = await fetch("/api/status").then(responseData);
+    updateGameStatus(st.game_root, st.game_valid);
+    renderHome(st);
+    renderFpsStatusBanner(st.fps_status);
+    loadFpsOverlaySettings();
+    loadReshadeStatus();
+  } catch (e) {}
+}
+
+function renderFpsStatusBanner(fs) {
+  const headline = byId("fpsStatusHeadline");
+  const pills = byId("fpsLayerPills");
+  if (!fs || !Object.keys(fs).length) {
+    headline.textContent = "Performance data unavailable";
+    byId("homeFps").textContent = "Unavailable";
+    pills.replaceChildren();
+    return;
+  }
+  const layers = [
+    ["Quality", fs.resources_modded], ["URP", fs.pipeline_modded],
+    ["Core", fs.unity_core_modded], ["Boot", fs.boot_config_modded],
+    ["GPU", fs.windows_gpu_modded], ["NVIDIA", fs.nvidia_modded],
+  ];
+  const nv = fs.nvidia_profile || {};
+  const stock = fs.is_fully_stock || !layers.some(([,active]) => active);
+  const cap = stock ? "120 FPS" : nv.frl_fps > 0 ? `${nv.frl_fps} FPS` : nv.vsync_key === "force_off" ? "Uncapped" : "Default cap";
+  const label = (fs.preset_name || "Modified").split(/[(•—/]/)[0].trim();
+  const name = stock ? "Default" : /4-Tier/.test(label) ? "Adaptive" : label;
+  byId("homeFps").textContent = `${name} · ${cap}`;
+  byId("fpsStatusDetail").textContent = layers.filter(([,on]) => on).length + " of 6 modified";
+  headline.innerHTML = `<span class="status-dot ok"></span><b>${escapeHtml(name)}</b><span class="mono muted">${cap}</span>`;
+  pills.innerHTML = layers.map(([key,on]) =>
+    `<span class="${on ? "ok" : ""}" title="${on ? "Modified" : "Default"}">${key}</span>`).join("");
+}
+
+function renderHome(st) {
+  byId("homeDances").textContent = st.library_count ?? 0;
+  byId("homeClasses").textContent = `${st.classes?.length || 0} classes`;
+  byId("homeColors").textContent = APP.colors.weaponPresets.length + APP.colors.vfxPresets.length;
+}
+function refreshStudio() {
+  refreshFpsStatusBanner();
+  refreshRuntime(true);
+  if (byId("tab-plugins").classList.contains("active")) loadPlugins(true);
+  if (byId("tab-emotes").classList.contains("active")) loadEmotes();
+}
+
+function updateGameStatus(path, valid) {
+  document.getElementById("gamePathText").textContent = path || "Not found";
+  document.getElementById("gamePathText").title = (path ? path + "\n" : "") + "Click to edit path";
+  document.getElementById("gameDot").className = "status-dot " + (valid ? "ok" : "bad");
+  document.getElementById("gameStatusLabel").textContent = valid ? "Game folder ready" : "Select game folder";
+  const inp = document.getElementById("manualGamePathInput");
+  if (inp && document.activeElement !== inp) inp.value = path || "";
+  const hint = document.getElementById("gamePathHint");
+  if (hint && valid) { hint.style.display = "none"; hint.textContent = ""; }
+}
+
+function showGamePathError(msg) {
+  const hint = document.getElementById("gamePathHint");
+  if (hint) {
+    hint.textContent = msg;
+    hint.style.display = "block";
+  }
+  showQuickToast("Game Folder Not Valid", msg);
+}
+
+function toggleManualGamePath() {
+  const row = document.getElementById("manualGamePathRow");
+  if (!row) return;
+  const open = row.style.display === "flex";
+  row.style.display = open ? "none" : "flex";
+  if (!open) {
+    const inp = document.getElementById("manualGamePathInput");
+    if (inp) { inp.focus(); inp.select(); }
+  }
+}
+
+async function applyManualGamePath() {
+  const inp = document.getElementById("manualGamePathInput");
+  const raw = (inp?.value || "").trim();
+  if (!raw) return;
+  const resp = await fetch("/api/game-root", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: raw }),
+  });
+  const res = await resp.json().catch(() => ({}));
+  if (resp.ok && res.game_root) {
+    updateGameStatus(res.game_root, res.game_valid);
+    const row = document.getElementById("manualGamePathRow");
+    if (row) row.style.display = "none";
+    showQuickToast("Game Folder Updated", res.game_root);
+    refreshFpsStatusBanner();
+    refreshRuntime(false);
+    APP.emotes.loaded = APP.hud.loaded = false;
+    loadColorWeapons();
+  } else {
+    showGamePathError(res.detail || "Folder does not contain BPSR_Data.");
+  }
+}
+
+async function detectRunningClient() {
+  const resp = await fetch("/api/detect-game-root", { method: "POST" });
+  const res = await resp.json().catch(() => ({}));
+  if (resp.ok && res.game_root) {
+    updateGameStatus(res.game_root, res.game_valid);
+    const srcLabel = res.source === "running" ? "Detected Running Client" : "Detected Installed Client";
+    showQuickToast(srcLabel, res.game_root);
+    refreshFpsStatusBanner();
+    refreshRuntime(false);
+    APP.emotes.loaded = APP.hud.loaded = false;
+    loadColorWeapons();
+  } else {
+    showGamePathError(res.detail || "No running BPSR client detected.");
+  }
+}
+
+async function browseGameFolder() {
+  const resp = await fetch("/api/browse-folder", { method: "POST" });
+  const res = await resp.json().catch(() => ({}));
+  if (res.cancelled) return;
+  if (resp.ok && res.game_root) {
+    updateGameStatus(res.game_root, res.game_valid);
+    showQuickToast("Game Folder Updated", res.game_root);
+    refreshFpsStatusBanner();
+    refreshRuntime(false);
+    APP.emotes.loaded = APP.hud.loaded = false;
+    loadColorWeapons();
+  } else {
+    showGamePathError(res.detail || "That folder does not contain BPSR_Data.");
+  }
+}
+
+// ================= TAB 1: FPS =================
+const FPS_PRESETS = {
+  uncap_only: ["fa-gauge-high", "Uncap"],
+  lance_max_competitive: ["fa-stopwatch", "Lance"],
+  esports_smooth_low: ["fa-scale-balanced", "Balanced Low"],
+  raid_worldboss_240: ["fa-users", "Raid"],
+  potato_laptop_max: ["fa-display", "Minimum"],
+  low_slot_only_clean: ["fa-layer-group", "Low only"],
+};
+
+function renderFpsPresets(presets) {
+  APP.fpsPresetsData = presets;
+  byId("fpsPresetGrid").innerHTML = presets.filter(p => p.id !== "custom").map(p => {
+    const [icon, name] = FPS_PRESETS[p.id] || ["fa-sliders", p.label];
+    const selected = APP.fpsPreset === p.id;
+    return `<button class="preset-chip ${selected ? "selected" : ""}" aria-pressed="${selected}" data-fps-id="${p.id}" onclick="selectFpsPreset(this.dataset.fpsId)">
+      <i class="fa-solid ${icon}"></i>
+      <span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(p.description)}</small></span>
+      <span class="preset-chip-check"></span>
+    </button>`;
+  }).join("");
+  populateFpsCustomControls(APP.fpsPreset);
+}
+
+function populateFpsCustomControls(presetId) {
+  const p = APP.fpsPresetsData.find(x => x.id === presetId);
+  if (!p || !p.settings) return;
+  const s = p.settings;
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+  setVal("fpsTargetScope", s.target_scope || "all_tiers");
+  const shRes = s.shadow_enabled === false || s.strip_all_shadows ? 0 : (s.shadow_res || 512);
+  setVal("fpsShadowRes", String(shRes));
+  const shDist = Math.round(s.shadow_dist ?? 22);
+  setVal("fpsShadowDist", shDist);
+  document.getElementById("fpsShadowDistLbl").textContent = shDist + "m";
+  const rScale = Math.round((s.render_scale ?? 1.0) * 100);
+  setVal("fpsRenderScale", rScale);
+  document.getElementById("fpsRenderScaleLbl").textContent = rScale + "%";
+  const lod = (s.scene_lod_bias ?? 0.75).toFixed(2);
+  setVal("fpsLodBias", lod);
+  document.getElementById("fpsLodBiasLbl").textContent = lod + "x";
+  const cFar = s.crowd_cap_far ?? 28;
+  setVal("fpsCrowdFar", cFar);
+  document.getElementById("fpsCrowdFarLbl").textContent = cFar;
+  const vfxB = Math.round((s.vfx_budget_scale ?? 0.45) * 100);
+  setVal("fpsVfxBudget", vfxB);
+  document.getElementById("fpsVfxBudgetLbl").textContent = vfxB + "%";
+
+  setChk("fpsStripGi", s.strip_gi_ssr_ssao);
+  setChk("fpsStripVol", s.strip_volumetrics);
+  setChk("fpsStripPlanar", s.strip_planar_refl);
+  setChk("fpsStripBloom", s.strip_bloom_dof_blur);
+  setChk("fpsStripOutlines", s.strip_outlines);
+  setChk("fpsStripShadows", s.strip_all_shadows);
+  setChk("fpsStripGrass", s.strip_grass_veg);
+  setChk("fpsStripSnnFog", s.strip_snn_fog);
+  setChk("fpsHalfTex", (s.tex_mip_limit || 0) >= 1);
+  setVal("fpsGcSliceSelect", String(s.gc_time_slice ?? 2));
+  setVal("fpsWorkerSelect", String(s.job_worker_count ?? 0));
+
+  // Sync top-level Cap, DLSS, and Uncap controls to this preset's recommended values
+  if (s.frl_fps !== undefined) {
+    const capEl = document.getElementById("fpsCapSelect");
+    const capStr = String(s.frl_fps);
+    if (capEl && Array.from(capEl.options).some(o => o.value === capStr)) {
+      capEl.value = capStr;
+    }
+  }
+  if (s.dlss_perf_mode) {
+    setVal("fpsDlssSelect", s.dlss_perf_mode);
+  }
+  if (s.uncap_fps_vsync_off !== undefined) {
+    setChk("fpsUncapToggle", s.uncap_fps_vsync_off);
+  }
+}
+
+function selectFpsPreset(id) {
+  APP.fpsPreset = id;
+  document.querySelectorAll("#fpsPresetGrid .preset-chip").forEach(t => {
+    t.classList.toggle("selected", t.dataset.fpsId === id);
+    t.setAttribute("aria-pressed", t.dataset.fpsId === id);
+  });
+  if (id !== "custom") {
+    APP.lastPreset = id;
+    populateFpsCustomControls(id);
+  }
+  const isCustom = id === "custom";
+  document.getElementById("fpsCustomPanel").style.display = isCustom ? "flex" : "none";
+  const bP = document.getElementById("fpsModePresetsBtn");
+  const bC = document.getElementById("fpsModeCustomBtn");
+  if (bP && bC) {
+    bP.classList.toggle("active", !isCustom);
+    bC.classList.toggle("active", isCustom);
+  }
+}
+
+function setFpsProfileMode(mode) {
+  if (mode === "custom") {
+    selectFpsPreset("custom");
+  } else {
+    selectFpsPreset(APP.lastPreset || "uncap_only");
+  }
+}
+
+function collectFpsCustomOverrides() {
+  const shRes = parseInt(document.getElementById("fpsShadowRes").value, 10);
+  const stripAllSh = document.getElementById("fpsStripShadows").checked || shRes === 0;
+  const cFar = parseInt(document.getElementById("fpsCrowdFar").value, 10);
+  const workerVal = parseInt(document.getElementById("fpsWorkerSelect").value, 10);
+  return {
+    target_scope: document.getElementById("fpsTargetScope").value,
+    shadow_enabled: !stripAllSh,
+    shadow_res: shRes > 0 ? shRes : 256,
+    shadow_dist: stripAllSh ? 0.0 : parseFloat(document.getElementById("fpsShadowDist").value),
+    render_scale: parseInt(document.getElementById("fpsRenderScale").value, 10) / 100.0,
+    scene_lod_bias: parseFloat(document.getElementById("fpsLodBias").value),
+    crowd_cap_near: Math.max(2, Math.round(cFar * 0.22)),
+    crowd_cap_mid: Math.max(4, Math.round(cFar * 0.50)),
+    crowd_cap_far: cFar,
+    vfx_budget_scale: parseInt(document.getElementById("fpsVfxBudget").value, 10) / 100.0,
+    strip_gi_ssr_ssao: document.getElementById("fpsStripGi").checked,
+    strip_volumetrics: document.getElementById("fpsStripVol").checked,
+    strip_planar_refl: document.getElementById("fpsStripPlanar").checked,
+    strip_bloom_dof_blur: document.getElementById("fpsStripBloom").checked,
+    strip_outlines: document.getElementById("fpsStripOutlines").checked,
+    strip_all_shadows: stripAllSh,
+    strip_grass_veg: document.getElementById("fpsStripGrass").checked,
+    strip_snn_fog: document.getElementById("fpsStripSnnFog").checked,
+    tex_mip_limit: document.getElementById("fpsHalfTex").checked ? 1 : 0,
+    gc_time_slice: parseInt(document.getElementById("fpsGcSliceSelect").value, 10),
+    job_worker_count: workerVal > 0 ? workerVal : null,
+  };
+}
+
+async function applyFps() {
+  const selP = APP.fpsPresetsData.find(x => x.id === APP.fpsPreset);
+  const s = (selP && selP.settings) || {};
+  const body = {
+    preset_id: APP.fpsPreset,
+    uncap_fps: document.getElementById("fpsUncapToggle").checked,
+    frl_fps: parseInt(document.getElementById("fpsCapSelect").value, 10),
+    dlss_mode: document.getElementById("fpsDlssSelect").value,
+    tune_boot: document.getElementById("fpsBootToggle").checked,
+    windows_gpu: document.getElementById("fpsWinGpuToggle").checked,
+    apply_nvidia: true,
+    target_scope: APP.fpsPreset === "low_slot_only_clean" ? "low_only" : "all_tiers",
+    gc_time_slice: APP.fpsPreset === "custom" ? parseInt(document.getElementById("fpsGcSliceSelect").value, 10) : (s.gc_time_slice ?? null),
+    job_worker_count: APP.fpsPreset === "custom" ? parseInt(document.getElementById("fpsWorkerSelect").value, 10) : (s.job_worker_count ?? null),
+    custom_overrides: APP.fpsPreset === "custom" ? collectFpsCustomOverrides() : null,
+  };
+  const res = await fetch("/api/fps/apply", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) }).then(responseData);
+  trackJob(res.job_id, "Applying performance settings", () => refreshFpsStatusBanner());
+}
+
+async function boostLivePriority() {
+  const res = await fetch("/api/fps/priority", { method: "POST" }).then(responseData);
+  const result = res.boosted ? "High priority" : "Priority unchanged";
+  const detail = res.running ? `${res.affinity_profile || "Default affinity"} · ${res.ccd1_isolated || 0} on CCD1` : "Game closed";
+  rtLog(`${result} · ${detail}`);
+  showQuickToast(result, detail);
+  refreshRuntime(false);
+}
+
+async function restoreFps() {
+  const res = await fetch("/api/fps/restore", { method: "POST" }).then(responseData);
+  trackJob(res.job_id, "Restoring performance settings", () => refreshFpsStatusBanner());
+}
+
+async function loadFpsOverlaySettings() {
+  try {
+    const res = await fetch("/api/fps/overlay", { cache: "no-store" }).then(responseData);
+    const c = res.config || {};
+    const en = c.enabled !== false;
+    const pos = c.position || "top_right";
+    const ft = c.show_frametime !== false;
+    const t1 = document.getElementById("fpsOverlayToggle");
+    const t2 = document.getElementById("settingsFpsOverlayToggle");
+    const p1 = document.getElementById("fpsOverlayPos");
+    const p2 = document.getElementById("settingsFpsOverlayPos");
+    const ftEl = document.getElementById("fpsOverlayFt");
+    if (t1) t1.checked = en;
+    if (t2) t2.checked = en;
+    if (p1) p1.value = pos;
+    if (p2) p2.value = pos;
+    if (ftEl) ftEl.checked = ft;
+    byId("homeOverlay").textContent = en ? pos.replace("_", " ").replace(/^./, c => c.toUpperCase()) : "Off";
+  } catch (e) {}
+}
+
+async function saveFpsOverlaySettings() {
+  const en = !!document.getElementById("fpsOverlayToggle")?.checked;
+  const pos = document.getElementById("fpsOverlayPos")?.value || "top_right";
+  const ft = !!document.getElementById("fpsOverlayFt")?.checked;
+  const t2 = document.getElementById("settingsFpsOverlayToggle");
+  const p2 = document.getElementById("settingsFpsOverlayPos");
+  if (t2) t2.checked = en;
+  if (p2) p2.value = pos;
+  await fetch("/api/fps/overlay", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled: en, position: pos, show_frametime: ft, show_1pct_low: ft }),
+  }).then(responseData);
+  byId("homeOverlay").textContent = en ? pos.replace("_", " ").replace(/^./, c => c.toUpperCase()) : "Off";
+  showQuickToast("FPS overlay", byId("homeOverlay").textContent);
+}
+
+function syncFpsOverlayFromSettings(checked) {
+  const t1 = document.getElementById("fpsOverlayToggle");
+  if (t1) t1.checked = checked;
+  saveFpsOverlaySettings();
+}
+
+function syncFpsOverlayPosFromSettings(val) {
+  const p1 = document.getElementById("fpsOverlayPos");
+  if (p1) p1.value = val;
+  saveFpsOverlaySettings();
+}
+
+async function loadReshadeStatus() {
+  try {
+    const res = await fetch("/api/reshade/status", { cache: "no-store" }).then(responseData);
+    const badge = document.getElementById("reshadeStatusBadge");
+    const chips = document.getElementById("reshadePackChips");
+    const instBtn = document.getElementById("reshadeInstallBtn");
+    const uninstBtn = document.getElementById("reshadeUninstallBtn");
+    badge.textContent = res.installed ? `${res.shader_count} shaders` : res.bundled_ready ? "Not installed" : "Bundle missing";
+    badge.className = res.installed ? "ok" : res.bundled_ready ? "muted" : "bad";
+
+    if (chips && Array.isArray(res.packs)) {
+      chips.innerHTML = "";
+      for (const p of res.packs) {
+        const sp = document.createElement("span");
+
+        sp.textContent = p;
+        chips.appendChild(sp);
+      }
+    }
+    if (instBtn) {
+      instBtn.disabled = !res.bundled_ready;
+      instBtn.innerHTML = res.installed
+        ? '<i class="fa-solid fa-rotate"></i> Reinstall'
+        : '<i class="fa-solid fa-download"></i> Install';
+    }
+    if (uninstBtn) {
+      uninstBtn.disabled = !res.installed && !res.dxgi_present;
+    }
+  } catch (e) {}
+}
+
+async function installReshadeSuite() {
+  const r = await fetch("/api/reshade/install", { method: "POST" });
+  const data = await r.json();
+  if (!r.ok) {
+    showQuickToast("Install Failed", data.detail || "Could not install ReShade suite.", true);
+    return;
+  }
+  trackJob(data.job_id, "Installing ReShade", () => loadReshadeStatus());
+}
+
+async function uninstallReshadeSuite() {
+  const r = await fetch("/api/reshade/uninstall", { method: "POST" });
+  const data = await r.json();
+  if (!r.ok) {
+    showQuickToast("Uninstall Failed", data.detail || "Could not uninstall ReShade suite.", true);
+    return;
+  }
+  trackJob(data.job_id, "Removing ReShade", () => loadReshadeStatus());
+}
+
+// ================= TAB 2: EMOTES & ATTACKS =================
+async function loadEmotes() {
+  const res = await fetch("/api/emotes/overview").then(responseData);
+  APP.emotes.loaded = true;
+  APP.emotes.library = res.library || [];
+  byId("homeDances").textContent = APP.emotes.library.length;
+  APP.emotes.ingame = res.ingame_emotes || [];
+  renderEmoteLists();
+  populateMmdAutoSlots();
+}
+
+function populateMmdAutoSlots() {
+  const sel = document.getElementById("mmdAutoSlot");
+  if (!sel || !APP.emotes.ingame.length) return;
+  const cur = sel.value;
+  const opts = [`<option value="">Library only</option>`];
+  for (const e of APP.emotes.ingame.slice(0, 200)) {
+    opts.push(`<option value="${e.bundle_hash}::${e.clip_name}">${e.display_name} (${e.clip_name})</option>`);
+  }
+  sel.innerHTML = opts.join("");
+  if (cur) sel.value = cur;
+}
+
+async function loadMmdStudio() {
+  if (!APP.emotes.loaded) await loadEmotes();
+  else populateMmdAutoSlots();
+  try {
+    const st = await fetch("/api/mmd/status").then(responseData);
+    const badge = document.getElementById("mmdEngineBadge");
+    if (badge) {
+      badge.innerHTML = st.cli_ready
+        ? `<i class="fa-solid fa-circle-check" style="color:var(--ok); margin-right:5px;"></i>VMD ready`
+        : `<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent); margin-right:5px;"></i>Engine Missing`;
+    }
+    renderMmdCameras(st.cameras || []);
+  } catch (e) {}
+}
+
+function renderMmdCameras(cams) {
+  const el = document.getElementById("mmdCameraList");
+  if (!el) return;
+  if (!cams.length) {
+    el.innerHTML = `<div style="color:var(--text-muted); padding:14px; text-align:center;">No camera tracks.</div>`;
+    return;
+  }
+  el.innerHTML = cams.map(c => `
+    <div class="list-item" style="justify-content:space-between;">
+      <div>
+        <div><b>${c.source}</b></div>
+        <small style="color:var(--text-muted)">${(c.duration || 0).toFixed(1)}s · ${c.key_count} keys · ${c.cuts} cuts · ${c.fps} FPS</small>
+      </div>
+      <button class="btn btn-sm" onclick="deploySavedMmdCamera('${c.id}')"><i class="fa-solid fa-play"></i> Set Active</button>
+    </div>
+  `).join("");
+}
+
+async function onMmdFileSelected(input) {
+  const banner = document.getElementById("mmdPeekBanner");
+  if (!input.files.length) {
+    banner.style.display = "none";
+    return;
+  }
+  const f = input.files[0];
+  const titleEl = document.getElementById("mmdTitle");
+  if (titleEl && !titleEl.value.trim()) {
+    titleEl.value = f.name.replace(/\.(vmd|vpd)$/i, "");
+  }
+  banner.style.display = "block";
+  banner.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Scanning ${escapeHtml(f.name)}…`;
+  const fd = new FormData();
+  fd.append("file", f);
+  try {
+    const pk = await fetch("/api/mmd/peek", { method: "POST", body: fd }).then(responseData);
+    if (pk.kind === "Camera") {
+      banner.textContent = `Camera track · ${pk.camera_keys} keys · ${pk.duration_30fps}s`;
+    } else if (pk.kind === "Bad") {
+      banner.innerHTML = `<b style="color:var(--danger);">Invalid MMD File:</b> ${escapeHtml(pk.error || "No usable keys found.")}`;
+    } else {
+      let extra = "";
+      if (pk.tpose_hint) {
+        extra = ` · T-pose ${pk.arm_angle_deg}° · Correction +30°`;
+        document.getElementById("mmdTposeDeg").value = "30";
+      } else {
+        document.getElementById("mmdTposeDeg").value = "0";
+      }
+      banner.innerHTML = `<b style="color:var(--ok);"><i class="fa-solid fa-check"></i> ${pk.kind}</b> · ${pk.bone_keys} bone keys (${pk.distinct_bones} bones), ${pk.morph_keys} morph keys · ${pk.last_frame} frames (${pk.duration_30fps}s @ 30fps)${extra}`;
+    }
+  } catch (e) {
+    banner.innerHTML = `<span style="color:var(--danger);">Scan failed: ${e}</span>`;
+  }
+}
+
+async function runStellarMmdConvert() {
+  const fInput = document.getElementById("mmdPrimaryFile");
+  if (!fInput.files.length) return showQuickToast("Pick a File", "Choose a .vmd dance or .vpd pose file first.");
+  const fd = new FormData();
+  fd.append("file", fInput.files[0]);
+  fd.append("title", document.getElementById("mmdTitle").value || "");
+  fd.append("body_type", document.getElementById("mmdBodyType").value);
+  fd.append("fps", document.getElementById("mmdFps").value);
+  fd.append("tpose_deg", document.getElementById("mmdTposeDeg").value);
+  fd.append("skirt_strength", document.getElementById("mmdSkirtStrength").value);
+  fd.append("skirt_mode", document.getElementById("mmdSkirtMode").value);
+  fd.append("skirt_shared", document.getElementById("mmdSkirtShared").checked ? "true" : "false");
+  fd.append("no_ik", document.getElementById("mmdNoIk").checked ? "true" : "false");
+  fd.append("looped", document.getElementById("mmdLoopToggle").checked ? "true" : "false");
+  fd.append("start_frame", document.getElementById("mmdStartFrame").value || "");
+  fd.append("end_frame", document.getElementById("mmdEndFrame").value || "");
+  fd.append("auto_apply_slot", document.getElementById("mmdAutoSlot").value || "");
+  const layerEl = document.getElementById("mmdLayerFile");
+  if (layerEl && layerEl.files.length) fd.append("layer_file", layerEl.files[0]);
+  const pmxEl = document.getElementById("mmdPmxFile");
+  if (pmxEl && pmxEl.files.length) fd.append("pmx_file", pmxEl.files[0]);
+
+  const res = await fetch("/api/mmd/convert", { method: "POST", body: fd }).then(responseData);
+  if (res.job_id) {
+    trackJob(res.job_id, "Converting motion", (result) => {
+      loadEmotes();
+      if (result && result.report && result.report.length) {
+        const repEl = document.getElementById("mmdBakeReport");
+        repEl.style.display = "block";
+        repEl.textContent = result.report.join("\n");
+      }
+    });
+  } else {
+    showQuickToast("Conversion Error", res.detail || JSON.stringify(res));
+  }
+}
+
+async function importMmdCamera() {
+  const fInput = document.getElementById("mmdCamFile");
+  if (!fInput.files.length) return showQuickToast("Pick a Camera VMD", "Select an MMD camera .vmd file first.");
+  const fd = new FormData();
+  fd.append("file", fInput.files[0]);
+  fd.append("fps", document.getElementById("mmdCamFps").value);
+  fd.append("scale", document.getElementById("mmdCamScale").value);
+  fd.append("deploy_now", "true");
+  showQuickToast("Importing MMD Camera...", fInput.files[0].name);
+  const res = await fetch("/api/mmd/camera/import", { method: "POST", body: fd }).then(responseData);
+  if (res.ok) {
+    showQuickToast(
+      "Camera deployed",
+      `${res.camera.key_count} keys · ${res.camera.cuts} cuts · ${res.camera.duration}s · Alt+F9 to play`
+    );
+    loadMmdStudio();
+  } else {
+    showQuickToast("Camera Import Failed", res.detail || JSON.stringify(res));
+  }
+}
+
+async function deploySavedMmdCamera(camId) {
+  const res = await fetch("/api/mmd/camera/deploy", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ camera_id: camId }),
+  }).then(responseData);
+  if (res.deployed_lua) {
+    showQuickToast("Camera selected", `${res.source} (${res.duration}s, ${res.cuts} cuts) deployed! Press Alt+F9 in-game.`);
+  } else {
+    showQuickToast("Error", res.detail || JSON.stringify(res));
+  }
+}
+
+function setEmoteSourceMode(mode) {
+  APP.emotes.mode = mode;
+  renderEmoteLists();
+}
+
+function renderEmoteLists() {
+  const q1 = (document.getElementById("emoteSrcSearch").value || "").toLowerCase();
+  const q2 = (document.getElementById("emoteTargetSearch").value || "").toLowerCase();
+  const srcList = document.getElementById("emoteSourceList");
+
+  if (APP.emotes.mode === "library") {
+    const items = APP.emotes.library.filter(e => (e.title || "").toLowerCase().includes(q1)).slice(0, 120);
+    srcList.innerHTML = items.length ? items.map(e => `
+      <div role="button" tabindex="0" class="list-item ${APP.emotes.selectedSrc === e.id ? "selected" : ""}" onclick="APP.emotes.selectedSrc='${e.id}'; renderEmoteLists();">
+        <span>${escapeHtml(e.title)}</span><span class="badge">${(e.duration || 0).toFixed(1)}s</span>
+      </div>`).join("") : `<div style="color:var(--text-muted); padding:14px; text-align:center;">No matching dances.</div>`;
+  } else {
+    const items = APP.emotes.ingame.filter(e => `${e.display_name} ${e.clip_name}`.toLowerCase().includes(q1)).slice(0, 120);
+    srcList.innerHTML = items.map(e => {
+      const id = `${e.bundle_hash}::${e.clip_name}`;
+      return `<div role="button" tabindex="0" class="list-item ${APP.emotes.selectedSrc === id ? "selected" : ""}" onclick="APP.emotes.selectedSrc='${id}'; renderEmoteLists();">
+        <span>${e.display_name} <small style="color:var(--text-muted)">(${e.category})</small></span><span class="badge">${e.duration}s</span>
+      </div>`;
+    }).join("");
+  }
+
+  const targets = APP.emotes.ingame.filter(e => `${e.display_name} ${e.clip_name} ${e.category}`.toLowerCase().includes(q2)).slice(0, 120);
+  document.getElementById("emoteTargetList").innerHTML = targets.map(e => {
+    const key = `${e.bundle_hash}::${e.clip_name}`;
+    return `<div role="button" tabindex="0" class="list-item ${APP.emotes.selectedTarget === key ? "selected" : ""}" onclick="APP.emotes.selectedTarget='${key}'; renderEmoteLists();">
+      <span>${e.display_name} <small style="color:var(--text-muted)">${e.clip_name}</small></span><span class="badge">${e.duration}s</span>
+    </div>`;
+  }).join("");
+}
+
+async function loadInstalledDancePacks() {
+  try {
+    const res = await fetch("/api/runtime/dance-packs").then(responseData);
+    const list = res.installed || [];
+    const bar = document.getElementById("installedDancePacksBar");
+    if (bar) {
+      bar.innerHTML = list.map(p => `<span class="badge"><i class="fa-solid fa-check ok"></i>${escapeHtml(p.title)}</span>`).join("");
+    }
+
+    const rtEl = document.getElementById("rtInstalledDances");
+    if (rtEl) {
+      rtEl.innerHTML = list.length
+        ? `Stage packs · ${list.length} · ${list.map(p => escapeHtml(p.title)).join(", ")}`
+        : "No stage dance packs (.zip) installed yet.";
+    }
+  } catch (e) {}
+}
+
+async function uploadStageDancePackZip(input, fromRuntime) {
+  if (!input.files.length) return;
+  const file = input.files[0];
+  const fname = file.name;
+  input.value = "";
+  const fd = new FormData();
+  fd.append("file", file);
+  showQuickToast("Uploading Dance Pack...", `${fname} (${(file.size / (1024*1024)).toFixed(1)} MB)`);
+  if (fromRuntime) rtLog(`Uploading dance pack ZIP: ${fname}...`);
+  const resp = await fetch("/api/runtime/import-dance-pack-zip", { method: "POST", body: fd });
+  const res = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const msg = res.detail || "Failed to install dance pack ZIP.";
+    showQuickToast("Install Failed", msg);
+    if (fromRuntime) rtLog("ERROR: " + msg);
+    return;
+  }
+  if (res.job_id) {
+    trackJob(res.job_id, `Installing ${fname}`, () => {
+      loadInstalledDancePacks();
+      if (fromRuntime) { rtLog(`Installed dance pack '${fname}'. Press F4 in-game to load it!`); refreshRuntime(false); }
+    });
+  } else {
+    loadInstalledDancePacks();
+  }
+}
+
+async function uploadDancePack(input) {
+  if (!input.files.length) return;
+  const fname = input.files[0].name;
+  const fd = new FormData();
+  fd.append("file", input.files[0]);
+  input.value = "";
+  showQuickToast("Importing Animation...", fname);
+  const resp = await fetch("/api/emotes/import-pack", { method: "POST", body: fd });
+  const res = await resp.json();
+  if (!resp.ok) {
+    showQuickToast("Import Failed", res.detail || "Unsupported or invalid file.");
+    return;
+  }
+  if (res.job_id) {
+    trackJob(res.job_id, res.dance_resource_pack ? `Installing ${fname}` : `Converting ${fname}`, () => {
+      APP.emotes.loaded = false;
+      loadEmotes();
+      loadInstalledDancePacks();
+    });
+  } else {
+    showQuickToast("Animation Imported", `Added ${res.imported_count} dance(s) to your library.`);
+    APP.emotes.loaded = false;
+    loadEmotes();
+  }
+}
+
+async function applyEmoteSwap() {
+  if (!APP.emotes.selectedSrc || !APP.emotes.selectedTarget) {
+    showQuickToast("Select Both Sides", "Select a source and target slot.");
+    return;
+  }
+  const [bh, clip] = APP.emotes.selectedTarget.split("::");
+  const res = await fetch("/api/emotes/swap", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ target_bundle_hash: parseInt(bh, 10), target_clip_name: clip, source_type: APP.emotes.mode, source_id: APP.emotes.selectedSrc }),
+  }).then(responseData);
+  trackJob(res.job_id, `Swapping ${clip}`);
+}
+
+async function restoreAllEmotes() {
+  const res = await fetch("/api/emotes/restore", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({}) }).then(responseData);
+  trackJob(res.job_id, "Restoring Stock Emotes");
+}
+
+// Attacks
+const packLabels = {
+  acrobatic_anime: "Acrobatics",
+  cross_class_replace: "Cross-class swap",
+  arcane_levitation: "Levitation",
+  whirlwind_blademaster: "Whirlwind",
+};
+const morphNames = {
+  spiral_colossal: "Spiral lance · 1.45× · 450°",
+  colossal_titan: "Enlarged · 1.75×",
+  vortex_drill: "Vortex · 2.5 turns",
+  crystalline_blade: "Crystal blade",
+  clean_compact: "Compact · 0.70×",
+};
+async function loadClassAttacks() {
+  const cid = document.getElementById("atkClassSelect").value;
+  if (!cid) return;
+  const res = await fetch(`/api/attacks/${cid}`).then(responseData);
+  if (byId("atkClassSelect").value !== cid) return;
+  APP.attacks.clips = res.clips || [];
+  APP.attacks.styles = res.styles || [];
+  APP.attacks.morphs = res.mesh_morphs || [];
+  APP.attacks.animBundle = res.anim_bundle;
+
+  document.getElementById("atkComboGrid").innerHTML = (res.combo_packs || []).map(p => `
+    <button class="preset-tile" data-id="${p.id}" onclick="applyAttackPack(this.dataset.id,this.textContent.trim())">
+      <h4>${escapeHtml(packLabels[p.id] || p.label.split(" — ")[0])}</h4>
+    </button>`).join("");
+
+  document.getElementById("atkMorphGrid").innerHTML = APP.attacks.morphs.map(m => `
+    <button class="preset-tile" data-id="${m.id}" onclick="applyAttackMorph(this.dataset.id,this.textContent.trim())">
+      <h4>${escapeHtml(morphNames[m.id] || m.label.split(" — ")[0])}</h4>
+    </button>`).join("");
+
+  renderAttackStyles();
+  renderAttackClips();
+}
+
+function setAtkRightMode(mode) {
+  APP.attacks.rightMode = mode;
+  document.getElementById("atkStylePanel").style.display = mode === "style" ? "flex" : "none";
+  document.getElementById("atkSwapPanel").style.display = mode === "swap" ? "flex" : "none";
+  if (mode === "swap" && !APP.attacks.srcClips.length) loadSourceAttackClips();
+}
+
+async function loadSourceAttackClips() {
+  const sel = document.getElementById("atkSrcClassSelect");
+  if (!sel || !sel.value) return;
+  const selectedClass = sel.value;
+  const res = await fetch(`/api/attacks/${sel.value}`).then(responseData);
+  if (sel.value !== selectedClass) return;
+  APP.attacks.srcClips = res.clips || [];
+  renderSourceAttackClips();
+}
+
+function renderSourceAttackClips() {
+  const q = (document.getElementById("atkSrcSearch").value || "").toLowerCase();
+  const list = APP.attacks.srcClips.filter(c => c.short_name.toLowerCase().includes(q));
+  document.getElementById("atkSrcClipList").innerHTML = list.map(c => `
+    <div role="button" tabindex="0" class="list-item ${APP.attacks.selectedSrcClip === c.clip_name ? "selected" : ""}" onclick="APP.attacks.selectedSrcClip='${c.clip_name}'; renderSourceAttackClips();">
+      <span>${c.is_key ? "Key · " : ""}${c.short_name}</span><span class="badge">${c.duration}s</span>
+    </div>`).join("");
+}
+
+function renderAttackStyles() {
+  document.getElementById("atkStyleList").innerHTML = APP.attacks.styles.map(s => `
+    <div role="button" tabindex="0" class="list-item ${APP.attacks.selectedStyle === s.id ? "selected" : ""}" onclick="APP.attacks.selectedStyle='${s.id}'; renderAttackStyles();">
+      <b>${escapeHtml(s.label)}</b>
+    </div>`).join("");
+}
+
+function renderAttackClips() {
+  const q = (document.getElementById("atkClipSearch").value || "").toLowerCase();
+  const list = APP.attacks.clips.filter(c => c.short_name.toLowerCase().includes(q));
+  document.getElementById("atkClipList").innerHTML = list.map(c => `
+    <div role="button" tabindex="0" class="list-item ${APP.attacks.selectedClip === c.clip_name ? "selected" : ""}" onclick="APP.attacks.selectedClip='${c.clip_name}'; renderAttackClips();">
+      <span>${c.is_key ? "Key · " : ""}${c.short_name}</span><span class="badge">${c.duration}s</span>
+    </div>`).join("");
+}
+
+async function applyAttackPack(packId, label) {
+  const cid = document.getElementById("atkClassSelect").value;
+  const res = await fetch("/api/attacks/apply-pack", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ class_id: cid, pack_id: packId }),
+  }).then(responseData);
+  trackJob(res.job_id, `Applying ${label}`);
+}
+
+async function applyAttackMorph(morphId, label) {
+  const cid = document.getElementById("atkClassSelect").value;
+  const res = await fetch("/api/attacks/apply-morph", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ class_id: cid, morph_id: morphId }),
+  }).then(responseData);
+  trackJob(res.job_id, `Applying ${label}`);
+}
+
+async function applySingleAttackStyle() {
+  if (!APP.attacks.selectedClip || !APP.attacks.selectedStyle) {
+    showQuickToast("Pick Skill & Style", "Select a clip and style.");
+    return;
+  }
+  const cid = document.getElementById("atkClassSelect").value;
+  const res = await fetch("/api/attacks/apply-style", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ class_id: cid, clip_name: APP.attacks.selectedClip, style_id: APP.attacks.selectedStyle }),
+  }).then(responseData);
+  trackJob(res.job_id, `Styling ${APP.attacks.selectedClip}`);
+}
+
+async function applyCrossClassAttackSwap() {
+  if (!APP.attacks.selectedClip || !APP.attacks.selectedSrcClip) {
+    showQuickToast("Pick Both Clips", "Select a target and source clip.");
+    return;
+  }
+  const targetCid = document.getElementById("atkClassSelect").value;
+  const sourceCid = document.getElementById("atkSrcClassSelect").value;
+  const res = await fetch("/api/attacks/swap-clip", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({
+      target_class_id: targetCid,
+      target_clip_name: APP.attacks.selectedClip,
+      source_class_id: sourceCid,
+      source_clip_name: APP.attacks.selectedSrcClip,
+    }),
+  }).then(responseData);
+  trackJob(res.job_id, `Swapping ${APP.attacks.selectedClip} ← ${APP.attacks.selectedSrcClip}`);
+}
+
+async function restoreClassAttacks() {
+  const res = await fetch("/api/emotes/restore", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ bundle_hash: APP.attacks.animBundle }),
+  }).then(responseData);
+  trackJob(res.job_id, "Restoring class animations");
+}
+
+// ================= TAB 3: CUSTOM HUD =================
+async function loadHud() {
+  const res = await fetch("/api/hud/slots").then(responseData);
+  APP.hud.loaded = true;
+  APP.hud.slots = res.slots || [];
+  APP.hud.clutter = res.clutter || [];
+  APP.hud.skinToggles = res.skin_toggles || {};
+
+  document.getElementById("hudSlotGrid").innerHTML = APP.hud.slots.map(s => `
+    <div class="hud-card">
+      <button class="hud-preview" title="Drop or select an image" onclick="this.parentNode.querySelector('input').click()"><img id="hudImg_${s.id}" src="${escapeHtml(s.preview_url)}" alt="${escapeHtml(s.label)}" /></button>
+      <div>
+        <div style="font-weight:650; font-size:13px;">${escapeHtml(s.label.replace(" (All Classes)", ""))}</div>
+        <div class="mono muted">${s.size[0]}×${s.size[1]}px</div>
+      </div>
+      <div class="btn-row">
+        <input type="file" id="hudUp_${s.id}" accept=".png,.jpg,.jpeg,.webp" style="display:none" onchange="uploadHudImage('${s.id}', this)" />
+        <button class="btn btn-sm" style="flex:1" onclick="this.previousElementSibling.click()"><i class="fa-solid fa-upload"></i> Upload PNG</button>
+        <button class="btn btn-sm" onclick="resetHudSlot('${s.id}')"><i class="fa-solid fa-rotate-left"></i> Default</button>
+      </div>
+    </div>`).join("");
+
+  document.querySelectorAll(".hud-card").forEach(card => {
+    bindDropzone(card.querySelector(".hud-preview"), card.querySelector("input"));
+  });
+  document.getElementById("hudClutterGrid").innerHTML = APP.hud.clutter.map(c => `
+    <div class="toggle-row">
+      <span>${escapeHtml(c.label)}</span>
+      <label class="switch"><input type="checkbox" id="clutter_${c.id}" aria-label="${escapeHtml(c.label)}" ${c.checked ? "checked" : ""} /></label>
+    </div>`).join("");
+}
+
+async function uploadHudImage(slotId, input) {
+  if (!input.files.length) return;
+  const fd = new FormData();
+  fd.append("file", input.files[0]);
+  await fetch(`/api/hud/upload/${slotId}`, { method: "POST", body: fd }).then(responseData);
+  input.value = "";
+  document.getElementById(`hudImg_${slotId}`).src = `/api/hud/preview/${slotId}?t=${Date.now()}`;
+  showQuickToast("Image uploaded", "Select Apply to update the HUD.");
+}
+
+async function resetHudSlot(slotId) {
+  await fetch(`/api/hud/reset-slot/${slotId}`, { method: "POST" }).then(responseData);
+  document.getElementById(`hudImg_${slotId}`).src = `/api/hud/preview/${slotId}?t=${Date.now()}`;
+}
+
+async function applyHud() {
+  const hide = {};
+  APP.hud.clutter.forEach(c => { hide[c.id] = document.getElementById(`clutter_${c.id}`).checked; });
+  const skin = {
+    skin_boss_bar: true, skin_player_twin_bar: true, skin_frost_gauge: true,
+    skin_minimap_ring: true, skin_skill_rings: true, skin_consumable_frames: true, skin_party_bars: true,
+  };
+  const res = await fetch("/api/hud/apply", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ skin_options: skin, hide_toggles: hide }),
+  }).then(responseData);
+  trackJob(res.job_id, "Applying HUD");
+}
+
+async function restoreHud() {
+  const res = await fetch("/api/hud/restore", { method: "POST" }).then(responseData);
+  trackJob(res.job_id, "Restoring Stock HUD");
+}
+
+// ================= TAB 4: INTERACTIVE COLOR WHEEL & PRESETS =================
+function hsvToHex(h, s, v) {
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+  let r=0, g=0, b=0;
+  if (h < 60) [r,g,b] = [c,x,0];
+  else if (h < 120) [r,g,b] = [x,c,0];
+  else if (h < 180) [r,g,b] = [0,c,x];
+  else if (h < 240) [r,g,b] = [0,x,c];
+  else if (h < 300) [r,g,b] = [x,0,c];
+  else [r,g,b] = [c,0,x];
+  const to2 = n => Math.round((n + m) * 255).toString(16).padStart(2, "0");
+  return `#${to2(r)}${to2(g)}${to2(b)}`;
+}
+
+function hexToHsv(hex) {
+  const n = hex.replace("#", "");
+  const r = parseInt(n.slice(0,2),16)/255, g = parseInt(n.slice(2,4),16)/255, b = parseInt(n.slice(4,6),16)/255;
+  const mx = Math.max(r,g,b), mn = Math.min(r,g,b), d = mx - mn;
+  let h = 0;
+  if (d > 0) {
+    if (mx === r) h = 60 * (((g - b) / d) % 6);
+    else if (mx === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  if (h < 0) h += 360;
+  return [h, mx === 0 ? 0 : d / mx, mx];
+}
+
+function drawWheel() {
+  const cv = document.getElementById("colorWheel");
+  if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const r = cv.width / 2;
+  const img = ctx.createImageData(cv.width, cv.height);
+  const v = APP.colors.wheelV;
+  for (let y = 0; y < cv.height; y++) {
+    for (let x = 0; x < cv.width; x++) {
+      const dx = x - r, dy = y - r;
+      const dist = Math.hypot(dx, dy);
+      const idx = (y * cv.width + x) * 4;
+      if (dist <= r) {
+        const s = dist / r;
+        let h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+        const c = v * s, xv = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+        let rr=0, gg=0, bb=0;
+        if (h < 60) [rr,gg,bb] = [c,xv,0];
+        else if (h < 120) [rr,gg,bb] = [xv,c,0];
+        else if (h < 180) [rr,gg,bb] = [0,c,xv];
+        else if (h < 240) [rr,gg,bb] = [0,xv,c];
+        else if (h < 300) [rr,gg,bb] = [xv,0,c];
+        else [rr,gg,bb] = [c,0,xv];
+        img.data[idx]   = Math.round((rr + m) * 255);
+        img.data[idx+1] = Math.round((gg + m) * 255);
+        img.data[idx+2] = Math.round((bb + m) * 255);
+        img.data[idx+3] = 255;
+      } else {
+        img.data[idx+3] = 0;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  updateWheelCursor();
+}
+
+function updateWheelCursor() {
+  const r = byId("colorWheel").width / 2;
+  const ang = APP.colors.wheelH * Math.PI / 180;
+  const cx = r + Math.cos(ang) * APP.colors.wheelS * r;
+  const cy = r + Math.sin(ang) * APP.colors.wheelS * r;
+  const cur = document.getElementById("wheelCursor");
+  cur.style.left = cx + "px";
+  cur.style.top = cy + "px";
+  cur.style.background = hsvToHex(APP.colors.wheelH, APP.colors.wheelS, APP.colors.wheelV);
+}
+
+let wheelDragging = false;
+function pickFromWheel(ev) {
+  const cv = document.getElementById("colorWheel");
+  const rect = cv.getBoundingClientRect();
+  const r = rect.width / 2;
+  const dx = ev.clientX - rect.left - r, dy = ev.clientY - rect.top - r;
+  const dist = Math.min(r, Math.hypot(dx, dy));
+  APP.colors.wheelH = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  APP.colors.wheelS = dist / r;
+  const hex = hsvToHex(APP.colors.wheelH, APP.colors.wheelS, APP.colors.wheelV);
+  APP.colors[APP.colors.mode][APP.colors.activeChannel] = hex;
+  updateWheelCursor();
+  renderChannelPills();
+}
+document.getElementById("colorWheel").addEventListener("mousedown", e => { wheelDragging = true; pickFromWheel(e); });
+window.addEventListener("mousemove", e => { if (wheelDragging) pickFromWheel(e); });
+window.addEventListener("mouseup", () => { wheelDragging = false; });
+
+function onBrightnessChange() {
+  const val = parseInt(document.getElementById("wheelBrightness").value, 10);
+  document.getElementById("wheelValLbl").textContent = val + "%";
+  APP.colors.wheelV = val / 100;
+  const hex = hsvToHex(APP.colors.wheelH, APP.colors.wheelS, APP.colors.wheelV);
+  APP.colors[APP.colors.mode][APP.colors.activeChannel] = hex;
+  drawWheel();
+  renderChannelPills();
+}
+
+async function loadColorWeapons() {
+  const cid = document.getElementById("colorClassSelect").value;
+  if (!cid) return;
+  const res = await fetch(`/api/colors/weapons/${cid}`).then(responseData);
+  if (byId("colorClassSelect").value !== cid) return;
+  const sel = document.getElementById("colorWeaponSelect");
+  const list = res.weapons || [];
+  sel.innerHTML = [
+    ...list.map(w => `<option value="${w.tier}">${escapeHtml(w.name || w.label)}</option>`),
+    `<option value="all">All tiers</option>`,
+  ].join("");
+}
+
+function getSelectedColorWeaponTiers() {
+  const val = document.getElementById("colorWeaponSelect").value;
+  if (!val) return [14];
+  if (val === "all") return [1,2,3,4,5,6,7,8,9,10,11,12,13,14];
+  return [parseInt(val, 10)];
+}
+
+function setColorMode(mode) {
+  APP.colors.mode = mode;
+  APP.colors.activeChannel = mode === "weapon" ? "body" : "primary";
+  document.getElementById("colModeWeaponBtn").classList.toggle("active", mode === "weapon");
+  document.getElementById("colModeVfxBtn").classList.toggle("active", mode === "vfx");
+  document.getElementById("colorWeaponSelectWrap").style.display = mode === "weapon" ? "block" : "none";
+  document.getElementById("weaponColorSliders").style.display = mode === "weapon" ? "grid" : "none";
+  document.getElementById("vfxColorSliders").style.display = mode === "vfx" ? "grid" : "none";
+  document.getElementById("applyColorBtn").innerHTML = mode === "weapon"
+    ? '<i class="fa-solid fa-paintbrush"></i> Apply'
+    : '<i class="fa-solid fa-burst"></i> Apply';
+  document.getElementById("presetGalleryTitle").innerHTML = mode === "weapon"
+    ? '<i class="fa-solid fa-swatchbook"></i> Weapon presets'
+    : '<i class="fa-solid fa-swatchbook"></i> Skill presets';
+  APP.colors.selectedPresetId = null;
+  syncWheelToActiveChannel();
+  renderColorPanels();
+}
+
+function syncWheelToActiveChannel() {
+  const hex = APP.colors[APP.colors.mode][APP.colors.activeChannel] || "#38bdf8";
+  const [h, s, v] = hexToHsv(hex);
+  APP.colors.wheelH = h; APP.colors.wheelS = s; APP.colors.wheelV = Math.max(0.15, v);
+  document.getElementById("wheelBrightness").value = Math.round(APP.colors.wheelV * 100);
+  document.getElementById("wheelValLbl").textContent = Math.round(APP.colors.wheelV * 100) + "%";
+  drawWheel();
+}
+
+function renderChannelPills() {
+  const chans = APP.colors.mode === "weapon"
+    ? [["body","Body / Base"], ["trim","Metal Trim"], ["accent","Gems / Accent"], ["glow","Rune & Aura Glow"]]
+    : [["primary","Core Particle"], ["accent","Outer Glow / Sparks"]];
+  const cur = APP.colors[APP.colors.mode];
+  document.getElementById("colorChannelList").innerHTML = chans.map(([k, lbl]) => `
+    <div role="button" tabindex="0" class="channel-pill ${APP.colors.activeChannel === k ? "active" : ""}" onclick="APP.colors.activeChannel='${k}'; syncWheelToActiveChannel(); renderChannelPills();">
+      <div class="channel-chip" style="background:${cur[k]}"></div>
+      <div>
+        <div style="font-weight:650; font-size:12.5px;">${lbl}</div>
+        <div style="font-family:Consolas,monospace; font-size:11px; color:var(--text-muted);">${cur[k].toUpperCase()}</div>
+      </div>
+    </div>`).join("");
+}
+
+function renderColorPanels() {
+  renderChannelPills();
+  const grid = document.getElementById("colorPresetGrid");
+  const sel = APP.colors.selectedPresetId;
+  if (APP.colors.mode === "weapon") {
+    grid.innerHTML = APP.colors.weaponPresets.map(p => `
+      <div role="button" tabindex="0" class="color-preset-card ${sel === p.id ? "selected" : ""}" onclick="selectAndLoadWeaponPreset('${p.id}')" ondblclick="applyPresetDirect('weapon','${p.id}')">
+        ${p.is_custom ? `<button class="color-preset-del" ondblclick="event.stopPropagation()" title="Delete saved preset" onclick="event.stopPropagation(); deleteColorPreset('weapon','${p.id}')"><i class="fa-solid fa-xmark"></i></button>` : ""}
+        <div class="color-strip">
+          <span style="background:${p.body_hex}"></span>
+          <span style="background:${p.trim_hex}"></span>
+          <span style="background:${p.accent_hex}"></span>
+          <span style="background:${p.glow_hex}"></span>
+        </div>
+        ${escapeHtml(p.label || "Custom")}
+      </div>`).join("");
+  } else {
+    grid.innerHTML = APP.colors.vfxPresets.map(p => `
+      <div role="button" tabindex="0" class="color-preset-card ${sel === p.id ? "selected" : ""}" onclick="selectAndLoadVfxPreset('${p.id}')" ondblclick="applyPresetDirect('vfx','${p.id}')">
+        ${p.is_custom ? `<button class="color-preset-del" ondblclick="event.stopPropagation()" title="Delete saved preset" onclick="event.stopPropagation(); deleteColorPreset('vfx','${p.id}')"><i class="fa-solid fa-xmark"></i></button>` : ""}
+        <div class="color-strip">
+          <span style="background:${p.primary_hex}"></span>
+          <span style="background:${p.accent_hex}"></span>
+        </div>
+        ${escapeHtml(p.label || "Custom")}
+      </div>`).join("");
+  }
+  byId("homeColors").textContent = APP.colors.weaponPresets.length + APP.colors.vfxPresets.length;
+}
+
+function selectAndLoadWeaponPreset(id) {
+  const p = APP.colors.weaponPresets.find(x => x.id === id);
+  if (!p) return;
+  APP.colors.selectedPresetId = id;
+  APP.colors.weapon = { body: p.body_hex, trim: p.trim_hex, accent: p.accent_hex, glow: p.glow_hex };
+  if (typeof p.body_brightness === "number") {
+    document.getElementById("wpBright").value = p.body_brightness;
+    document.getElementById("wpBrightLbl").textContent = p.body_brightness;
+  }
+  if (typeof p.glow_intensity === "number") {
+    document.getElementById("wpGlow").value = p.glow_intensity;
+    document.getElementById("wpGlowLbl").textContent = p.glow_intensity + "x";
+  }
+  syncWheelToActiveChannel();
+  renderColorPanels();
+}
+
+function selectAndLoadVfxPreset(id) {
+  const p = APP.colors.vfxPresets.find(x => x.id === id);
+  if (!p) return;
+  APP.colors.selectedPresetId = id;
+  APP.colors.vfx = { primary: p.primary_hex, accent: p.accent_hex };
+  if (typeof p.size_mult === "number") {
+    document.getElementById("vfxSize").value = p.size_mult;
+    document.getElementById("vfxSizeLbl").textContent = p.size_mult + "x";
+  }
+  if (typeof p.density_mult === "number") {
+    document.getElementById("vfxDens").value = p.density_mult;
+    document.getElementById("vfxDensLbl").textContent = p.density_mult + "x";
+  }
+  syncWheelToActiveChannel();
+  renderColorPanels();
+}
+
+async function applySelectedColorPreset() {
+  const mode = APP.colors.mode;
+  const list = mode === "weapon" ? APP.colors.weaponPresets : APP.colors.vfxPresets;
+  const p = list.find(x => x.id === APP.colors.selectedPresetId);
+  if (p) {
+    await applyPresetDirect(mode, p.id);
+  } else {
+    await applyCustomColors();
+  }
+}
+
+async function applyPresetDirect(mode, id) {
+  const cid = document.getElementById("colorClassSelect").value;
+  const list = mode === "weapon" ? APP.colors.weaponPresets : APP.colors.vfxPresets;
+  const p = list.find(x => x.id === id);
+  const url = mode === "weapon" ? "/api/colors/apply-weapon" : "/api/colors/apply-vfx";
+  let payload;
+  if (p && p.is_custom) {
+    payload = mode === "weapon"
+      ? {
+          class_id: cid, tiers: getSelectedColorWeaponTiers(),
+          body_hex: p.body_hex, trim_hex: p.trim_hex, accent_hex: p.accent_hex, glow_hex: p.glow_hex,
+          body_brightness: p.body_brightness ?? 0.78, glow_intensity: p.glow_intensity ?? 3.2,
+          include_vfx: true,
+        }
+      : {
+          class_id: cid, primary_hex: p.primary_hex, accent_hex: p.accent_hex,
+          size_mult: p.size_mult ?? 1.30, density_mult: p.density_mult ?? 1.65,
+        };
+  } else {
+    payload = mode === "weapon"
+      ? { class_id: cid, tiers: getSelectedColorWeaponTiers(), preset_id: id }
+      : { class_id: cid, preset_id: id };
+  }
+  const res = await fetch(url, {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(payload),
+  }).then(responseData);
+  trackJob(res.job_id, mode === "weapon" ? "Applying Weapon Colors" : "Applying Particle Colors");
+}
+
+async function saveCurrentColorPreset() {
+  const mode = APP.colors.mode;
+  const body = mode === "weapon"
+    ? {
+        mode: "weapon",
+        body_hex: APP.colors.weapon.body,
+        trim_hex: APP.colors.weapon.trim,
+        accent_hex: APP.colors.weapon.accent,
+        glow_hex: APP.colors.weapon.glow,
+        body_brightness: parseFloat(document.getElementById("wpBright").value),
+        glow_intensity: parseFloat(document.getElementById("wpGlow").value),
+      }
+    : {
+        mode: "vfx",
+        primary_hex: APP.colors.vfx.primary,
+        accent_hex: APP.colors.vfx.accent,
+        size_mult: parseFloat(document.getElementById("vfxSize").value),
+        density_mult: parseFloat(document.getElementById("vfxDens").value),
+      };
+  const res = await fetch("/api/colors/presets/save", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify(body),
+  }).then(responseData);
+  APP.colors.vfxPresets = res.vfx_presets || APP.colors.vfxPresets;
+  APP.colors.weaponPresets = res.weapon_presets || APP.colors.weaponPresets;
+  if (res.saved && res.saved.id) APP.colors.selectedPresetId = res.saved.id;
+  renderColorPanels();
+  toggleSectionMode("colors", "simple");
+}
+
+async function deleteColorPreset(mode, id) {
+  const res = await fetch(`/api/colors/presets/${mode}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  }).then(responseData);
+  APP.colors.vfxPresets = res.vfx_presets || [];
+  APP.colors.weaponPresets = res.weapon_presets || [];
+  if (APP.colors.selectedPresetId === id) APP.colors.selectedPresetId = null;
+  renderColorPanels();
+}
+
+async function applyCustomColors() {
+  const cid = document.getElementById("colorClassSelect").value;
+  if (APP.colors.mode === "weapon") {
+    const c = APP.colors.weapon;
+    const res = await fetch("/api/colors/apply-weapon", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        class_id: cid, tiers: getSelectedColorWeaponTiers(),
+        body_hex: c.body, trim_hex: c.trim, accent_hex: c.accent, glow_hex: c.glow,
+        body_brightness: parseFloat(document.getElementById("wpBright").value),
+        glow_intensity: parseFloat(document.getElementById("wpGlow").value),
+        include_vfx: true,
+      }),
+    }).then(responseData);
+    trackJob(res.job_id, "Applying weapon colors");
+  } else {
+    const c = APP.colors.vfx;
+    const res = await fetch("/api/colors/apply-vfx", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        class_id: cid, primary_hex: c.primary, accent_hex: c.accent,
+        size_mult: parseFloat(document.getElementById("vfxSize").value),
+        density_mult: parseFloat(document.getElementById("vfxDens").value),
+      }),
+    }).then(responseData);
+    trackJob(res.job_id, "Applying effect colors");
+  }
+}
+
+async function restoreClassColors() {
+  const cid = document.getElementById("colorClassSelect").value;
+  const res = await fetch("/api/colors/restore-class", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ class_id: cid }),
+  }).then(responseData);
+  trackJob(res.job_id, "Restoring colors");
+}
+
+// ================= TAB 5: CUSTOM 3D MODELS =================
+// A slow class scan must never replace the targets of a newer selection.
+async function loadModelTargets(field, select, apply, fetchTargets, loading, empty) {
+  const cid = field.value;
+  const previous = select.dataset.classId === cid ? select.value : "";
+  select.disabled = apply.disabled = true;
+  select.replaceChildren(new Option(cid ? loading : "Choose a class", ""));
+  if (!cid) return;
+  try {
+    const options = await fetchTargets(cid);
+    if (field.value !== cid) return;
+    select.dataset.classId = cid;
+    select.replaceChildren(...(options.length ? options : [new Option(empty, "")]));
+    if (previous && options.some(o => o.value === previous)) select.value = previous;
+    select.disabled = apply.disabled = !options.length;
+  } catch (error) {
+    if (field.value !== cid) return;
+    select.replaceChildren(new Option("Scan failed", ""));
+    throw error;
+  }
+}
+
+async function loadWeaponSlots() {
+  return loadModelTargets(byId("modWpClass"), byId("modWpTier"), byId("applyWpModel"), async cid => {
+    const res = await fetch(`/api/models/weapons/${cid}`).then(responseData);
+    return (res.weapons || []).map(w => new Option(w.label, w.tier));
+  }, "Loading skins…", "No skins for this class");
+}
+
+function onFilePicked(input, labelId) {
+  document.getElementById(labelId).textContent = input.files.length ? input.files[0].name : "No file selected";
+}
+
+async function uploadWeaponModel() {
+  const f = document.getElementById("wpModelFile").files[0];
+  if (!f) { showQuickToast("Select a model", "Choose a GLB, GLTF or OBJ."); return; }
+  const fd = new FormData();
+  fd.append("class_id", document.getElementById("modWpClass").value);
+  fd.append("tier", document.getElementById("modWpTier").value);
+  fd.append("scale", document.getElementById("modWpScale").value);
+  fd.append("rot_y", document.getElementById("modWpRotY").value);
+  fd.append("auto_align", document.getElementById("modWpAlign").checked);
+  fd.append("model_file", f);
+  const tf = document.getElementById("wpTexFile").files[0];
+  if (tf) fd.append("texture_file", tf);
+  const res = await fetch("/api/models/upload-weapon", { method: "POST", body: fd }).then(responseData);
+  trackJob(res.job_id, `Importing ${f.name}`);
+}
+
+async function loadAttackMeshSlots() {
+  return loadModelTargets(byId("modAtkClass"), byId("modAtkMesh"), byId("applyAtkModel"), async cid => {
+    const res = await fetch(`/api/models/attacks/${cid}`).then(responseData);
+    return (res.meshes || []).map(m => new Option(m.label, m.bundle_hash));
+  }, "Scanning meshes…", "No meshes for this class");
+}
+
+async function uploadAttackModel() {
+  const f = document.getElementById("atkModelFile").files[0];
+  const bh = document.getElementById("modAtkMesh").value;
+  if (!bh) { showQuickToast("Select an attack model", "Choose a mesh from the list."); return; }
+  if (!f) { showQuickToast("Select a model", "Choose a GLB, GLTF or OBJ."); return; }
+  const fd = new FormData();
+  fd.append("class_id", document.getElementById("modAtkClass").value);
+  fd.append("bundle_hash", bh);
+  fd.append("scale", document.getElementById("modAtkScale").value);
+  fd.append("rot_y", document.getElementById("modAtkRotY").value);
+  fd.append("model_file", f);
+  const res = await fetch("/api/models/upload-attack-mesh", { method: "POST", body: fd }).then(responseData);
+  trackJob(res.job_id, `Importing ${f.name}`);
+}
+
+async function uploadPetModel() {
+  const f = document.getElementById("petModelFile").files[0];
+  if (!f) { showQuickToast("Select a pet model", "Choose a GLB, GLTF or OBJ."); return; }
+  const fd = new FormData();
+  fd.append("scale", document.getElementById("modPetScale").value);
+  fd.append("rot_y", document.getElementById("modPetRotY").value);
+  fd.append("model_file", f);
+  const tf = document.getElementById("petTexFile").files[0];
+  if (tf) fd.append("texture_file", tf);
+  const res = await fetch("/api/models/upload-pet", { method: "POST", body: fd }).then(responseData);
+  trackJob(res.job_id, `Importing ${f.name}`);
+}
+
+async function restoreCustomModels(key) {
+  const res = await fetch("/api/models/restore", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ key: key || null }),
+  }).then(responseData);
+  trackJob(res.job_id, "Restoring models");
+}
+
+// ===================== SETTINGS & DEVELOPER MODE =====================
+let RT = null;
+
+let previousFocus;
+function focusModal(id) {
+  previousFocus = document.activeElement;
+  document.querySelector(".app-shell").inert = true;
+  byId(id).querySelector("button").focus();
+}
+
+function releaseModal() {
+  document.querySelector(".app-shell").inert = false;
+  previousFocus?.focus();
+}
+
+function openSettings() {
+  document.getElementById("settingsOverlay").classList.add("show");
+  focusModal("settingsOverlay");
+  refreshRuntime(false);
+}
+function closeSettings() {
+  releaseModal();
+  document.getElementById("settingsOverlay").classList.remove("show");
+}
+document.getElementById("settingsBtn").addEventListener("click", openSettings);
+document.getElementById("settingsOverlay").addEventListener("mousedown", (e) => {
+  if (e.target === e.currentTarget) closeSettings();
+});
+
+function rtLog(msg) {
+  const el = document.getElementById("rtLog");
+  el.textContent = (el.textContent === "Idle." ? "" : el.textContent) + msg + "\n";
+  el.scrollTop = el.scrollHeight;
+}
+
+async function refreshRuntime(announce) {
+  const res = await fetch("/api/runtime/status").then(responseData);
+  RT = res;
+  byId("homePack").textContent = packNames[res.deployed_pack] || res.deployed_pack || "Not deployed";
+  updateLaunchButtons();
+  refreshLaunchStatus();
+  syncReshadeOnLaunchUI(!!res.reshade_on_launch);
+
+  const packSel = document.getElementById("rtPackSelect");
+  packSel.innerHTML = (res.packs || []).map(p =>
+    `<option value="${escapeHtml(p.id)}">${escapeHtml(packNames[p.id] || p.name)}</option>`).join("") ||
+    '<option value="">(no packs installed)</option>';
+  if (res.deployed_pack && (res.packs || []).some(p => p.id === res.deployed_pack)) packSel.value = res.deployed_pack;
+  else if (res.active_pack && (res.packs || []).some(p => p.id === res.active_pack)) packSel.value = res.active_pack;
+  else if ((res.packs || []).some(p => p.id === "starforge_unified")) packSel.value = "starforge_unified";
+  updatePackDesc();
+
+  const dotGame = document.getElementById("rtDotGame"), gameText = document.getElementById("rtGameText");
+  if (dotGame && gameText) {
+    if (res.game_valid === false) {
+      dotGame.className = "status-dot warn"; gameText.textContent = "Game folder not set.";
+    } else if (res.game_running) {
+      dotGame.className = "status-dot ok"; gameText.textContent = `Running · PID ${res.game_pid}`;
+    } else {
+      dotGame.className = "status-dot"; gameText.textContent = "Game closed";
+    }
+  }
+  loadInstalledDancePacks();
+  if (announce) rtLog("Status refreshed.");
+}
+
+function updatePackDesc() {
+  const el = document.getElementById("rtPackDesc");
+  const sel = document.getElementById("rtPackSelect");
+  if (!el || !sel || !RT) return;
+  const p = (RT.packs || []).find(x => x.id === sel.value);
+  if (!p) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.textContent = (RT.deployed_pack === p.id ? "Deployed" : "Not deployed") + (p.description ? ` · ${p.description}` : "");
+}
+
+const packNames = {
+  starforge_unified: "StarForge Public Lua Suite",
+  global_community: "StarForge Community",
+};
+let launchStatus = {};
+let launchBusy = false;
+let statusRevision = 0;
+
+async function refreshLaunchStatus() {
+  const revision = ++statusRevision;
+  let status;
+  try {
+    status = await fetch("/api/launch/status").then(responseData);
+  } catch (error) {
+    status = {error:error.message};
+  }
+  if (revision !== statusRevision) return;
+  launchStatus = status;
+  byId("keeperStatus").textContent = status.keeper ? "Keeper active" : "Keeper idle";
+  byId("stopKeeperBtn").disabled = !status.keeper;
+  updateLaunchButtons();
+}
+
+function updateLaunchButtons() {
+  const busy = launchBusy || !RT?.game_valid;
+  document.querySelectorAll(".launch-game").forEach(b => b.disabled = busy || RT?.game_running);
+  byId("boostBtn").disabled = busy || !RT?.game_running;
+  byId("priorityHint").textContent = RT?.game_running ? "Rechecks affinity every 20 seconds." : "Start the game to apply priority.";
+}
+
+async function launchGame() {
+  if (launchBusy) return;
+  launchBusy = true;
+  updateLaunchButtons();
+  try {
+    await fetch("/api/launch/game", {method:"POST"}).then(responseData);
+    rtLog("Game started.");
+    showQuickToast("Launching game", "Blue Protocol: Star Resonance");
+    setTimeout(() => refreshRuntime(false), 3000);
+  } finally {
+    launchBusy = false;
+    refreshRuntime(false);
+  }
+}
+
+async function stopKeeper() {
+  await fetch("/api/launch/stop-keeper", {method:"POST"}).then(responseData);
+  await refreshLaunchStatus();
+}
+
+function syncReshadeOnLaunchUI(enabled) {
+  byId("reshadeOnLaunchToggle").checked = !!enabled;
+  byId("topbarReshadeToggle").checked = !!enabled;
+  byId("rtReshadeStateText").textContent = enabled ? "Home opens settings · End toggles shaders" : "";
+}
+
+async function setReshadeOnLaunch(enabled) {
+  const want = !!enabled;
+  syncReshadeOnLaunchUI(want);
+  try {
+    const r = await fetch("/api/runtime/reshade-on-launch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: want }),
+    });
+    const data = await r.json();
+    if (!r.ok || !data.ok) {
+      showQuickToast("ReShade Toggle Failed", data.detail || "Could not update ReShade on Launch setting.", true);
+      refreshRuntime(false);
+      return;
+    }
+    const finalOn = !!data.reshade_on_launch;
+    syncReshadeOnLaunchUI(finalOn);
+    const modeLabel = finalOn ? "On" : "Off";
+    const timing = data.queued_for_next_launch ? "Applies on next launch." : "Game folder updated.";
+    rtLog(`ReShade on Launch -> ${modeLabel}. ${timing}`);
+    showQuickToast(`ReShade: ${modeLabel}`, timing);
+    if (typeof loadReshadeStatus === "function") loadReshadeStatus();
+  } catch (e) {
+    showQuickToast("ReShade Toggle Failed", String(e), true);
+    refreshRuntime(false);
+  }
+}
+
+async function rtDeploy() {
+  const pack = document.getElementById("rtPackSelect").value;
+  if (!pack) { showQuickToast("No Pack", "No Lua pack is available to deploy."); return; }
+  const risk = await fetch("/api/runtime/status").then(responseData);
+  if (!risk.risk_acknowledged) {
+    if (!await confirmAction("Deploy Lua pack?", "Copies pure-Lua scripts into your game folder's Lua directory.", "Deploy")) return;
+    await fetch("/api/runtime/settings", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ risk_acknowledged: true }) });
+  }
+  const res = await fetch("/api/runtime/deploy", {
+    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ path: pack }),
+  }).then(responseData);
+  if (res.ok) { showQuickToast("Deployed", "Lua pack deployed to game folder."); rtLog(`Deployed pack '${pack}'.`); }
+  else showQuickToast("Deploy Failed", res.detail || "Unknown error");
+  refreshRuntime(false);
+}
+
+async function rtUndeploy() {
+  if (!await confirmAction("Remove Lua pack?", "Deletes the deployed Lua folder from your game directory.", "Remove")) return;
+  const res = await fetch("/api/runtime/undeploy", { method: "POST" }).then(responseData);
+  if (res.ok) { showQuickToast("Removed", "Lua pack removed."); rtLog("Removed deployed Lua pack."); }
+  else showQuickToast("Failed", res.detail || "Unknown error");
+  refreshRuntime(false);
+}
+
+
+
+
+// ===================== SIMPLE / CUSTOM DRAWER HELPERS =====================
+function toggleSectionMode(prefix, mode) {
+  const simpleEl = document.getElementById(prefix + "SimpleView");
+  const customEl = document.getElementById(prefix + "CustomView");
+  const btnS = document.getElementById(prefix + "ModeSimpleBtn");
+  const btnC = document.getElementById(prefix + "ModeCustomBtn");
+  if (simpleEl) simpleEl.style.display = mode === "simple" ? "flex" : "none";
+  if (customEl) customEl.style.display = mode === "custom" ? (customEl.classList.contains("grid-2") ? "grid" : "flex") : "none";
+  if (btnS) btnS.classList.toggle("active", mode === "simple");
+  if (btnC) btnC.classList.toggle("active", mode === "custom");
+  if (prefix === "colors" && mode === "custom") {
+    setTimeout(() => { drawWheel(); syncWheelToActiveChannel(); }, 20);
+  }
+}
+
+// ===================== STARFORGE PLUGIN HUB =====================
+let PLUGINS_STATE = { list: [], filter: "all", search: "", openConfigId: null, hubConnected: false, deployed: false };
+
+async function loadPlugins(forceRefresh, attempt = 0) {
+  const grid = document.getElementById("pluginsGrid");
+  if (grid && !PLUGINS_STATE.list.length) {
+    grid.innerHTML = '<div style="color:var(--text-muted); padding:16px;">Loading plugins...</div>';
+  }
+  try {
+    const resp = await fetch("/api/plugins" + (forceRefresh ? "?refresh=true" : ""), { cache: "no-store" });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const res = await resp.json();
+    PLUGINS_STATE.list = res.plugins || [];
+    PLUGINS_STATE.hubConnected = !!res.hub_connected;
+    PLUGINS_STATE.deployed = !!res.deployed;
+    const statusEl = document.getElementById("pluginsStatusHeadline");
+    const syncBadge = document.getElementById("pluginsHubBadge");
+    if (statusEl) {
+      const avail = res.hub_available_count ? ` · ${res.hub_available_count} available` : "";
+      statusEl.innerHTML = `<span class="status-pill-icon ok"><i class="fa-solid fa-check"></i></span> <b>${res.enabled_count || 0} Active</b> <span class="status-sep">|</span> <span class="status-val">${res.installed_count || 0} Installed${avail}</span>`;
+    }
+    if (syncBadge) {
+      syncBadge.innerHTML = res.hub_connected
+        ? '<i class="fa-solid fa-shield-halved" style="color:var(--ok); margin-right:5px;"></i>Connected'
+        : '<i class="fa-solid fa-hard-drive" style="color:var(--text-muted); margin-right:5px;"></i>Local catalog';
+    }
+    renderPlugins();
+  } catch (e) {
+    if (attempt < 2) {
+      setTimeout(() => loadPlugins(forceRefresh, attempt + 1), 800);
+      return;
+    }
+    if (grid) {
+      grid.innerHTML = `
+        <div style="color:var(--danger); padding:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--card); border:1px solid var(--border); border-radius:8px;">
+          <span>Plugin catalog unavailable.</span>
+          <button class="btn btn-sm btn-primary" onclick="loadPlugins(true, 0)"><i class="fa-solid fa-rotate"></i> Retry</button>
+        </div>`;
+    }
+  }
+}
+
+function setPluginCategory(cat, el) {
+  PLUGINS_STATE.filter = cat;
+  document.querySelectorAll("#pluginCatPills .seg-btn").forEach(b => b.classList.remove("active"));
+  if (el) el.classList.add("active");
+  renderPlugins();
+}
+
+const pluginCopy = {
+  stellar_wardrobe_loadout: ["Wardrobe", "Switch outfits, dyes and weapon skins."],
+  stellar_dungeon_hub: ["Dungeon hub", "Dungeon shortcuts and ready checks."],
+  stellar_multitool: ["Utilities", "Invites, wardrobe tabs and instrument mute."],
+  stellar_combat_meter: ["Combat meter", "Party damage, healing and encounter timers."],
+  stellar_cooldown_bar: ["Cooldowns and buffs", "Skill cooldowns and active buff durations."],
+  stellar_stat_inspector: ["Live stats", "Track combat stats as they change."],
+  stellar_raid_manager: ["Raid tools", "Pull timers, mechanic alerts and markers."],
+  stellar_target_lens: ["Target details", "Health, shields and cast alerts."],
+  stellar_loadout_switcher: ["Combat loadouts", "Switch builds and talent presets."],
+  stellar_photo_essentials: ["Photo tools", "Visibility, lighting and pose controls."],
+  stellar_chat_tools: ["Chat tools", "Timestamps and saved replies."],
+  stellar_entity_inspector: ["Player details", "Inspect gear, stats and coordinates."],
+  stellar_minimal_nameplate: ["Nameplates", "Hide titles above player names."],
+};
+function renderPlugins() {
+  const grid = document.getElementById("pluginsGrid");
+  if (!grid) return;
+  const q = (document.getElementById("pluginSearchInput")?.value || "").trim().toLowerCase();
+  const scope = byId("pluginScope").value;
+  const list = PLUGINS_STATE.list.filter(p => {
+    if (scope === "installed" && !p.installed || scope === "catalog" && p.installed) return false;
+    const category = {utilities:"qol", social:"qol", photography:"visuals"}[p.category] || p.category;
+    if (PLUGINS_STATE.filter !== "all" && category !== PLUGINS_STATE.filter) return false;
+    if (q) {
+      const hay = `${pluginCopy[p.id]?.join(" ") || ""} ${p.name} ${p.description} ${p.category} ${p.author || ""} ${(p.tags || []).join(" ")}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!list.length) {
+    grid.innerHTML = '<div style="color:var(--text-muted); padding:14px;">No plugins match your filter.</div>';
+    return;
+  }
+
+  grid.innerHTML = list.map(p => {
+    const [name, hint] = pluginCopy[p.id] || [p.name, p.author || ""];
+    const hasSchema = p.installed && p.config_schema && Object.keys(p.config_schema).length > 0;
+    const isCfgOpen = PLUGINS_STATE.openConfigId === p.id;
+    let cfgHtml = "";
+    if (isCfgOpen && hasSchema) {
+      const fields = Object.entries(p.config_schema).map(([k, spec]) => {
+        const val = p.config && p.config[k] !== undefined ? p.config[k] : spec.default;
+        if (spec.type === "bool") {
+          return `
+            <div class="toggle-row">
+              <span>${escapeHtml(spec.label || k)}</span>
+              <label class="switch"><input type="checkbox" ${val ? "checked" : ""} onchange="updatePluginField('${p.id}','${k}',this.checked)" /></label>
+            </div>`;
+        } else if (spec.type === "select") {
+          const opts = (spec.options || []).map(o => `<option value="${o}" ${String(val) === String(o) ? "selected" : ""}>${o}</option>`).join("");
+          return `
+            <div class="toggle-row">
+              <span>${escapeHtml(spec.label || k)}</span>
+              <select style="width:125px; padding:5px 8px;" onchange="updatePluginField('${p.id}','${k}',this.value)">${opts}</select>
+            </div>`;
+        } else {
+          return `
+            <div class="toggle-row">
+              <span>${escapeHtml(spec.label || k)}</span>
+              <input type="number" style="width:82px; padding:5px 8px;" value="${val ?? 10}" min="${spec.min ?? 0}" max="${spec.max ?? 999}" onchange="updatePluginField('${p.id}','${k}',Number(this.value))" />
+            </div>`;
+        }
+      }).join("");
+      cfgHtml = `<div class="plugin-cfg-drawer">${fields}</div>`;
+    }
+
+    const rightControl = p.installed
+      ? `<label class="switch" title="Enable / Disable plugin">
+           <input type="checkbox" ${p.enabled ? "checked" : ""} onchange="togglePlugin('${p.id}', this.checked)" />
+        
+         </label>`
+      : `<button class="btn btn-sm btn-primary" onclick="installHubPlugin('${p.id}')"><i class="fa-solid fa-download"></i> Install</button>`;
+
+    return `
+      <div class="plugin-card ${p.enabled ? "enabled" : ""}">
+        <div class="plugin-card-top">
+          <div class="plugin-icon"><i class="fa-solid ${p.is_official && /^fa-[a-z0-9-]+$/.test(p.icon) ? p.icon : "fa-puzzle-piece"}"></i></div>
+          <div class="plugin-meta">
+            <div class="plugin-title-row">
+              <span class="plugin-name">${escapeHtml(name)}</span>
+              <span class="plugin-ver">v${escapeHtml(p.version)}</span>
+            </div>
+            <div class="plugin-desc">${escapeHtml(hint)}</div>
+          </div>
+          ${rightControl}
+        </div>
+        <div class="plugin-card-foot">
+          <span class="plugin-cat">${p.category === "qol" ? "Utilities" : escapeHtml(p.category)}${p.is_official ? "" : " · Community"}</span>
+          <div class="btn-row" style="gap:6px;">
+            ${hasSchema ? `<button class="btn btn-sm" onclick="togglePluginConfig('${p.id}')"><i class="fa-solid fa-sliders"></i> ${isCfgOpen ? "Hide" : "Custom"}</button>` : ""}
+            ${p.source === "user" ? `<button class="btn btn-sm btn-danger" onclick="uninstallPlugin('${p.id}')"><i class="fa-solid fa-trash"></i></button>` : ""}
+          </div>
+        </div>
+        ${cfgHtml}
+      </div>
+    `;
+  }).join("");
+}
+
+async function installHubPlugin(id) {
+  showQuickToast("Installing plugin", "Checking package…");
+  const resp = await fetch(`/api/plugins/${id}/install`, { method: "POST" });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    showQuickToast("Installed", `${data.name} v${data.version} installed & enabled.`);
+    loadPlugins(false);
+  } else {
+    showQuickToast("Install Failed", data.detail || "Could not install plugin.");
+  }
+}
+
+function openPluginSubmitModal() {
+  document.getElementById("pluginSubmitBackdrop").classList.add("open");
+  focusModal("pluginSubmitBackdrop");
+  document.getElementById("hubSubFeedback").textContent = "";
+  loadMySubmissions();
+}
+
+function closePluginSubmitModal() {
+  releaseModal();
+  document.getElementById("pluginSubmitBackdrop").classList.remove("open");
+}
+
+async function loadMySubmissions() {
+  const el = document.getElementById("hubSubList");
+  if (!el) return;
+  try {
+    const res = await fetch("/api/plugins/submissions").then(responseData);
+    const rows = res.submissions || [];
+    if (!rows.length) {
+      el.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">No submissions yet.</div>';
+      return;
+    }
+    el.innerHTML = rows.map(s => {
+      const col = s.status === "approved" ? "var(--ok)" : (s.status === "rejected" ? "var(--danger)" : "var(--accent)");
+      return `
+        <div class="list-item">
+          <div>
+            <div style="font-size:12.5px; font-weight:600;">${escapeHtml(s.name)} <span style="color:var(--text-muted); font-weight:400;">v${escapeHtml(s.version)}</span></div>
+            ${s.review_notes ? `<div style="font-size:11px; color:var(--text-muted);">${escapeHtml(s.review_notes)}</div>` : ""}
+          </div>
+          <span class="badge" style="color:${col};  text-transform:capitalize;">${escapeHtml(s.status)}</span>
+        </div>`;
+    }).join("");
+  } catch {
+    el.innerHTML = '<div style="font-size:12px; color:var(--text-muted);">Could not check submission status.</div>';
+  }
+}
+
+async function submitPluginToHub() {
+  const fileEl = document.getElementById("hubSubFile");
+  const fb = document.getElementById("hubSubFeedback");
+  const btn = document.getElementById("hubSubBtn");
+  const f = fileEl.files[0];
+  if (!f) { fb.style.color = "var(--danger)"; fb.textContent = "Select a .zip plugin package first."; return; }
+  const fd = new FormData();
+  fd.append("file", f);
+  fd.append("author", document.getElementById("hubSubAuthor").value || "");
+  fd.append("note", document.getElementById("hubSubNote").value || "");
+  fd.append("install_local", document.getElementById("hubSubLocal").checked ? "true" : "false");
+  btn.disabled = true;
+  fb.style.color = "var(--text-dim)";
+  fb.textContent = "Checking package…";
+  try {
+    const resp = await fetch("/api/plugins/submit", { method: "POST", body: fd });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok) {
+      fb.style.color = "var(--ok)";
+      fb.textContent = `Submitted "${data.name}" v${data.version} for approval (Pending review).`;
+      fileEl.value = "";
+      document.getElementById("hubSubNote").value = "";
+      loadMySubmissions();
+      loadPlugins(false);
+    } else {
+      fb.style.color = "var(--danger)";
+      fb.textContent = data.detail || "Submission failed.";
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function togglePlugin(id, enabled) {
+  const res = await fetch(`/api/plugins/${id}/toggle`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  }).then(responseData).catch(error => { renderPlugins(); throw error; });
+  const p = PLUGINS_STATE.list.find(x => x.id === id);
+  if (p) p.enabled = !!enabled;
+  renderPlugins();
+  const activeCnt = PLUGINS_STATE.list.filter(x => x.installed && x.enabled).length;
+  const statusEl = document.getElementById("pluginsStatusHeadline");
+  if (statusEl) {
+    statusEl.innerHTML = `<span class="status-pill-icon ok"><i class="fa-solid fa-check"></i></span> <b>${activeCnt} Active</b> <span class="status-sep">|</span> <span class="status-val">${PLUGINS_STATE.list.filter(x => x.installed).length} installed</span>`;
+  }
+  showQuickToast(enabled ? "Plugin Enabled" : "Plugin Disabled", res.synced ? "Press F4 to reload." : "Saved. Deploy a pack from Launch.");
+}
+
+function togglePluginConfig(id) {
+  PLUGINS_STATE.openConfigId = PLUGINS_STATE.openConfigId === id ? null : id;
+  renderPlugins();
+}
+
+async function updatePluginField(id, key, value) {
+  const p = PLUGINS_STATE.list.find(x => x.id === id);
+  if (p) {
+    p.config = p.config || {};
+    p.config[key] = value;
+  }
+  await fetch(`/api/plugins/${id}/config`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ config: { [key]: value } }),
+  }).then(responseData);
+  showQuickToast("Plugin Setting Saved", "Press F4 to reload.");
+}
+
+async function syncPluginsNow() {
+  const resp = await fetch("/api/plugins/sync", { method: "POST" });
+  const data = await resp.json().catch(() => ({}));
+  if (resp.ok) {
+    showQuickToast("Plugins Synced", "Press F4 to reload.");
+  } else {
+    showQuickToast("Sync Notice", data.detail || "Deploy a pack from Launch.");
+  }
+}
+
+async function importPluginZip(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append("file", f);
+  const resp = await fetch("/api/plugins/import", { method: "POST", body: fd });
+  const data = await resp.json().catch(() => ({}));
+  input.value = "";
+  if (resp.ok) {
+    showQuickToast("Plugin Installed", `${data.name} v${data.version} enabled.`);
+    loadPlugins(false);
+  } else {
+    showQuickToast("Install Failed", data.detail || "Invalid plugin ZIP.");
+  }
+}
+
+async function uninstallPlugin(id) {
+  if (!await confirmAction("Uninstall plugin?", id, "Uninstall")) return;
+  const resp = await fetch(`/api/plugins/${id}`, { method: "DELETE" });
+  if (resp.ok) {
+    showQuickToast("Plugin Removed", id);
+    loadPlugins(false);
+  }
+}
+
+initApp();
+loadFpsOverlaySettings();
+loadReshadeStatus();
+refreshRuntime(false);
+
+// Heartbeat + instant unload shutdown so closing the app window never leaves a background process behind
+(function startUiHeartbeat() {
+  const ping = () => fetch("/api/ui/ping", { method: "POST" }).catch(() => {});
+  ping();
+  setInterval(ping, 4000);
+  const bye = () => {
+    try { navigator.sendBeacon("/api/ui/shutdown", ""); } catch {}
+  };
+  window.addEventListener("pagehide", bye);
+  window.addEventListener("beforeunload", bye);
+})();
+</script>
+</body>
+</html>

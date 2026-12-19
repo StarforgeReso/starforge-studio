@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+.bpsr-deps/
+
+# PyInstaller / C# Build Artifacts
+build/
+build_*/
+dist/
+dist_*/
+release/
+stellar_vmd_cli/bin/
+stellar_vmd_cli/obj/
+stellar_vmd_cli/publish/
+
+# Local User Data, Backups & Secrets
+bpsr_mod_data/
+screenshots/
+.env
+*.local.json
+hub_config.json
+
+# Binaries & Third-Party Redistributables (never commit)
+*.exe
+*.dll
+*.pdb
+*.zip
+*.7z
+*.pkg
+*.bundle
+*.bytes
+assets/reshade_suite/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.bak

@@ -1,0 +1,36 @@
+{
+  "id": "stellar_chat_tools",
+  "name": "Chat Tools & Quick Phrases",
+  "version": "3.4.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "social",
+  "description": "Chat timestamps, quick phrase macro buttons, whisper alerts, and channel convenience utilities.",
+  "tags": [
+    "chat",
+    "social",
+    "macros",
+    "timestamps",
+    "whisper"
+  ],
+  "icon": "fa-comments",
+  "source_repo": "https://github.com/StellarProtocol/StellarChatToolsPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_timestamps": {
+      "type": "bool",
+      "label": "Prepend Chat Timestamps",
+      "default": true
+    },
+    "whisper_alert": {
+      "type": "bool",
+      "label": "System Alert on Whisper",
+      "default": true
+    },
+    "quick_phrases": {
+      "type": "bool",
+      "label": "Enable Quick Phrase Macros",
+      "default": true
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "id": "stellar_entity_inspector",
+  "name": "Entity & Gear Inspector",
+  "version": "2.5.0",
+  "author": "StarForge · Ported from StellarProtocol",
+  "category": "utilities",
+  "description": "Inspect yourself or nearby targets: Ability Score, UID, class/spec, world coordinates, and quick player card lookup.",
+  "tags": [
+    "inspect",
+    "gear",
+    "player",
+    "uid",
+    "wardrobe"
+  ],
+  "icon": "fa-magnifying-glass",
+  "source_repo": "https://github.com/StellarProtocol/StellarEntityInspectorPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_ability_score": {
+      "type": "bool",
+      "label": "Show Ability Score",
+      "default": true
+    },
+    "show_coordinates": {
+      "type": "bool",
+      "label": "Show World Coordinates",
+      "default": true
+    }
+  }
+}

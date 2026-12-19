@@ -1,0 +1,41 @@
+{
+  "id": "stellar_target_lens",
+  "name": "Target Lens & Cast Bar",
+  "version": "2.0.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "combat",
+  "description": "Enhanced target telemetry showing exact boss HP & percentage, break/stagger bar, shield value, and boss cast alerts.",
+  "tags": [
+    "target",
+    "boss",
+    "castbar",
+    "break",
+    "hud"
+  ],
+  "icon": "fa-crosshairs",
+  "source_repo": "https://github.com/StellarProtocol/StellarTargetLensPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_target_hud": {
+      "type": "bool",
+      "label": "Show Target Lens HUD",
+      "default": true
+    },
+    "show_hp_exact": {
+      "type": "bool",
+      "label": "Show Exact HP + Percent",
+      "default": true
+    },
+    "show_break_bar": {
+      "type": "bool",
+      "label": "Show Break / Stagger Gauge",
+      "default": true
+    },
+    "show_cast_bar": {
+      "type": "bool",
+      "label": "Show Boss Cast Bar",
+      "default": true
+    }
+  }
+}

@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "starforge_camera_uid_studio",
+      "name": "Camera UID Pull & Place Studio",
+      "version": "1.0.0",
+      "author": "StarForge",
+      "category": "appearance",
+      "description": "Type or paste any player UID to pull them next to you in Camera Mode, click-to-place them anywhere in the shot, and edit them with Ctrl+Click (Wardrobe), Alt+Click (Face), Emotes, and Poses \u2014 even if they left or logged off. Hotkey: Alt+U.",
+      "entrypoint": "main.lua",
+      "enabled": true,
+      "config": {
+        "auto_cache_nearby": true,
+        "hotkey": "Alt+U"
+      }
+    },
+    {
+      "id": "stellar_photo_essentials",
+      "name": "Stellar Photo Studio Essentials",
+      "version": "1.0.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "photography",
+      "description": "Pure-reflection JP/SEA Photo Studio tools: Hide Me, ModelShow Clone/Summon Ghost Visibility Fix, 3-Point MultiLight Studio Lamps, Render Scale SSAA, and Poser Studio (F6) quick launch.",
+      "entrypoint": "plugins/stellar_photo_essentials/main.lua",
+      "enabled": true,
+      "config": {
+        "auto_fix_ghosts": true
+      }
+    },
+    {
+      "id": "stellar_multitool",
+      "name": "MultiTool QoL Hub",
+      "version": "1.4.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "qol",
+      "description": "Auto-accept party/social invites, auto-close daily monthly card popup, two-column merged Wardrobe tabs, party frame throttle, and instrument mute.",
+      "enabled": true,
+      "entrypoint": "plugins/stellar_multitool/main.lua",
+      "config": {
+        "auto_accept_party": "off",
+        "auto_accept_social": "off",
+        "auto_close_monthly_card": true,
+        "wardrobe_two_col": true,
+        "party_ui_throttle": true,
+        "mute_other_instruments": false
+      }
+    },
+    {
+      "id": "stellar_combat_meter",
+      "name": "Combat Meter & Leader Bar",
+      "version": "3.1.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "combat",
+      "description": "Real-time party DPS/HPS overlay with role colors, encounter tracking, and 1-click leader tools (Ready Check, Pull Timer, Convene, Scene Marks).",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_combat_meter/main.lua",
+      "config": {
+        "show_overlay": true,
+        "compact_rows": false,
+        "show_hps": true,
+        "show_leader_bar": true,
+        "auto_reset_combat": true
+      }
+    },
+    {
+      "id": "stellar_raid_manager",
+      "name": "Raid Manager & Pull Timer",
+      "version": "2.9.1",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "combat",
+      "description": "Enhanced raid pull countdown overlay, boss mechanic warning banners, death recap tracker, and quick party marker tools.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_raid_manager/main.lua",
+      "config": {
+        "replace_game_countdown": true,
+        "mechanic_banners": true,
+        "death_recap": true,
+        "countdown_seconds": 10
+      }
+    },
+    {
+      "id": "stellar_dungeon_hub",
+      "name": "Dungeon Hub & Fast Confirm",
+      "version": "1.3.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "gameplay",
+      "description": "Quick launcher for Hero Dungeons, Raids, Master Challenges, and World Bosses with compact auto-ready entry confirmation.",
+      "enabled": true,
+      "entrypoint": "plugins/stellar_dungeon_hub/main.lua",
+      "config": {
+        "compact_confirm": true,
+        "auto_accept_queue": false,
+        "show_master_tier": true
+      }
+    },
+    {
+      "id": "stellar_wardrobe_loadout",
+      "name": "Wardrobe Loadout Switcher",
+      "version": "1.6.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "appearance",
+      "description": "Save unlimited client-side outfit + dye + weapon skin presets and swap between them with 1 click outside Camera Mode.",
+      "enabled": true,
+      "entrypoint": "plugins/stellar_wardrobe_loadout/main.lua",
+      "config": {
+        "include_weapon_skin": true,
+        "persist_on_zone": true,
+        "quick_bar": false
+      }
+    },
+    {
+      "id": "stellar_cooldown_bar",
+      "name": "Cooldown & Buff Tracker",
+      "version": "2.4.2",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "combat",
+      "description": "Tracks your key skill cooldowns, Ultimate charge, Imagine cooldowns, and active self-buff durations with decimal precision.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_cooldown_bar/main.lua",
+      "config": {
+        "show_bar": true,
+        "show_decimals": true,
+        "show_buffs": true,
+        "combat_only": false
+      }
+    },
+    {
+      "id": "stellar_target_lens",
+      "name": "Target Lens & Cast Bar",
+      "version": "2.0.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "combat",
+      "description": "Enhanced target telemetry showing exact boss HP & percentage, break/stagger bar, shield value, and boss cast alerts.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_target_lens/main.lua",
+      "config": {
+        "show_target_hud": true,
+        "show_hp_exact": true,
+        "show_break_bar": true,
+        "show_cast_bar": true
+      }
+    },
+    {
+      "id": "stellar_stat_inspector",
+      "name": "Live Stat Inspector HUD",
+      "version": "2.3.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "combat",
+      "description": "Live telemetry of your real-time Crit, Haste, Mastery, Versatility, Luck, and Attack Power \u2014 updates dynamically with procs & buffs.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_stat_inspector/main.lua",
+      "config": {
+        "show_mini_hud": true,
+        "show_percentages": true,
+        "combat_highlight": true
+      }
+    },
+    {
+      "id": "stellar_chat_tools",
+      "name": "Chat Tools & Quick Phrases",
+      "version": "3.4.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "social",
+      "description": "Chat timestamps, quick phrase macro buttons, whisper alerts, and channel convenience utilities.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_chat_tools/main.lua",
+      "config": {
+        "show_timestamps": true,
+        "whisper_alert": true,
+        "quick_phrases": true
+      }
+    },
+    {
+      "id": "stellar_loadout_switcher",
+      "name": "Quick Loadout Switcher",
+      "version": "2.10.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "gameplay",
+      "description": "One-click combat build & talent preset switcher with quick F1 controls and notification feedback.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_loadout_switcher/main.lua",
+      "config": {
+        "enable_hotkeys": true,
+        "toast_feedback": true
+      }
+    },
+    {
+      "id": "stellar_minimal_nameplate",
+      "name": "Minimal Nameplates",
+      "version": "2.3.2",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "visuals",
+      "description": "Declutter crowded towns and raids by stripping verbose overhead titles & guild tags while keeping clean player names.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_minimal_nameplate/main.lua",
+      "config": {
+        "hide_titles": true,
+        "hide_guild_tags": true,
+        "raid_only": false
+      }
+    },
+    {
+      "id": "stellar_entity_inspector",
+      "name": "Entity & Gear Inspector",
+      "version": "2.5.0",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "utilities",
+      "description": "Inspect yourself or nearby targets: Ability Score, UID, class/spec, world coordinates, and quick player card lookup.",
+      "enabled": false,
+      "entrypoint": "plugins/stellar_entity_inspector/main.lua",
+      "config": {
+        "show_ability_score": true,
+        "show_coordinates": true
+      }
+    }
+  ]
+}

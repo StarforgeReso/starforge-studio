@@ -1,0 +1,36 @@
+{
+  "id": "stellar_stat_inspector",
+  "name": "Live Stat Inspector HUD",
+  "version": "2.3.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "combat",
+  "description": "Live telemetry of your real-time Crit, Haste, Mastery, Versatility, Luck, and Attack Power \u2014 updates dynamically with procs & buffs.",
+  "tags": [
+    "stats",
+    "crit",
+    "haste",
+    "mastery",
+    "hud"
+  ],
+  "icon": "fa-gauge",
+  "source_repo": "https://github.com/StellarProtocol/StellarStatInspectorPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_mini_hud": {
+      "type": "bool",
+      "label": "Show Live Stat Mini-HUD",
+      "default": true
+    },
+    "show_percentages": {
+      "type": "bool",
+      "label": "Show Converted Percentages",
+      "default": true
+    },
+    "combat_highlight": {
+      "type": "bool",
+      "label": "Highlight Buffed Stats",
+      "default": true
+    }
+  }
+}

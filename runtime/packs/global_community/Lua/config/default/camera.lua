@@ -1,0 +1,5 @@
+return {
+  serialization = {
+    loadModels = false,
+  },
+}

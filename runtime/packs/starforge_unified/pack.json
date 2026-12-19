@@ -1,0 +1,8 @@
+{
+  "id": "starforge_unified",
+  "name": "StarForge Public Lua Suite",
+  "version": "1.4.0-public",
+  "description": "Pure-Lua modular plugin host, Reflection Studio, Poser Studio (credited to mrarm), zero-stutter FPS overlay, and community QoL modules. Zero memory patching or native DLL injection.",
+  "author": "StarForge Contributors",
+  "mode": "pure_lua"
+}

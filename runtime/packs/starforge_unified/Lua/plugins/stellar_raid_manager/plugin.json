@@ -1,0 +1,43 @@
+{
+  "id": "stellar_raid_manager",
+  "name": "Raid Manager & Pull Timer",
+  "version": "2.9.1",
+  "author": "StarForge · Ported from StellarProtocol",
+  "category": "combat",
+  "description": "Enhanced raid pull countdown overlay, boss mechanic warning banners, death recap tracker, and quick party marker tools.",
+  "tags": [
+    "raid",
+    "countdown",
+    "mechanics",
+    "boss",
+    "markers"
+  ],
+  "icon": "fa-skull-crossbones",
+  "source_repo": "https://github.com/StellarProtocol/StellarRaidManagerPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "replace_game_countdown": {
+      "type": "bool",
+      "label": "Enhanced Pull Countdown HUD",
+      "default": true
+    },
+    "mechanic_banners": {
+      "type": "bool",
+      "label": "Boss Mechanic Warning Banners",
+      "default": true
+    },
+    "death_recap": {
+      "type": "bool",
+      "label": "Track Death Recap Feed",
+      "default": true
+    },
+    "countdown_seconds": {
+      "type": "number",
+      "label": "Default Pull Timer (sec)",
+      "min": 3,
+      "max": 30,
+      "default": 10
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "id": "stellar_cooldown_bar",
+  "name": "Cooldown & Buff Tracker",
+  "version": "2.4.2",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "combat",
+  "description": "Tracks your key skill cooldowns, Ultimate charge, Imagine cooldowns, and active self-buff durations with decimal precision.",
+  "tags": [
+    "combat",
+    "cooldowns",
+    "buffs",
+    "hud",
+    "rotation"
+  ],
+  "icon": "fa-stopwatch",
+  "source_repo": "https://github.com/StellarProtocol/StellarCooldownBarPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_bar": {
+      "type": "bool",
+      "label": "Show Floating Cooldown Bar",
+      "default": true
+    },
+    "show_decimals": {
+      "type": "bool",
+      "label": "Decimal Countdown Under 5s",
+      "default": true
+    },
+    "show_buffs": {
+      "type": "bool",
+      "label": "Track Key Buff Durations",
+      "default": true
+    },
+    "combat_only": {
+      "type": "bool",
+      "label": "Only Show in Combat",
+      "default": false
+    }
+  }
+}

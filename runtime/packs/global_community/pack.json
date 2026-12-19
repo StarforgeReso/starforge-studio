@@ -1,0 +1,12 @@
+{
+  "name": "StarForge Community Mods (Global)",
+  "description": "The community Lua mod set already built for the global client: free camera, camera/scene fixes, emote helpers, misc QoL.",
+  "source": "lua_blender.zip",
+  "emote_slots": {
+    "1": 9020,
+    "2": 9025,
+    "3": 9079,
+    "4": 9080,
+    "5": 9081
+  }
+}

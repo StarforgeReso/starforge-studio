@@ -1,0 +1,31 @@
+{
+  "id": "stellar_loadout_switcher",
+  "name": "Quick Loadout Switcher",
+  "version": "2.10.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "gameplay",
+  "description": "One-click combat build & talent preset switcher with quick F1 controls and notification feedback.",
+  "tags": [
+    "loadout",
+    "build",
+    "talents",
+    "presets",
+    "hotkeys"
+  ],
+  "icon": "fa-repeat",
+  "source_repo": "https://github.com/StellarProtocol/StellarLoadoutSwitcherPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "enable_hotkeys": {
+      "type": "bool",
+      "label": "Alt+1..4 Loadout Hotkeys",
+      "default": true
+    },
+    "toast_feedback": {
+      "type": "bool",
+      "label": "Show Switch Notification",
+      "default": true
+    }
+  }
+}

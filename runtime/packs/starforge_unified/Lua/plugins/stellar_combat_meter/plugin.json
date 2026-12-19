@@ -1,0 +1,47 @@
+{
+  "id": "stellar_combat_meter",
+  "name": "Combat Meter & Leader Bar",
+  "version": "3.1.0",
+  "author": "StarForge · Ported from StellarProtocol",
+  "category": "combat",
+  "description": "Real-time party DPS/HPS overlay with role colors, encounter tracking, and 1-click leader tools (Ready Check, Pull Timer, Convene, Scene Marks).",
+  "tags": [
+    "combat",
+    "dps",
+    "hps",
+    "overlay",
+    "raid",
+    "leader"
+  ],
+  "icon": "fa-chart-bar",
+  "source_repo": "https://github.com/StellarProtocol/StellarCombatMeterPlugin",
+  "enabled_by_default": false,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "show_overlay": {
+      "type": "bool",
+      "label": "Show Live DPS/HPS Overlay",
+      "default": true
+    },
+    "compact_rows": {
+      "type": "bool",
+      "label": "Compact 20-Man Raid Rows",
+      "default": false
+    },
+    "show_hps": {
+      "type": "bool",
+      "label": "Show HPS Column",
+      "default": true
+    },
+    "show_leader_bar": {
+      "type": "bool",
+      "label": "Show Party Leader Bar",
+      "default": true
+    },
+    "auto_reset_combat": {
+      "type": "bool",
+      "label": "Auto-Reset on New Encounter",
+      "default": true
+    }
+  }
+}

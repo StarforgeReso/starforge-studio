@@ -1,0 +1,36 @@
+{
+  "id": "stellar_wardrobe_loadout",
+  "name": "Wardrobe Loadout Switcher",
+  "version": "1.6.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "appearance",
+  "description": "Save unlimited client-side outfit + dye + weapon skin presets and swap between them with 1 click outside Camera Mode.",
+  "tags": [
+    "wardrobe",
+    "outfits",
+    "fashion",
+    "presets",
+    "dyes"
+  ],
+  "icon": "fa-shirt",
+  "source_repo": "https://github.com/StellarProtocol/StellarWardrobeLoadout",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "include_weapon_skin": {
+      "type": "bool",
+      "label": "Save & Restore Weapon Skins",
+      "default": true
+    },
+    "persist_on_zone": {
+      "type": "bool",
+      "label": "Re-Apply Loadout After Zone Change",
+      "default": true
+    },
+    "quick_bar": {
+      "type": "bool",
+      "label": "Show Quick Loadout Switcher",
+      "default": false
+    }
+  }
+}

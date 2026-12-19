@@ -1,0 +1,61 @@
+{
+  "id": "stellar_multitool",
+  "name": "MultiTool QoL Hub",
+  "version": "1.4.0",
+  "author": "StarForge \u00b7 Ported from StellarProtocol",
+  "category": "qol",
+  "description": "Auto-accept party/social invites, auto-close daily monthly card popup, two-column merged Wardrobe tabs, party frame throttle, and instrument mute.",
+  "tags": [
+    "qol",
+    "party",
+    "wardrobe",
+    "invites",
+    "popup"
+  ],
+  "icon": "fa-toolbox",
+  "source_repo": "https://github.com/StellarProtocol/StellarMultiToolPlugin",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "auto_accept_party": {
+      "type": "select",
+      "label": "Auto-Accept Party Invites",
+      "options": [
+        "off",
+        "friends",
+        "everyone"
+      ],
+      "default": "off"
+    },
+    "auto_accept_social": {
+      "type": "select",
+      "label": "Auto-Accept Social Requests",
+      "options": [
+        "off",
+        "friends",
+        "everyone"
+      ],
+      "default": "off"
+    },
+    "auto_close_monthly_card": {
+      "type": "bool",
+      "label": "Auto-Close Monthly Card Popup",
+      "default": true
+    },
+    "wardrobe_two_col": {
+      "type": "bool",
+      "label": "Two-Column Wardrobe Tabs",
+      "default": true
+    },
+    "party_ui_throttle": {
+      "type": "bool",
+      "label": "Party HUD Throttle (FPS Boost)",
+      "default": true
+    },
+    "mute_other_instruments": {
+      "type": "bool",
+      "label": "Mute Nearby Band Instruments",
+      "default": false
+    }
+  }
+}

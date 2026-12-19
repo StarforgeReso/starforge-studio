@@ -1,0 +1,5358 @@
+[
+  {
+    "group": 0,
+    "id_words": [
+      2265130847,
+      2155330874,
+      380816808,
+      4006018516,
+      0
+    ],
+    "max_error": 7.078051567077637e-07,
+    "second_error": 0.12217146158218384,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_l_qb01_spine1/bo_q_l_qb02_spine1/bo_q_l_qb03_spine1/bo_q_l_qb04_spine1",
+    "binding": {
+      "path": 37544355,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 1,
+    "id_words": [
+      3901557686,
+      2621979756,
+      1971155102,
+      3918541205,
+      0
+    ],
+    "max_error": 7.189810276031494e-07,
+    "second_error": 0.10341004945894058,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_qb01_Pelvis/bo_l_qb02_Pelvis/bo_l_qb03_Pelvis/bo_l_qb04_Pelvis",
+    "binding": {
+      "path": 3242934710,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 2,
+    "id_words": [
+      3070227415,
+      2531729309,
+      2852951181,
+      3687762156,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.03534552454948431,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_h_qb01_spine1",
+    "binding": {
+      "path": 2854462270,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 3,
+    "id_words": [
+      837739472,
+      3948481172,
+      3040236950,
+      2229017748,
+      0
+    ],
+    "max_error": 1.0132789611816406e-06,
+    "second_error": 0.0516088604927063,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_pf01_spine2/bo_h_pf02_spine2",
+    "binding": {
+      "path": 4020756377,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 4,
+    "id_words": [
+      3437979840,
+      4281827336,
+      1434858222,
+      1614442167,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.07459777593612682,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_x_xz01_farm",
+    "binding": {
+      "path": 608678785,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 5,
+    "id_words": [
+      4222592520,
+      2856479190,
+      747423393,
+      531055889,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.06466382369399071,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b1_xz01_farm",
+    "binding": {
+      "path": 2367576985,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 6,
+    "id_words": [
+      1902992123,
+      1980416299,
+      866318935,
+      1116310707,
+      0
+    ],
+    "max_error": 5.364418029785156e-07,
+    "second_error": 0.19297985992318778,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_l_qb01_Pelvis",
+    "binding": {
+      "path": 3948225662,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 7,
+    "id_words": [
+      389632472,
+      3262168399,
+      350270123,
+      1026309277,
+      1
+    ],
+    "max_error": 5.245208740234375e-06,
+    "second_error": 0.4291231296956539,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 112,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 8,
+    "id_words": [
+      2545670938,
+      594026375,
+      1349729435,
+      3094304722,
+      0
+    ],
+    "max_error": 6.258487701416016e-07,
+    "second_error": 0.12682208334596964,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_r_qb01_spine1/bo_q_r_qb02_spine1/bo_q_r_qb03_spine1/bo_q_r_qb04_spine1",
+    "binding": {
+      "path": 3838798867,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 9,
+    "id_words": [
+      1318913644,
+      1567750434,
+      800650847,
+      3062593299,
+      0
+    ],
+    "max_error": 1.3234889800848443e-23,
+    "second_error": 7.25503788157056e-08,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/ap_l_shield01_point",
+    "binding": {
+      "path": 3892922506,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 10,
+    "id_words": [
+      355912244,
+      981674661,
+      3781622212,
+      2777777310,
+      0
+    ],
+    "max_error": 1.4379620552062988e-06,
+    "second_error": 0.11172324419021606,
+    "path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/HLP_L_UpLeg_Top",
+    "binding": {
+      "path": 1099415131,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 11,
+    "id_words": [
+      4273533838,
+      3925132111,
+      4014242056,
+      3540631890,
+      0
+    ],
+    "max_error": 8.642673492431641e-07,
+    "second_error": 0.11030288844578795,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Arm_Top",
+    "binding": {
+      "path": 711956711,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 13,
+    "id_words": [
+      756773009,
+      3734447738,
+      3057294765,
+      242285990,
+      0
+    ],
+    "max_error": 4.954636096954346e-07,
+    "second_error": 0.02622128278017044,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_l_qb01_spine1/bo_h_l_qb02_spine1/bo_h_l_qb03_spine1/bo_h_l_qb04_spine1",
+    "binding": {
+      "path": 1322667781,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 14,
+    "id_words": [
+      1861049872,
+      3980009525,
+      4117302329,
+      651907810,
+      0
+    ],
+    "max_error": 2.2202730178833008e-06,
+    "second_error": 0.4540011137723923,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b3_xz01_farm/bo_l_b3_xz02_farm",
+    "binding": {
+      "path": 3526569422,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 15,
+    "id_words": [
+      3795704619,
+      805000715,
+      3281304659,
+      1123542137,
+      0
+    ],
+    "max_error": 5.383044481277466e-07,
+    "second_error": 0.038088272520618874,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_r_qb01_spine1/bo_h_r_qb02_spine1/bo_h_r_qb03_spine1/bo_h_r_qb04_spine1",
+    "binding": {
+      "path": 2821046965,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 16,
+    "id_words": [
+      2117307310,
+      1970196108,
+      2551028900,
+      1097809817,
+      0
+    ],
+    "max_error": 5.727633833885193e-07,
+    "second_error": 0.1117529422044754,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_h_qb01_spine1/bo_l_h_qb02_spine1/bo_l_h_qb03_spine1/bo_l_h_qb04_spine1",
+    "binding": {
+      "path": 852343031,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 17,
+    "id_words": [
+      3639235936,
+      3697480250,
+      973138829,
+      187287493,
+      0
+    ],
+    "max_error": 7.152557373046875e-07,
+    "second_error": 0.04995350167155266,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_h_qb01_Pelvis/bo_r_h_qb02_Pelvis/bo_r_h_qb03_Pelvis",
+    "binding": {
+      "path": 3917041426,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 19,
+    "id_words": [
+      1232573746,
+      2412467031,
+      2873148533,
+      2524446909,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.06466382369399071,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b2_xz01_farm",
+    "binding": {
+      "path": 352075160,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 20,
+    "id_words": [
+      1500242413,
+      904510792,
+      3282971527,
+      1648030193,
+      0
+    ],
+    "max_error": 9.844079613685608e-07,
+    "second_error": 0.13855938505384557,
+    "path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/L_Leg_J/HLP_L_Leg_Btm",
+    "binding": {
+      "path": 518394107,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 21,
+    "id_words": [
+      1421240035,
+      3748979537,
+      2597998739,
+      135908311,
+      0
+    ],
+    "max_error": 6.258487701416016e-07,
+    "second_error": 0.18087415868602558,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_qb01_Pelvis",
+    "binding": {
+      "path": 3211047090,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 22,
+    "id_words": [
+      9006608,
+      3263038739,
+      2700425311,
+      2766940238,
+      1
+    ],
+    "max_error": 6.139278411865234e-06,
+    "second_error": 0.4136444926261902,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 136,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 23,
+    "id_words": [
+      1481222248,
+      61554938,
+      3355404794,
+      4239660224,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.5495265200734138,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/bo_l_s_xz01_upp",
+    "binding": {
+      "path": 3908961305,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 24,
+    "id_words": [
+      3845546861,
+      1671664824,
+      3205484291,
+      2346697331,
+      1
+    ],
+    "max_error": 0.6786527894437313,
+    "second_error": 0.6796354912221432,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 25,
+    "id_words": [
+      292645318,
+      3509802703,
+      4093823855,
+      3622509214,
+      0
+    ],
+    "max_error": 4.246830940246582e-07,
+    "second_error": 0.21586142014712095,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/HLP_R_ForeArm_Mid",
+    "binding": {
+      "path": 3555456098,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 26,
+    "id_words": [
+      3922761293,
+      3243133699,
+      512637262,
+      4206341343,
+      0
+    ],
+    "max_error": 2.637505531311035e-06,
+    "second_error": 0.5030411258339882,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_h_xz01_farm/bo_r_a_h_xz02_farm",
+    "binding": {
+      "path": 2935559181,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 27,
+    "id_words": [
+      3203071093,
+      596283366,
+      1356420024,
+      826757292,
+      0
+    ],
+    "max_error": 6.756745278835297e-07,
+    "second_error": 0.16676497884942929,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_qb01_spine1/bo_r_qb02_spine1",
+    "binding": {
+      "path": 2958121932,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 28,
+    "id_words": [
+      459867396,
+      1542275648,
+      590886073,
+      509418535,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.12494468688964844,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_q_xz01_farm/bo_l_a_q_xz02_farm",
+    "binding": {
+      "path": 4040954545,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 29,
+    "id_words": [
+      3353338558,
+      664890944,
+      4191694859,
+      2007466649,
+      1
+    ],
+    "max_error": 9.655952453613281e-06,
+    "second_error": 0.5232328772544861,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 135,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 30,
+    "id_words": [
+      3057420659,
+      4131649443,
+      734228631,
+      2304708364,
+      0
+    ],
+    "max_error": 2.6673078536987305e-06,
+    "second_error": 0.3011845648288727,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_h_xz01_farm/bo_l_a_h_xz02_farm",
+    "binding": {
+      "path": 1369254388,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 31,
+    "id_words": [
+      316802492,
+      2442679082,
+      3430781078,
+      4123813823,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.18314016294052515,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/bo_r_h_xz01_upp",
+    "binding": {
+      "path": 294385999,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 32,
+    "id_words": [
+      1128014554,
+      1064967114,
+      2626596926,
+      3070542336,
+      0
+    ],
+    "max_error": 8.940696716308594e-07,
+    "second_error": 0.29826732859131866,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/HLP_R_ShldrBlade",
+    "binding": {
+      "path": 2599518745,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 33,
+    "id_words": [
+      3047460575,
+      2304028789,
+      2270828220,
+      2370615619,
+      0
+    ],
+    "max_error": 5.662441253662109e-07,
+    "second_error": 0.0743516880677522,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_h_qb01_spine1/bo_r_h_qb02_spine1/bo_r_h_qb03_spine1",
+    "binding": {
+      "path": 2174975537,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 35,
+    "id_words": [
+      540453683,
+      510943690,
+      3719540000,
+      444714180,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.0857845060527325,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b3_xz01_farm",
+    "binding": {
+      "path": 3581076056,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 36,
+    "id_words": [
+      1880594360,
+      706170647,
+      2995762644,
+      3415089780,
+      0
+    ],
+    "max_error": 1.0281801223754883e-06,
+    "second_error": 0.052193110808730125,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_l_pf01_spine2/bo_h_l_pf02_spine2",
+    "binding": {
+      "path": 1783638905,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 37,
+    "id_words": [
+      1948844216,
+      1238236544,
+      2833064049,
+      4070551512,
+      0
+    ],
+    "max_error": 1.9669532775878906e-06,
+    "second_error": 0.4040619283914566,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/HLP_R_ForeArm_Btm",
+    "binding": {
+      "path": 1577543655,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 38,
+    "id_words": [
+      2513508841,
+      3252795535,
+      3603769300,
+      2008245626,
+      0
+    ],
+    "max_error": 1.189298927783966e-06,
+    "second_error": 0.19103845953941345,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_qb01_Pelvis/bo_l_qb02_Pelvis",
+    "binding": {
+      "path": 1007953158,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 39,
+    "id_words": [
+      1107642370,
+      2383851582,
+      741594461,
+      1957509234,
+      0
+    ],
+    "max_error": 1.217937096953392e-06,
+    "second_error": 0.24003314226865768,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_pf01_spine2/bo_q_pf02_spine2/bo_q_pf03_spine2",
+    "binding": {
+      "path": 2955956377,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 40,
+    "id_words": [
+      1484410845,
+      637987670,
+      4151862873,
+      2687575992,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.0014266222715378085,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_h_xz01_farm",
+    "binding": {
+      "path": 2326886218,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 42,
+    "id_words": [
+      1150894216,
+      4172805435,
+      3273815203,
+      3627743717,
+      0
+    ],
+    "max_error": 1.0952353477478027e-06,
+    "second_error": 0.14780594687908888,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_r_qb01_Pelvis/bo_q_r_qb02_Pelvis/bo_q_r_qb03_Pelvis",
+    "binding": {
+      "path": 3816944359,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 43,
+    "id_words": [
+      2563906060,
+      3086829751,
+      3000344734,
+      909715868,
+      0
+    ],
+    "max_error": 1.0281801223754883e-06,
+    "second_error": 0.12422164529561996,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2/bo_r_h_pf02_spine2",
+    "binding": {
+      "path": 1809812898,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 44,
+    "id_words": [
+      3974012353,
+      1083567800,
+      790118311,
+      3204473926,
+      1
+    ],
+    "max_error": 7.904600352048874e-08,
+    "second_error": 0.016514856844501935,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 70,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 45,
+    "id_words": [
+      1179213071,
+      913045707,
+      2483910963,
+      1599129641,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.07459777593612682,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_s_xz01_farm",
+    "binding": {
+      "path": 3574559606,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 46,
+    "id_words": [
+      1261466525,
+      3924111223,
+      651472390,
+      3648910712,
+      1
+    ],
+    "max_error": 0.9498758427798748,
+    "second_error": 0.9502239339053631,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 48,
+    "id_words": [
+      1137091710,
+      1886447392,
+      3947731329,
+      41256524,
+      0
+    ],
+    "max_error": 4.6193599700927734e-07,
+    "second_error": 0.07148963306099176,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_h_qb01_spine1/bo_l_h_qb02_spine1/bo_l_h_qb03_spine1",
+    "binding": {
+      "path": 882949556,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 49,
+    "id_words": [
+      2153231139,
+      189256602,
+      1596756527,
+      174689885,
+      0
+    ],
+    "max_error": 3.668085835073498e-09,
+    "second_error": 0.09513779802475242,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_qb01_spine1",
+    "binding": {
+      "path": 188719234,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 50,
+    "id_words": [
+      2251463587,
+      1749817375,
+      1641829029,
+      2367595171,
+      1
+    ],
+    "max_error": 1.0311603546142578e-05,
+    "second_error": 0.32841314375400543,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 107,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 51,
+    "id_words": [
+      3396554624,
+      948104723,
+      2979296544,
+      3666079691,
+      0
+    ],
+    "max_error": 3.250632596429881e-09,
+    "second_error": 0.009561332474967765,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_r_qb01_spine1",
+    "binding": {
+      "path": 2919696033,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 52,
+    "id_words": [
+      2762946282,
+      1453558621,
+      2488539108,
+      349809756,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 3.435291546338704e-06,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_x_xz01_farm/bo_l_a_x_xz02_farm",
+    "binding": {
+      "path": 2408042813,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 53,
+    "id_words": [
+      1749778237,
+      3588851811,
+      999963765,
+      968736959,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 0.0,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2/ap_l_weapon02_point",
+    "binding": {
+      "path": 419660167,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 54,
+    "id_words": [
+      2285282636,
+      1914501067,
+      1195675926,
+      2722775590,
+      0
+    ],
+    "max_error": 7.003545761108398e-07,
+    "second_error": 0.10341003715472422,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_qb01_spine1/bo_l_qb02_spine1/bo_l_qb03_spine1/bo_l_qb04_spine1",
+    "binding": {
+      "path": 3540567777,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 55,
+    "id_words": [
+      1081122317,
+      358507432,
+      583169571,
+      2377034282,
+      0
+    ],
+    "max_error": 5.289912223815918e-07,
+    "second_error": 0.0758880000115344,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_l_h_pf01_spine2/bo_l_h_pf02_spine2/bo_l_h_pf03_spine2",
+    "binding": {
+      "path": 1820876184,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 56,
+    "id_words": [
+      1555662545,
+      1183563386,
+      3637095231,
+      2257009769,
+      0
+    ],
+    "max_error": 4.172325134277344e-07,
+    "second_error": 0.13855926584707134,
+    "path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/L_Leg_J/HLP_L_Leg_Mid",
+    "binding": {
+      "path": 2466939774,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 57,
+    "id_words": [
+      1762612774,
+      3291069380,
+      3744481273,
+      381318410,
+      0
+    ],
+    "max_error": 6.92903995513916e-07,
+    "second_error": 0.051915816962718964,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_h_qb01_Pelvis/bo_r_h_qb02_Pelvis/bo_r_h_qb03_Pelvis/bo_r_h_qb04_Pelvis",
+    "binding": {
+      "path": 3962918277,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 58,
+    "id_words": [
+      2286273806,
+      2243510702,
+      1505749247,
+      4178766705,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.03534552454948431,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_h_qb01_Pelvis",
+    "binding": {
+      "path": 2474681259,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 59,
+    "id_words": [
+      611200007,
+      3840597184,
+      4273133812,
+      2045045053,
+      1
+    ],
+    "max_error": 7.227063179016113e-06,
+    "second_error": 0.35021764039993286,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 100,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 61,
+    "id_words": [
+      1654090325,
+      3623014935,
+      2278448918,
+      183972932,
+      0
+    ],
+    "max_error": 4.677567631006241e-07,
+    "second_error": 0.05551696754992008,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_r_qb01_spine1/bo_h_r_qb02_spine1/bo_h_r_qb03_spine1",
+    "binding": {
+      "path": 4188843871,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 62,
+    "id_words": [
+      148487704,
+      2682186520,
+      1006363702,
+      248014652,
+      0
+    ],
+    "max_error": 6.239861249923706e-07,
+    "second_error": 0.027480391785502434,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_l_qb01_Pelvis/bo_h_l_qb02_Pelvis/bo_h_l_qb03_Pelvis",
+    "binding": {
+      "path": 1261885467,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 63,
+    "id_words": [
+      3721148928,
+      2712117768,
+      588412959,
+      4191862634,
+      1
+    ],
+    "max_error": 9.298324584960938e-06,
+    "second_error": 0.42172539234161377,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 127,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 65,
+    "id_words": [
+      3767000665,
+      3033972218,
+      1134841130,
+      240183387,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.10026776790618896,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_l_pf01_spine2",
+    "binding": {
+      "path": 2589760062,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 66,
+    "id_words": [
+      255442245,
+      3747299762,
+      3422364096,
+      3645008641,
+      0
+    ],
+    "max_error": 4.699804656560502e-09,
+    "second_error": 0.014127817245183083,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_qb01_spine1",
+    "binding": {
+      "path": 3414608404,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 67,
+    "id_words": [
+      3767169198,
+      430878504,
+      88960055,
+      1034751860,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 0.0,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1/ap_r_weapon02_point",
+    "binding": {
+      "path": 1886435934,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 68,
+    "id_words": [
+      2625834455,
+      3643205511,
+      506747142,
+      3066130776,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.07422256469726574,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_x_xz01_farm",
+    "binding": {
+      "path": 4130272306,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 69,
+    "id_words": [
+      3938080508,
+      1248603129,
+      3765108850,
+      1567310469,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 3.4352915463387035e-06,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_s_xz01_farm/bo_r_a_s_xz02_farm",
+    "binding": {
+      "path": 789926041,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 70,
+    "id_words": [
+      2031025680,
+      3121866888,
+      3806074218,
+      1597513759,
+      0
+    ],
+    "max_error": 1.0132789611816406e-06,
+    "second_error": 0.12138841301202774,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_l_h_pf01_spine2/bo_l_h_pf02_spine2",
+    "binding": {
+      "path": 3273030270,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 71,
+    "id_words": [
+      657760531,
+      3388029438,
+      889079728,
+      4259675337,
+      0
+    ],
+    "max_error": 5.513429641723633e-07,
+    "second_error": 0.22637799382209778,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_qb01_spine1/bo_q_qb02_spine1",
+    "binding": {
+      "path": 1228542490,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 72,
+    "id_words": [
+      2410400731,
+      1629234046,
+      323021074,
+      3237865294,
+      0
+    ],
+    "max_error": 1.7881393432617188e-07,
+    "second_error": 0.07434650130088385,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/HLP_L_CollarBone",
+    "binding": {
+      "path": 73335998,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 75,
+    "id_words": [
+      3290705610,
+      1293821904,
+      2996203266,
+      2513270346,
+      0
+    ],
+    "max_error": 7.7858567237854e-07,
+    "second_error": 0.17683055996894836,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_l_qb01_Pelvis/bo_q_l_qb02_Pelvis/bo_q_l_qb03_Pelvis/bo_q_l_qb04_Pelvis",
+    "binding": {
+      "path": 2869476103,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 77,
+    "id_words": [
+      330509426,
+      137095772,
+      756964224,
+      2132576765,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.012759685516357422,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_l_pf01_spine2",
+    "binding": {
+      "path": 2823557662,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 79,
+    "id_words": [
+      797790839,
+      2746096912,
+      521007923,
+      107876714,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.07434649192796883,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis",
+    "binding": {
+      "path": 2343924329,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 80,
+    "id_words": [
+      1053061683,
+      465063568,
+      3729795102,
+      3738435702,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.05934065580368053,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b1_xz01_farm",
+    "binding": {
+      "path": 3923514815,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 81,
+    "id_words": [
+      1354941423,
+      4116226296,
+      1588541933,
+      1806715666,
+      0
+    ],
+    "max_error": 1.2516975402832031e-06,
+    "second_error": 0.1570664942264557,
+    "path": "Root_J/Rot_J/Hip_J/HLP_L_Butt",
+    "binding": {
+      "path": 2798219776,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 82,
+    "id_words": [
+      173070662,
+      467760001,
+      90934216,
+      3217345942,
+      0
+    ],
+    "max_error": 9.723007678985596e-07,
+    "second_error": 0.07281441055238247,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_h_qb01_Pelvis/bo_l_h_qb02_Pelvis",
+    "binding": {
+      "path": 870124547,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 84,
+    "id_words": [
+      2478650115,
+      3432249176,
+      3460761469,
+      1633828387,
+      0
+    ],
+    "max_error": 5.960464477539062e-07,
+    "second_error": 0.17765841633081436,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_l_qb01_spine1/bo_q_l_qb02_spine1",
+    "binding": {
+      "path": 845649707,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 86,
+    "id_words": [
+      2601207752,
+      954771631,
+      1093751019,
+      2853181737,
+      0
+    ],
+    "max_error": 5.364418029785156e-07,
+    "second_error": 0.03032831921418542,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_pf01_spine2/bo_h_pf02_spine2/bo_h_pf03_spine2",
+    "binding": {
+      "path": 1110362234,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 87,
+    "id_words": [
+      1169750525,
+      2850769132,
+      3636966572,
+      1419483752,
+      0
+    ],
+    "max_error": 8.046627044677734e-07,
+    "second_error": 0.1570665639377356,
+    "path": "Root_J/Rot_J/Hip_J/HLP_L_Hip",
+    "binding": {
+      "path": 2529299301,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 88,
+    "id_words": [
+      3279005727,
+      824620425,
+      3948340620,
+      168599608,
+      0
+    ],
+    "max_error": 4.0978193283081055e-07,
+    "second_error": 0.12367909587919712,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_qb01_spine1/bo_r_qb02_spine1/bo_r_qb03_spine1/bo_r_qb04_spine1",
+    "binding": {
+      "path": 2229644247,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 89,
+    "id_words": [
+      4170466364,
+      985230658,
+      124226524,
+      1919416484,
+      0
+    ],
+    "max_error": 6.969203241169453e-07,
+    "second_error": 0.03314391057938337,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_qb01_Pelvis/bo_h_qb02_Pelvis",
+    "binding": {
+      "path": 221168560,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 90,
+    "id_words": [
+      3391802984,
+      610589023,
+      3808366888,
+      3185612837,
+      0
+    ],
+    "max_error": 6.407499313354492e-07,
+    "second_error": 0.027331934310495853,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_r_qb01_Pelvis/bo_h_r_qb02_Pelvis/bo_h_r_qb03_Pelvis",
+    "binding": {
+      "path": 2440470140,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 92,
+    "id_words": [
+      439417800,
+      2518076170,
+      1330692173,
+      1828526742,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.0014266222715378085,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_h_xz01_farm",
+    "binding": {
+      "path": 1490563321,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 93,
+    "id_words": [
+      3684392518,
+      32990535,
+      796890506,
+      978158519,
+      0
+    ],
+    "max_error": 5.662441253662109e-07,
+    "second_error": 0.15582626616677692,
+    "path": "Root_J/Rot_J/Hip_J/HLP_R_Hip",
+    "binding": {
+      "path": 1225925254,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 94,
+    "id_words": [
+      1161463389,
+      3879154991,
+      214409026,
+      3437087984,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.02630370855331421,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2",
+    "binding": {
+      "path": 1268292305,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 95,
+    "id_words": [
+      2535260365,
+      1330926634,
+      3919856765,
+      1487475639,
+      1
+    ],
+    "max_error": 8.478760719299316e-06,
+    "second_error": 0.35790038108825684,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 120,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 96,
+    "id_words": [
+      1414331638,
+      3462263269,
+      1472804674,
+      1173190560,
+      0
+    ],
+    "max_error": 3.390014171600342e-06,
+    "second_error": 0.2710750177502632,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b2_xz01_farm/bo_r_b2_xz02_farm",
+    "binding": {
+      "path": 2947204604,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 97,
+    "id_words": [
+      2444082658,
+      1115019621,
+      549181565,
+      1409007783,
+      0
+    ],
+    "max_error": 1.6987323760986328e-06,
+    "second_error": 0.36151938140392303,
+    "path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/HLP_L_Knee",
+    "binding": {
+      "path": 2667654005,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 98,
+    "id_words": [
+      688044574,
+      3367181144,
+      2173674740,
+      2361397617,
+      0
+    ],
+    "max_error": 7.003545761108398e-07,
+    "second_error": 0.1236732192337513,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_h_qb01_spine1/bo_l_h_qb02_spine1",
+    "binding": {
+      "path": 1466337640,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 99,
+    "id_words": [
+      4256293973,
+      2328390004,
+      2183729911,
+      3794449076,
+      0
+    ],
+    "max_error": 8.698552846908569e-07,
+    "second_error": 0.13395412266254425,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_qb01_spine1/bo_l_qb02_spine1",
+    "binding": {
+      "path": 1063819669,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 100,
+    "id_words": [
+      143156052,
+      2170526498,
+      968352150,
+      2704262153,
+      0
+    ],
+    "max_error": 6.593763828277588e-07,
+    "second_error": 0.03096925001591444,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_pf01_spine2/bo_h_pf02_spine2/bo_h_pf03_spine2/bo_h_pf04_spine2",
+    "binding": {
+      "path": 148815967,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 101,
+    "id_words": [
+      536380449,
+      2144073519,
+      3452611015,
+      587617228,
+      0
+    ],
+    "max_error": 1.1473894119262695e-06,
+    "second_error": 0.10493934154510498,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/HLP_L_Arm_Top",
+    "binding": {
+      "path": 3617484734,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 102,
+    "id_words": [
+      2885394649,
+      636835664,
+      1136452294,
+      2263786055,
+      0
+    ],
+    "max_error": 6.919726729393005e-07,
+    "second_error": 0.16490456275641918,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_r_qb01_Pelvis/bo_q_r_qb02_Pelvis/bo_q_r_qb03_Pelvis/bo_q_r_qb04_Pelvis",
+    "binding": {
+      "path": 1308309175,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 103,
+    "id_words": [
+      1322834891,
+      2260288561,
+      2652287056,
+      3781136001,
+      0
+    ],
+    "max_error": 5.550682544708252e-07,
+    "second_error": 0.026221303269267082,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_qb01_spine1/bo_h_qb02_spine1/bo_h_qb03_spine1/bo_h_qb04_spine1",
+    "binding": {
+      "path": 3454056213,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 104,
+    "id_words": [
+      3024157792,
+      3721588768,
+      3498652467,
+      1460117644,
+      0
+    ],
+    "max_error": 5.140900611877441e-07,
+    "second_error": 0.07435161527849389,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_qb01_spine1/bo_h_qb02_spine1/bo_h_qb03_spine1",
+    "binding": {
+      "path": 3136228,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 105,
+    "id_words": [
+      4106260406,
+      1170139484,
+      3769055923,
+      1615715240,
+      0
+    ],
+    "max_error": 9.98377799987793e-07,
+    "second_error": 0.18099729943493903,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_r_qb01_Pelvis/bo_q_r_qb02_Pelvis",
+    "binding": {
+      "path": 2940204456,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 106,
+    "id_words": [
+      3081509502,
+      1865474270,
+      1176743751,
+      3000361233,
+      0
+    ],
+    "max_error": 4.079192876815796e-07,
+    "second_error": 0.09402392372249538,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_l_qb01_spine1/bo_l_qb02_spine1/bo_l_qb03_spine1",
+    "binding": {
+      "path": 1333794695,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 107,
+    "id_words": [
+      2585813242,
+      2338023241,
+      1725414833,
+      3518098722,
+      0
+    ],
+    "max_error": 1.7146400743683898e-08,
+    "second_error": 0.056615106251307945,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_h_qb01_spine1",
+    "binding": {
+      "path": 53617668,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 108,
+    "id_words": [
+      2053305290,
+      2623850802,
+      1395538923,
+      2103386842,
+      0
+    ],
+    "max_error": 5.421010862427522e-20,
+    "second_error": 0.00011968592298217123,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_x_xz01_farm/bo_r_a_x_xz02_farm",
+    "binding": {
+      "path": 1893985476,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 109,
+    "id_words": [
+      3191543226,
+      3634047591,
+      1985520540,
+      949417619,
+      0
+    ],
+    "max_error": 9.570168324479766e-09,
+    "second_error": 0.10026776790618896,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_l_qb01_spine1",
+    "binding": {
+      "path": 3539346667,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 110,
+    "id_words": [
+      2866454938,
+      1532471548,
+      2680291992,
+      352445371,
+      1
+    ],
+    "max_error": 5.7220458984375e-06,
+    "second_error": 0.43053531646728516,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 104,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 111,
+    "id_words": [
+      1276172703,
+      2997518449,
+      1587491160,
+      3039594365,
+      1
+    ],
+    "max_error": 5.7220458984375e-06,
+    "second_error": 0.4217250943183899,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 128,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 113,
+    "id_words": [
+      2894445654,
+      2995248080,
+      3051811510,
+      17973867,
+      0
+    ],
+    "max_error": 5.78643433168935e-09,
+    "second_error": 0.17245855927467346,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_qb01_spine1",
+    "binding": {
+      "path": 4162086438,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 114,
+    "id_words": [
+      59563477,
+      107205542,
+      1501744117,
+      732285681,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.00011968592298217123,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_s_xz01_farm/bo_l_a_s_xz02_farm",
+    "binding": {
+      "path": 3497094496,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 115,
+    "id_words": [
+      637161704,
+      381553034,
+      1300127296,
+      1386494884,
+      0
+    ],
+    "max_error": 5.960464477539062e-07,
+    "second_error": 0.0738820261892868,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_l_h_pf01_spine2/bo_l_h_pf02_spine2/bo_l_h_pf03_spine2/bo_l_h_pf04_spine2",
+    "binding": {
+      "path": 2679501850,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 116,
+    "id_words": [
+      2252039939,
+      1576319369,
+      1767049446,
+      2627708631,
+      1
+    ],
+    "max_error": 6.318092346191406e-06,
+    "second_error": 0.43958598375320435,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 119,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 118,
+    "id_words": [
+      3831450397,
+      3359843417,
+      2277243512,
+      4187256052,
+      0
+    ],
+    "max_error": 8.121132850646973e-07,
+    "second_error": 0.056604696396714727,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_h_qb01_Pelvis/bo_r_h_qb02_Pelvis",
+    "binding": {
+      "path": 2601843679,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 119,
+    "id_words": [
+      3611102674,
+      342278021,
+      1996509305,
+      92624041,
+      1
+    ],
+    "max_error": 8.64267349243164e-06,
+    "second_error": 0.3284126818180084,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 103,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 120,
+    "id_words": [
+      1483867125,
+      4003790892,
+      3582181559,
+      3882696318,
+      0
+    ],
+    "max_error": 8.549541234970093e-07,
+    "second_error": 0.13281759535279036,
+    "path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/R_Leg_J/HLP_R_Leg_Btm",
+    "binding": {
+      "path": 1574841914,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 121,
+    "id_words": [
+      2740386801,
+      2134781052,
+      3227223698,
+      3047530333,
+      0
+    ],
+    "max_error": 2.600252628326416e-06,
+    "second_error": 0.45155011489987373,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_q_xz01_farm/bo_r_a_q_xz02_farm",
+    "binding": {
+      "path": 263728968,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 122,
+    "id_words": [
+      781326680,
+      55550536,
+      3979173407,
+      2121357391,
+      0
+    ],
+    "max_error": 6.556510925292969e-07,
+    "second_error": 0.12367909587919712,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_qb01_Pelvis/bo_r_qb02_Pelvis/bo_r_qb03_Pelvis/bo_r_qb04_Pelvis",
+    "binding": {
+      "path": 2527472768,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 123,
+    "id_words": [
+      3513068586,
+      4189967144,
+      3580862881,
+      1730614286,
+      0
+    ],
+    "max_error": 1.5650875866413116e-06,
+    "second_error": 0.2395484559237957,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_pf01_spine2/bo_q_pf02_spine2/bo_q_pf03_spine2/bo_q_pf04_spine2",
+    "binding": {
+      "path": 1226176538,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 124,
+    "id_words": [
+      1408367808,
+      940791668,
+      3012334857,
+      756883190,
+      0
+    ],
+    "max_error": 1.6323103112225734e-09,
+    "second_error": 0.10682713761828805,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_qb01_Pelvis",
+    "binding": {
+      "path": 45014140,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 126,
+    "id_words": [
+      2762650030,
+      3757216114,
+      3113388199,
+      3299100053,
+      1
+    ],
+    "max_error": 1.0192394256591797e-05,
+    "second_error": 0.32954883575439453,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 111,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 127,
+    "id_words": [
+      577573477,
+      1529025392,
+      1043997953,
+      2967067121,
+      1
+    ],
+    "max_error": 0.4535777235869318,
+    "second_error": 0.4567637013969943,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 128,
+    "id_words": [
+      1699561692,
+      1152368861,
+      4110537522,
+      1963711796,
+      0
+    ],
+    "max_error": 6.48200511932373e-07,
+    "second_error": 0.06726042181253433,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_h_qb01_Pelvis/bo_l_h_qb02_Pelvis/bo_l_h_qb03_Pelvis",
+    "binding": {
+      "path": 1551535255,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 129,
+    "id_words": [
+      3446103592,
+      3717514775,
+      225002400,
+      3315303184,
+      0
+    ],
+    "max_error": 7.189810276031494e-07,
+    "second_error": 0.13190071284770966,
+    "path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_UpLeg_Mid",
+    "binding": {
+      "path": 4256654061,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 130,
+    "id_words": [
+      3129276337,
+      3898638424,
+      1199227586,
+      3162347004,
+      0
+    ],
+    "max_error": 3.330409526824951e-06,
+    "second_error": 0.2710779905319214,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b1_xz01_farm/bo_r_b1_xz02_farm",
+    "binding": {
+      "path": 2470496401,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 133,
+    "id_words": [
+      2011388049,
+      2840590771,
+      3900963807,
+      3164317287,
+      0
+    ],
+    "max_error": 4.76837158203125e-07,
+    "second_error": 0.1311758867101236,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_r_qb01_spine1/bo_q_r_qb02_spine1/bo_q_r_qb03_spine1",
+    "binding": {
+      "path": 2338046916,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 134,
+    "id_words": [
+      717789343,
+      1657799772,
+      1394817747,
+      2484814978,
+      0
+    ],
+    "max_error": 5.960464477539062e-07,
+    "second_error": 0.05995784975935406,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_h_qb01_spine1/bo_r_h_qb02_spine1",
+    "binding": {
+      "path": 4289691316,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 136,
+    "id_words": [
+      3943776265,
+      3820642312,
+      188154821,
+      1324823191,
+      0
+    ],
+    "max_error": 5.960464477539062e-07,
+    "second_error": 0.04904623329639435,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_qb01_spine1/bo_h_qb02_spine1",
+    "binding": {
+      "path": 240287523,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 137,
+    "id_words": [
+      563485788,
+      2317510989,
+      1565478779,
+      111735984,
+      0
+    ],
+    "max_error": 6.407499313354492e-07,
+    "second_error": 0.02655658684670925,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_r_qb01_Pelvis/bo_h_r_qb02_Pelvis/bo_h_r_qb03_Pelvis/bo_h_r_qb04_Pelvis",
+    "binding": {
+      "path": 17930257,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 138,
+    "id_words": [
+      4208943803,
+      2787026255,
+      1823574779,
+      3354823323,
+      0
+    ],
+    "max_error": 5.438923835754395e-07,
+    "second_error": 0.0709141762371383,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2/bo_r_h_pf02_spine2/bo_r_h_pf03_spine2",
+    "binding": {
+      "path": 3649805853,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 140,
+    "id_words": [
+      1791852206,
+      458868122,
+      2812752484,
+      2226099261,
+      1
+    ],
+    "max_error": 0.45809325226582587,
+    "second_error": 0.46127923007588834,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 141,
+    "id_words": [
+      212646466,
+      3339723702,
+      1851931041,
+      1663995894,
+      1
+    ],
+    "max_error": 9.655952453613281e-06,
+    "second_error": 0.5162696838378906,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 131,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 142,
+    "id_words": [
+      293821692,
+      762492469,
+      3461158627,
+      4271512930,
+      0
+    ],
+    "max_error": 7.227063179016113e-07,
+    "second_error": 0.11172278970479965,
+    "path": "Root_J/Rot_J/Hip_J/L_UpLeg_J/HLP_L_UpLeg_Mid",
+    "binding": {
+      "path": 519066975,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 143,
+    "id_words": [
+      438031538,
+      3725198052,
+      1788877913,
+      4198810276,
+      0
+    ],
+    "max_error": 1.1622905731201172e-06,
+    "second_error": 0.4096424877643585,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/HLP_L_ForeArm_Btm",
+    "binding": {
+      "path": 3641567815,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 144,
+    "id_words": [
+      2552691971,
+      2843735716,
+      1738381651,
+      4030666467,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.0005685091018677313,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_qb01_Pelvis",
+    "binding": {
+      "path": 2364939392,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 145,
+    "id_words": [
+      3845418863,
+      343800584,
+      1128672050,
+      1517393631,
+      0
+    ],
+    "max_error": 1.2817629069239445e-08,
+    "second_error": 0.16679832339286804,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_r_qb01_Pelvis",
+    "binding": {
+      "path": 2780073492,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 147,
+    "id_words": [
+      1464410092,
+      963425204,
+      1399583905,
+      1323073077,
+      0
+    ],
+    "max_error": 1.0132789611816406e-06,
+    "second_error": 0.051608823239803314,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_r_pf01_spine2/bo_h_r_pf02_spine2",
+    "binding": {
+      "path": 2478034065,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 148,
+    "id_words": [
+      3492667469,
+      1203453627,
+      892052818,
+      971123913,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 0.0,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2/ap_l_weapon02_point",
+    "binding": {
+      "path": 419660167,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 150,
+    "id_words": [
+      854047924,
+      1463091976,
+      910930648,
+      214146291,
+      0
+    ],
+    "max_error": 4.842877388000488e-07,
+    "second_error": 0.05551696754992008,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_l_qb01_spine1/bo_h_l_qb02_spine1/bo_h_l_qb03_spine1",
+    "binding": {
+      "path": 602728760,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 151,
+    "id_words": [
+      2999408059,
+      2968048921,
+      3279048852,
+      189876632,
+      1
+    ],
+    "max_error": 8.821487426757812e-06,
+    "second_error": 0.4025564193725586,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 123,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 152,
+    "id_words": [
+      2637447534,
+      771323650,
+      1015973135,
+      2058559433,
+      1
+    ],
+    "max_error": 0.058833729483012576,
+    "second_error": 0.05980030446880846,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 153,
+    "id_words": [
+      2225224512,
+      2774632877,
+      3169339407,
+      4007957887,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.05661510627305816,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_h_qb01_Pelvis",
+    "binding": {
+      "path": 982590609,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 154,
+    "id_words": [
+      3265756078,
+      1987300505,
+      3792398778,
+      586839344,
+      0
+    ],
+    "max_error": 1.1622905731201172e-06,
+    "second_error": 0.16917697340250015,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_qb01_Pelvis/bo_q_qb02_Pelvis/bo_q_qb03_Pelvis",
+    "binding": {
+      "path": 30237818,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 156,
+    "id_words": [
+      3291383981,
+      833511206,
+      4237616852,
+      3822998641,
+      0
+    ],
+    "max_error": 1.2367963790893555e-06,
+    "second_error": 0.28161183483397006,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Elbow",
+    "binding": {
+      "path": 3853217744,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 157,
+    "id_words": [
+      1928270482,
+      3102351016,
+      265213563,
+      922095309,
+      0
+    ],
+    "max_error": 2.204358806601192e-09,
+    "second_error": 0.1068271375900216,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_qb01_spine1",
+    "binding": {
+      "path": 1172179688,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 158,
+    "id_words": [
+      3509494138,
+      3173954184,
+      1020371215,
+      3448983184,
+      0
+    ],
+    "max_error": 4.936009645462036e-07,
+    "second_error": 0.14197373390197754,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_qb01_spine1/bo_r_qb02_spine1/bo_r_qb03_spine1",
+    "binding": {
+      "path": 2966492798,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 159,
+    "id_words": [
+      4272390080,
+      845902959,
+      2273179890,
+      660817260,
+      0
+    ],
+    "max_error": 6.109476089477539e-07,
+    "second_error": 0.027331724762916565,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_qb01_Pelvis/bo_h_qb02_Pelvis/bo_h_qb03_Pelvis",
+    "binding": {
+      "path": 4090756249,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 160,
+    "id_words": [
+      943343926,
+      409821191,
+      2249240967,
+      1784188729,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.0005685091018677313,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_pf01_spine2",
+    "binding": {
+      "path": 906112378,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 161,
+    "id_words": [
+      302638677,
+      1275129416,
+      3435510573,
+      2015223476,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 1.4901161101711886e-08,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/ap_r_shield01_point",
+    "binding": {
+      "path": 3132343291,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 162,
+    "id_words": [
+      1065061794,
+      2408483321,
+      4116840667,
+      459472695,
+      0
+    ],
+    "max_error": 4.131346940994263e-06,
+    "second_error": 0.22592401504516602,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b1_xz01_farm/bo_l_b1_xz02_farm",
+    "binding": {
+      "path": 1280321095,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 164,
+    "id_words": [
+      121294621,
+      1507509380,
+      3179683378,
+      189115700,
+      0
+    ],
+    "max_error": 7.748603820800781e-07,
+    "second_error": 0.23167499154806137,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_qb01_Pelvis/bo_q_qb02_Pelvis",
+    "binding": {
+      "path": 1246146185,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 165,
+    "id_words": [
+      1986986231,
+      3577145847,
+      3363258283,
+      2455459942,
+      1
+    ],
+    "max_error": 9.834766387939453e-06,
+    "second_error": 0.33004020154476166,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 115,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 166,
+    "id_words": [
+      711377466,
+      2266935999,
+      1663599781,
+      934907755,
+      0
+    ],
+    "max_error": 8.046627044677734e-07,
+    "second_error": 0.2461315281689167,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_r_qb01_spine1/bo_q_r_qb02_spine1",
+    "binding": {
+      "path": 3414454467,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 167,
+    "id_words": [
+      989665090,
+      2574953782,
+      1512473319,
+      2061732447,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.026446282863617054,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_l_h_pf01_spine2",
+    "binding": {
+      "path": 3800636907,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 168,
+    "id_words": [
+      531781087,
+      3349690885,
+      1772985654,
+      3025620600,
+      0
+    ],
+    "max_error": 2.808868885040283e-06,
+    "second_error": 0.27278386801481247,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b3_xz01_farm/bo_r_b3_xz02_farm",
+    "binding": {
+      "path": 220447512,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 169,
+    "id_words": [
+      2846812419,
+      1392713793,
+      3561634026,
+      556487292,
+      1
+    ],
+    "max_error": 2.9802322387695312e-06,
+    "second_error": 0.3166428804397583,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 78,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 171,
+    "id_words": [
+      158873837,
+      1164014599,
+      3855176892,
+      3330993955,
+      0
+    ],
+    "max_error": 5.308538675308228e-07,
+    "second_error": 0.1605876525864005,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_l_qb01_Pelvis/bo_q_l_qb02_Pelvis/bo_q_l_qb03_Pelvis",
+    "binding": {
+      "path": 968995968,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 172,
+    "id_words": [
+      164277978,
+      2563874475,
+      3519552426,
+      3638640062,
+      1
+    ],
+    "max_error": 5.8710575103759766e-06,
+    "second_error": 0.4136468768119812,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 132,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 173,
+    "id_words": [
+      2564681861,
+      2785880235,
+      1188042138,
+      911912686,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.10590620897710323,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b2_xz01_farm",
+    "binding": {
+      "path": 1883141054,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 174,
+    "id_words": [
+      3493284373,
+      1027712057,
+      1982568466,
+      2852175068,
+      1
+    ],
+    "max_error": 5.4836273193359375e-06,
+    "second_error": 0.42929574847221375,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 108,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 175,
+    "id_words": [
+      1297862334,
+      2184840319,
+      2821245605,
+      2847094748,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.05934065580368053,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_b3_xz01_farm",
+    "binding": {
+      "path": 2981145726,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 176,
+    "id_words": [
+      1670579219,
+      697619966,
+      3638060440,
+      589798380,
+      0
+    ],
+    "max_error": 6.742775440216064e-07,
+    "second_error": 0.17627543382660055,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_qb01_Pelvis/bo_q_qb02_Pelvis/bo_q_qb03_Pelvis/bo_q_qb04_Pelvis",
+    "binding": {
+      "path": 2657617927,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 177,
+    "id_words": [
+      955672397,
+      524235114,
+      3386853786,
+      1778181412,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.012863636016845814,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_r_pf01_spine2",
+    "binding": {
+      "path": 3870144628,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 178,
+    "id_words": [
+      34000654,
+      971508983,
+      1225982092,
+      3724372321,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 0.0,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1/ap_r_weapon02_point",
+    "binding": {
+      "path": 1886435934,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 179,
+    "id_words": [
+      140685605,
+      247098033,
+      1686447968,
+      2141415860,
+      0
+    ],
+    "max_error": 9.176518679480938e-09,
+    "second_error": 0.18314016417460965,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/HLP_R_CollarBone",
+    "binding": {
+      "path": 3782621788,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 180,
+    "id_words": [
+      3449331652,
+      980960812,
+      1869674670,
+      1398385514,
+      1
+    ],
+    "max_error": 6.318092346191406e-06,
+    "second_error": 0.4025564193725586,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 124,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 182,
+    "id_words": [
+      3018812,
+      56305892,
+      1540374048,
+      3904088065,
+      0
+    ],
+    "max_error": 7.282942533493042e-07,
+    "second_error": 0.033143920823931694,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_r_qb01_Pelvis/bo_h_r_qb02_Pelvis",
+    "binding": {
+      "path": 1668856556,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 183,
+    "id_words": [
+      788037776,
+      1643219330,
+      2681086139,
+      3401333958,
+      0
+    ],
+    "max_error": 1.214444637298584e-06,
+    "second_error": 0.29658524692058563,
+    "path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_Knee",
+    "binding": {
+      "path": 1608755420,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 184,
+    "id_words": [
+      3261571946,
+      1804233777,
+      258223861,
+      603195789,
+      0
+    ],
+    "max_error": 5.364418029785156e-07,
+    "second_error": 0.12217178498394787,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_l_qb01_spine1/bo_q_l_qb02_spine1/bo_q_l_qb03_spine1",
+    "binding": {
+      "path": 1360758179,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 185,
+    "id_words": [
+      4249993849,
+      3722631245,
+      1271117845,
+      3571791251,
+      0
+    ],
+    "max_error": 7.301568984985352e-07,
+    "second_error": 0.14780595859728615,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_qb01_Pelvis/bo_r_qb02_Pelvis/bo_r_qb03_Pelvis",
+    "binding": {
+      "path": 1127034883,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 186,
+    "id_words": [
+      3251299943,
+      3285466224,
+      335295711,
+      635800222,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.08267244696617126,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_r_pf01_spine2",
+    "binding": {
+      "path": 3569168468,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 187,
+    "id_words": [
+      1317195743,
+      2681014867,
+      2442512097,
+      16951251,
+      0
+    ],
+    "max_error": 9.052455425262451e-07,
+    "second_error": 0.15582627058029175,
+    "path": "Root_J/Rot_J/Hip_J/HLP_R_Butt",
+    "binding": {
+      "path": 2668958187,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 190,
+    "id_words": [
+      2614669252,
+      2251154542,
+      62258016,
+      542848913,
+      0
+    ],
+    "max_error": 5.364418029785156e-07,
+    "second_error": 0.031325142355570795,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_l_pf01_spine2/bo_h_l_pf02_spine2/bo_h_l_pf03_spine2",
+    "binding": {
+      "path": 2076444948,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 192,
+    "id_words": [
+      803309275,
+      3966165011,
+      3235742628,
+      3343208210,
+      0
+    ],
+    "max_error": 1.0207295417785645e-06,
+    "second_error": 0.18152414419859778,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_q_l_qb01_Pelvis/bo_q_l_qb02_Pelvis",
+    "binding": {
+      "path": 1457263168,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 193,
+    "id_words": [
+      944388250,
+      2528029851,
+      4218342517,
+      2413748513,
+      0
+    ],
+    "max_error": 7.301568984985352e-07,
+    "second_error": 0.07799036987125874,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_r_h_pf01_spine2/bo_r_h_pf02_spine2/bo_r_h_pf03_spine2/bo_r_h_pf04_spine2",
+    "binding": {
+      "path": 3900261324,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 194,
+    "id_words": [
+      2679620317,
+      2926213085,
+      1133425701,
+      2438561227,
+      0
+    ],
+    "max_error": 6.668269634246826e-07,
+    "second_error": 0.03581998289286697,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_l_pf01_spine2/bo_h_l_pf02_spine2/bo_h_l_pf03_spine2/bo_h_l_pf04_spine2",
+    "binding": {
+      "path": 3819832296,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 196,
+    "id_words": [
+      1617467543,
+      761806959,
+      3596879967,
+      3773356014,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.3656112849712373,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/bo_r_s_xz01_upp",
+    "binding": {
+      "path": 3120015717,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 197,
+    "id_words": [
+      3895899191,
+      1475186167,
+      3563908944,
+      668783856,
+      0
+    ],
+    "max_error": 6.295740604400635e-07,
+    "second_error": 0.030969060957431793,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_r_pf01_spine2/bo_h_r_pf02_spine2/bo_h_r_pf03_spine2/bo_h_r_pf04_spine2",
+    "binding": {
+      "path": 90017368,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 198,
+    "id_words": [
+      1738817919,
+      1173840733,
+      724768024,
+      3489084722,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.011118277178595926,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_l_qb01_Pelvis",
+    "binding": {
+      "path": 3645221982,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 199,
+    "id_words": [
+      3193228442,
+      411641200,
+      742342889,
+      2246529599,
+      0
+    ],
+    "max_error": 7.82310962677002e-07,
+    "second_error": 0.03391827829182148,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_l_qb01_Pelvis/bo_h_l_qb02_Pelvis",
+    "binding": {
+      "path": 2593873156,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 200,
+    "id_words": [
+      2550727249,
+      2652834995,
+      4084152550,
+      4069839806,
+      0
+    ],
+    "max_error": 4.246830940246582e-07,
+    "second_error": 0.12976507656276226,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_qb01_spine1/bo_q_qb02_spine1/bo_q_qb03_spine1",
+    "binding": {
+      "path": 4063314439,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 201,
+    "id_words": [
+      4147328869,
+      2181934849,
+      2053613942,
+      1248800233,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.009561332601879413,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_r_qb01_Pelvis",
+    "binding": {
+      "path": 2544109108,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 202,
+    "id_words": [
+      1840304340,
+      3613813967,
+      1961645348,
+      4012412829,
+      0
+    ],
+    "max_error": 2.905726432800293e-07,
+    "second_error": 0.17246703770904012,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/HLP_L_ForeArm_Mid",
+    "binding": {
+      "path": 1424062914,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 203,
+    "id_words": [
+      2442607133,
+      1691566409,
+      3180335731,
+      857612333,
+      0
+    ],
+    "max_error": 7.152557373046875e-07,
+    "second_error": 0.10493874549865723,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/HLP_L_Arm_Mid",
+    "binding": {
+      "path": 2297005242,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 204,
+    "id_words": [
+      3637553694,
+      3153354955,
+      616360576,
+      1208535250,
+      1
+    ],
+    "max_error": 0.9173355884850025,
+    "second_error": 0.9190481193363667,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Hand_J/Rot_J_Prop2",
+    "binding": {
+      "path": 634086496,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 206,
+    "id_words": [
+      3122988447,
+      3434165209,
+      2912230066,
+      1024847551,
+      0
+    ],
+    "max_error": 6.258487701416016e-07,
+    "second_error": 0.04904605448246002,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_r_qb01_spine1/bo_h_r_qb02_spine1",
+    "binding": {
+      "path": 130236295,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 207,
+    "id_words": [
+      299985176,
+      685610507,
+      957327741,
+      670901691,
+      0
+    ],
+    "max_error": 2.3171305656433105e-06,
+    "second_error": 0.32383628375828266,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_pf01_spine2/bo_q_pf02_spine2",
+    "binding": {
+      "path": 2832183968,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 209,
+    "id_words": [
+      612265060,
+      3715333520,
+      2653393869,
+      3710155290,
+      0
+    ],
+    "max_error": 6.109476089477539e-07,
+    "second_error": 0.05512579530477524,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_l_qb01_spine1/bo_h_l_qb02_spine1",
+    "binding": {
+      "path": 4263565423,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 210,
+    "id_words": [
+      3304709316,
+      229239671,
+      2759274437,
+      3184704282,
+      0
+    ],
+    "max_error": 1.430511474609375e-06,
+    "second_error": 0.1319006383419037,
+    "path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/HLP_R_UpLeg_Top",
+    "binding": {
+      "path": 2730527209,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 211,
+    "id_words": [
+      3999857141,
+      956180136,
+      3015979528,
+      3114703753,
+      0
+    ],
+    "max_error": 5.960464477539062e-07,
+    "second_error": 0.025806155055761337,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_qb01_Pelvis/bo_h_qb02_Pelvis/bo_h_qb03_Pelvis/bo_h_qb04_Pelvis",
+    "binding": {
+      "path": 3752013890,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 212,
+    "id_words": [
+      2470642090,
+      3710421262,
+      595723563,
+      747387835,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.07422256469726574,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_s_xz01_farm",
+    "binding": {
+      "path": 124138693,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 213,
+    "id_words": [
+      803802995,
+      912310047,
+      2129381591,
+      3680457924,
+      1
+    ],
+    "max_error": 0.9843976546544582,
+    "second_error": 0.9884814815595746,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+    "binding": {
+      "path": 1334533326,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 214,
+    "id_words": [
+      2411029332,
+      4106033386,
+      3159079560,
+      1184781187,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.194714137375898,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/bo_l_h_xz01_upp",
+    "binding": {
+      "path": 3891196123,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 215,
+    "id_words": [
+      2334348956,
+      3716034183,
+      3643542314,
+      389718674,
+      1
+    ],
+    "max_error": 0.6678826026618481,
+    "second_error": 0.6689212694764137,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+    "binding": {
+      "path": 1334533326,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 216,
+    "id_words": [
+      231034595,
+      4236185045,
+      2638447995,
+      2703255611,
+      0
+    ],
+    "max_error": 5.811452865600586e-07,
+    "second_error": 0.025805890560150146,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_h_l_qb01_Pelvis/bo_h_l_qb02_Pelvis/bo_h_l_qb03_Pelvis/bo_h_l_qb04_Pelvis",
+    "binding": {
+      "path": 3890353569,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 217,
+    "id_words": [
+      1593195853,
+      1858698897,
+      254648542,
+      490256899,
+      0
+    ],
+    "max_error": 7.35744833946228e-07,
+    "second_error": 0.13281744634114645,
+    "path": "Root_J/Rot_J/Hip_J/R_UpLeg_J/R_Leg_J/HLP_R_Leg_Mid",
+    "binding": {
+      "path": 3492986303,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 218,
+    "id_words": [
+      1399187247,
+      1098416250,
+      229439034,
+      2083428301,
+      0
+    ],
+    "max_error": 6.258487701416016e-07,
+    "second_error": 0.12682210575018507,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_qb01_spine1/bo_q_qb02_spine1/bo_q_qb03_spine1/bo_q_qb04_spine1",
+    "binding": {
+      "path": 2351664976,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 219,
+    "id_words": [
+      3425419732,
+      1273617585,
+      2315827914,
+      364929229,
+      0
+    ],
+    "max_error": 4.917383193969727e-07,
+    "second_error": 0.09402392255335917,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_qb01_Pelvis/bo_l_qb02_Pelvis/bo_l_qb03_Pelvis",
+    "binding": {
+      "path": 3162255866,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 220,
+    "id_words": [
+      3624079968,
+      1629790973,
+      2889006881,
+      3712777409,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 0.0,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1/ap_r_weapon02_point",
+    "binding": {
+      "path": 1886435934,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 221,
+    "id_words": [
+      973366133,
+      135798375,
+      758503833,
+      4227083717,
+      0
+    ],
+    "max_error": 0.0,
+    "second_error": 1.862645593320167e-09,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/L_Wrist_J/L_Grip_J",
+    "binding": {
+      "path": 3717932881,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 222,
+    "id_words": [
+      388966949,
+      4064272779,
+      1159052662,
+      645340885,
+      1
+    ],
+    "max_error": 0.9823911834973842,
+    "second_error": 0.9864750104025006,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/R_Wrist_J/R_Hand_J/Rot_J_Prop1",
+    "binding": {
+      "path": 1334533326,
+      "attribute": 1,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 223,
+    "id_words": [
+      2775791753,
+      3336648084,
+      4064589421,
+      388084370,
+      0
+    ],
+    "max_error": 1.6939405295124388e-08,
+    "second_error": 0.19253917129244097,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_q_pf01_spine2",
+    "binding": {
+      "path": 93356360,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 224,
+    "id_words": [
+      2478930487,
+      139663849,
+      332110264,
+      1451583105,
+      0
+    ],
+    "max_error": 6.268787378083118e-09,
+    "second_error": 0.09513779987469329,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_qb01_Pelvis",
+    "binding": {
+      "path": 1280275990,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 225,
+    "id_words": [
+      3651082572,
+      2766113948,
+      3916140147,
+      191712731,
+      0
+    ],
+    "max_error": 6.183981895446777e-07,
+    "second_error": 0.061474607326090336,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_l_h_qb01_Pelvis/bo_l_h_qb02_Pelvis/bo_l_h_qb03_Pelvis/bo_l_h_qb04_Pelvis",
+    "binding": {
+      "path": 2616844883,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 226,
+    "id_words": [
+      237377816,
+      125622618,
+      3732879949,
+      1687484063,
+      0
+    ],
+    "max_error": 8.121132850646973e-07,
+    "second_error": 0.3393334671629873,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/HLP_L_ShldrBlade",
+    "binding": {
+      "path": 3333235909,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 229,
+    "id_words": [
+      3925949686,
+      1228261258,
+      400053683,
+      1159442921,
+      1
+    ],
+    "max_error": 5.245208740234375e-06,
+    "second_error": 0.4291236400604248,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 116,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 230,
+    "id_words": [
+      2236479826,
+      870786221,
+      3962009916,
+      3090407951,
+      1
+    ],
+    "max_error": 5.9604644775390625e-06,
+    "second_error": 0.4396147131919861,
+    "path": "",
+    "binding": {
+      "path": 0,
+      "attribute": 99,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 95,
+      "customType": 8,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 231,
+    "id_words": [
+      2924454326,
+      566399703,
+      3622281593,
+      2648279017,
+      0
+    ],
+    "max_error": 3.2451384357479185e-09,
+    "second_error": 0.011118277178595926,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_h_l_qb01_spine1",
+    "binding": {
+      "path": 3773213899,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 232,
+    "id_words": [
+      269651539,
+      1363649979,
+      1965893839,
+      1375400587,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.02356158196926117,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/R_ForeArm_J/bo_r_a_q_xz01_farm",
+    "binding": {
+      "path": 1594526980,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 233,
+    "id_words": [
+      2318302564,
+      3449664160,
+      1113904656,
+      2514894862,
+      0
+    ],
+    "max_error": 5.718320608139038e-07,
+    "second_error": 0.08431568264495581,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_r_h_qb01_spine1/bo_r_h_qb02_spine1/bo_r_h_qb03_spine1/bo_r_h_qb04_spine1",
+    "binding": {
+      "path": 1157697313,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 234,
+    "id_words": [
+      1534223012,
+      3241766177,
+      3187902544,
+      750193142,
+      0
+    ],
+    "max_error": 1.1585652828216553e-06,
+    "second_error": 0.1698182737454772,
+    "path": "Root_J/Rot_J/Hip_J/bo_qb_root_pelvis/bo_r_qb01_Pelvis/bo_r_qb02_Pelvis",
+    "binding": {
+      "path": 3006130015,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 235,
+    "id_words": [
+      279591254,
+      844278728,
+      696753792,
+      1860201627,
+      0
+    ],
+    "max_error": 6.282896869436172e-09,
+    "second_error": 0.08267244696617126,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/bo_qb_root_spine1/bo_q_r_qb01_spine1",
+    "binding": {
+      "path": 2618789505,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 237,
+    "id_words": [
+      366302477,
+      1403720181,
+      1179596758,
+      3690023734,
+      0
+    ],
+    "max_error": 3.069639205932617e-06,
+    "second_error": 0.22592195868492126,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_b2_xz01_farm/bo_l_b2_xz02_farm",
+    "binding": {
+      "path": 1891248938,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 238,
+    "id_words": [
+      249091413,
+      3313089126,
+      3387354139,
+      3062625759,
+      0
+    ],
+    "max_error": 5.513429641723633e-07,
+    "second_error": 0.11030284349781175,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/R_Clavicle_J/R_Arm_J/HLP_R_Arm_Mid",
+    "binding": {
+      "path": 1964536803,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 239,
+    "id_words": [
+      1260016412,
+      2333345090,
+      1696572813,
+      2818044702,
+      0
+    ],
+    "max_error": 9.5367431640625e-07,
+    "second_error": 0.27016445994377136,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/HLP_L_Elbow",
+    "binding": {
+      "path": 3799509085,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 240,
+    "id_words": [
+      2391081865,
+      21961567,
+      3377871217,
+      891579149,
+      0
+    ],
+    "max_error": 5.364418029785156e-07,
+    "second_error": 0.030328337066046714,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/bo_pf_root_spine2/bo_h_r_pf01_spine2/bo_h_r_pf02_spine2/bo_h_r_pf03_spine2",
+    "binding": {
+      "path": 2709802867,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  },
+  {
+    "group": 241,
+    "id_words": [
+      2158389326,
+      2896947068,
+      283322347,
+      1079943566,
+      0
+    ],
+    "max_error": 1.1102230246251565e-16,
+    "second_error": 0.02356158196926117,
+    "path": "Root_J/Rot_J/Hip_J/Spine1_J/Spine2_J/Spine3_J/L_Clavicle_J/L_Arm_J/L_ForeArm_J/bo_l_a_q_xz01_farm",
+    "binding": {
+      "path": 2372127415,
+      "attribute": 2,
+      "script": {
+        "m_FileID": 0,
+        "m_PathID": 0
+      },
+      "typeID": 4,
+      "customType": 0,
+      "isPPtrCurve": 0,
+      "isIntCurve": 0,
+      "isSerializeReferenceCurve": 0
+    }
+  }
+]
