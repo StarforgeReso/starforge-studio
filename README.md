@@ -50,6 +50,11 @@ $env:STARFORGE_HUB_TOKEN    = "your-public-read-token"
 
 StarForge Public does **not** redistribute `ReShade64.dll` or shader packs. Install ReShade directly from [reshade.me](https://reshade.me) into your BPSR game folder to use the ReShade toggle and Unity Reversed-Z depth preset helpers.
 
+## Plugin Development & Contributing
+
+- Want to build a pure-Lua plugin for StarForge Studio? Read the full **[Plugin Development Guide](docs/PLUGIN_DEVELOPMENT.md)** covering `plugin.json` manifests, `OnLoad(api)` lifecycle, Reflection SDK services, and security validation rules.
+- Want to submit a PR? See **[CONTRIBUTING.md](CONTRIBUTING.md)**.
+
 ## Credits
 
 See [CREDITS.md](CREDITS.md) for full attribution to **mrarm**, **StellarProtocol / StellarResonance**, and community contributors.
