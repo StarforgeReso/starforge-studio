@@ -29,6 +29,28 @@
       }
     },
     {
+      "id": "starforge_smart_tab_target",
+      "name": "Smart Tab Targeting",
+      "version": "1.0.0",
+      "author": "StarForge",
+      "category": "combat",
+      "description": "FFXIV/WoW-style camera-cone Tab targeting: non-repeating Tab cycle, Shift+Tab reverse, Ctrl+Tab boss snap, left-to-right sweep mode, sticky lock without accidental untarget, and zero idle frame overhead.",
+      "enabled": true,
+      "entrypoint": "plugins/starforge_smart_tab_target/main.lua",
+      "config": {
+        "mode": "cone_smart",
+        "max_range": 38,
+        "cone_angle_deg": 65,
+        "cone_only": true,
+        "fallback_360": true,
+        "boss_priority": true,
+        "include_hittable_objects": true,
+        "keep_hard_lock": true,
+        "cycle_reset_sec": 2.5,
+        "toast_feedback": false
+      }
+    },
+    {
       "id": "stellar_multitool",
       "name": "MultiTool QoL Hub",
       "version": "1.4.0",

@@ -1,0 +1,84 @@
+{
+  "id": "starforge_smart_tab_target",
+  "name": "Smart Tab Targeting",
+  "version": "1.0.0",
+  "author": "StarForge",
+  "category": "combat",
+  "description": "FFXIV/WoW-style camera-cone Tab targeting: non-repeating Tab cycle, Shift+Tab reverse, Ctrl+Tab boss snap, left-to-right sweep mode, sticky lock without accidental untarget, and zero idle frame overhead.",
+  "tags": [
+    "combat",
+    "targeting",
+    "tab",
+    "qol",
+    "boss"
+  ],
+  "icon": "fa-bullseye",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "mode": {
+      "type": "select",
+      "label": "Targeting Mode",
+      "options": [
+        "cone_smart",
+        "left_to_right",
+        "nearest"
+      ],
+      "default": "cone_smart"
+    },
+    "max_range": {
+      "type": "number",
+      "label": "Max Target Range (m)",
+      "min": 10,
+      "max": 80,
+      "step": 2,
+      "default": 38
+    },
+    "cone_angle_deg": {
+      "type": "number",
+      "label": "Camera Cone Half-Angle (deg)",
+      "min": 20,
+      "max": 120,
+      "step": 5,
+      "default": 65
+    },
+    "cone_only": {
+      "type": "bool",
+      "label": "Prefer Enemies In Front Of Camera",
+      "default": true
+    },
+    "fallback_360": {
+      "type": "bool",
+      "label": "Fallback To Nearest Enemy If Cone Empty",
+      "default": true
+    },
+    "boss_priority": {
+      "type": "bool",
+      "label": "Boost Boss Priority In Cone Mode",
+      "default": true
+    },
+    "include_hittable_objects": {
+      "type": "bool",
+      "label": "Include Hittable Mechanic Objects",
+      "default": true
+    },
+    "keep_hard_lock": {
+      "type": "bool",
+      "label": "Keep Camera/Target Lock Engaged On Cycle",
+      "default": true
+    },
+    "cycle_reset_sec": {
+      "type": "number",
+      "label": "Cycle Reset Pause (s)",
+      "min": 0.5,
+      "max": 10.0,
+      "step": 0.5,
+      "default": 2.5
+    },
+    "toast_feedback": {
+      "type": "bool",
+      "label": "Show Subtle Target Toast On Switch",
+      "default": false
+    }
+  }
+}
