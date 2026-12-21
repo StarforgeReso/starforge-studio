@@ -1,10 +1,10 @@
 {
   "id": "starforge_module_locker",
   "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "author": "StarForge",
   "category": "qol",
-  "description": "DPSDayo/ZDPS-style exact 4-slot Power Module combo solver (6/6/6, 6/6/6/5, 6/6/6/6) + Pareto future-candidate filter. Excludes dead/defensive/healing affixes (except Agile +10), ALWAYS protects Life Wave, DMG Stack, Agile +10 & Equipped, and bulk-locks/unlocks directly in your real bag.",
+  "description": "Endgame DPSDayo/ZDPS-style 4-slot Power Module solver: ALWAYS protects Life Wave +10, DMG Stack +10, Team Luck +10, Agile +10 & Equipped; enforces Life Wave + DMG Stack on every 6/6/6 and at least LW 6 or DMG Stack 6 on every 6/6/6/6; excludes all 9 dead affixes; keeps high-value Pareto future pieces.",
   "tags": [
     "modules",
     "inventory",
@@ -15,47 +15,48 @@
     "666",
     "life wave",
     "dmg stack",
+    "team luck",
     "qol"
   ],
   "icon": "fa-shield-halved",
   "enabled_by_default": true,
   "entrypoint": "main.lua",
   "config_schema": {
-    "always_keep_life_wave": {
+    "always_keep_core_10s": {
       "type": "bool",
-      "label": "Always Lock Life Wave Modules",
-      "default": true
-    },
-    "always_keep_dmg_stack": {
-      "type": "bool",
-      "label": "Always Lock DMG Stack Modules",
+      "label": "Always Lock Life Wave +10, DMG Stack +10 & Team Luck +10",
       "default": true
     },
     "always_keep_agile_10": {
       "type": "bool",
-      "label": "Always Lock Agile +10 Modules (Pull Move Speed)",
+      "label": "Always Lock Agile +10 (Pull Move Speed)",
+      "default": true
+    },
+    "require_lw_ds_in_combos": {
+      "type": "bool",
+      "label": "Require LW+DS on 6/6/6 & LW6 or DS6 on 6/6/6/6",
       "default": true
     },
     "keep_future_candidates": {
       "type": "bool",
-      "label": "Keep High-Ceiling Future Combo Candidates (+10 Useful / Dual>=15 / Triple>=16)",
+      "label": "Keep High-Value Future Candidates (Dual LW+DS, High Core, +10 Useful, High Dual/Triple)",
       "default": true
     },
     "future_min_dual_useful": {
       "type": "number",
       "label": "Min Useful Link Total for 2-Affix Future Candidate",
-      "min": 12,
+      "min": 13,
       "max": 20,
       "step": 1,
-      "default": 15
+      "default": 16
     },
     "future_min_triple_useful": {
       "type": "number",
       "label": "Min Useful Link Total for 3-Affix Future Candidate",
-      "min": 13,
+      "min": 14,
       "max": 24,
       "step": 1,
-      "default": 16
+      "default": 17
     },
     "protect_equipped": {
       "type": "bool",
