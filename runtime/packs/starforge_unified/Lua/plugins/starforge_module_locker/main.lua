@@ -336,9 +336,10 @@ local function readAllModulesFromBag()
 end
 
 -- ---------------------------------------------------------------------------
--- Exact 4-Slot Core-Gated 6/6/6 -> 6/6/6/5 -> 6/6/6/6 Branch-and-Bound Solver
+-- Exact 5-Slot Core-Indexed 6/6/6 -> 6/6/6/5 -> 6/6/6/6 Combo Solver
+--   BPSR has 5 equipped Power Module slots (modSlots[1..5])!
 --   * 6/6/6/6: c20 >= 4 AND (Life Wave >= 20 OR DMG Stack >= 20)
---   * 6/6/6/5: c20 >= 3 AND c16 >= 4 AND ((LW >= 20 and DS >= 16) OR (DS >= 20 and LW >= 16))
+--   * 6/6/6/5: c20 >= 3 AND c16 >= 4 AND (Life Wave >= 20 OR DMG Stack >= 20)
 --   * 6/6/6:   c20 >= 3 AND Life Wave >= 20 AND DMG Stack >= 20
 -- ---------------------------------------------------------------------------
 
@@ -356,150 +357,59 @@ end
 
 local function solveEndgameCombos(list, requireCore)
   local t0 = os.clock()
+  local BUDGET_SEC = 0.35
 
   local eidToIdx = {}
   local idxToName = {}
-  local lwIdxSet = {}
-  local dsIdxSet = {}
   local K = 0
-  local rawPool = {}
+  local allUseful = {}
 
   for _, m in ipairs(list) do
     if m.usefulTotal > 0 then
-      local vec = {}
-      local ids = {}
+      local vec, ids, vals = {}, {}, {}
       for eid, lv in pairs(m.usefulMap) do
         local idx = eidToIdx[eid]
         if not idx then
           K = K + 1
           eidToIdx[eid] = K
-          local nm = lookupEffectName(eid)
-          idxToName[K] = nm
-          if matchesAny(nm, SPECIAL_KEYWORDS.life_wave) then lwIdxSet[K] = true end
-          if matchesAny(nm, SPECIAL_KEYWORDS.dmg_stack) then dsIdxSet[K] = true end
+          idxToName[K] = lookupEffectName(eid)
           idx = K
         end
         vec[idx] = lv
         ids[#ids + 1] = idx
+        vals[#vals + 1] = lv
       end
       m._vec = vec
       m._ids = ids
-      rawPool[#rawPool + 1] = m
+      m._vals = vals
+      m._len = #ids
+      allUseful[#allUseful + 1] = m
     end
   end
 
-  if #rawPool < 4 or K < 3 then
-    return 0, "", (os.clock() - t0) * 1000.0
+  if #allUseful < 5 or K < 3 then
+    return 0, "", {}, (os.clock() - t0) * 1000.0
   end
 
-  table.sort(rawPool, function(a, b)
+  table.sort(allUseful, function(a, b)
     if a.usefulTotal ~= b.usefulTotal then return a.usefulTotal > b.usefulTotal end
-    if a.usefulCount ~= b.usefulCount then return a.usefulCount > b.usefulCount end
     if a.usefulMax ~= b.usefulMax then return a.usefulMax > b.usefulMax end
-    if a.quality ~= b.quality then return a.quality > b.quality end
     return a.uuidStr < b.uuidStr
   end)
 
-  local top3Max = (rawPool[1] and rawPool[1].usefulTotal or 0)
-    + (rawPool[2] and rawPool[2].usefulTotal or 0)
-    + (rawPool[3] and rawPool[3].usefulTotal or 0)
-  local minFeasibleUseful = math.max(1, 60 - top3Max)
-
-  -- Strict k=4 Pareto pruning
-  local pool = {}
-  for i = 1, #rawPool do
-    local m = rawPool[i]
-    if m.usefulTotal < minFeasibleUseful then break end
-    local domCount = 0
-    for j = 1, #pool do
-      if dominatesUseful(pool[j], m) then
-        domCount = domCount + 1
-        if domCount >= 4 then break end
-      end
-    end
-    if domCount < 4 then
-      pool[#pool + 1] = m
-    end
+  local lwMods, dsMods = {}, {}
+  for _, m in ipairs(allUseful) do
+    if m.lwLv > 0 then lwMods[#lwMods + 1] = m end
+    if m.dsLv > 0 then dsMods[#dsMods + 1] = m end
   end
-
-  local N = #pool
-  if N < 4 then
-    return 0, "", (os.clock() - t0) * 1000.0
-  end
-
-  -- Precompute per-affix max single-module value + viable-affix filter (top-4 sum >= 16)
-  local max1 = {}
-  local viableAffix = {}
-  for idx = 1, K do
-    local vals = {}
-    local m1v = 0
-    for i = 1, N do
-      local lv = pool[i]._vec[idx]
-      if lv then
-        vals[#vals + 1] = lv
-        if lv > m1v then m1v = lv end
-      end
-    end
-    max1[idx] = m1v
-    table.sort(vals, function(a, b) return a > b end)
-    local s4 = (vals[1] or 0) + (vals[2] or 0) + (vals[3] or 0) + (vals[4] or 0)
-    viableAffix[idx] = (s4 >= 16)
-  end
-
-  -- Compute max single-module LW and DS rolls for instant depth-3 pruning!
-  local maxLw1, maxDs1 = 0, 0
-  for i = 1, N do
-    if pool[i].lwLv > maxLw1 then maxLw1 = pool[i].lwLv end
-    if pool[i].dsLv > maxDs1 then maxDs1 = pool[i].dsLv end
-  end
-
-  for i = 1, N do
-    local m = pool[i]
-    local vids, vvals = {}, {}
-    local vsum = 0
-    for _, idx in ipairs(m._ids) do
-      if viableAffix[idx] then
-        local lv = m._vec[idx]
-        vids[#vids + 1] = idx
-        vvals[#vvals + 1] = lv
-        vsum = vsum + lv
-      end
-    end
-    m._vids = vids
-    m._vvals = vvals
-    m._vlen = #vids
-    m._vsum = vsum
-  end
-
-  table.sort(pool, function(a, b)
-    if a._vsum ~= b._vsum then return a._vsum > b._vsum end
-    local ac = a.lwLv + a.dsLv
-    local bc = b.lwLv + b.dsLv
-    if ac ~= bc then return ac > bc end
-    return a.usefulTotal > b.usefulTotal
-  end)
 
   local acc = {}
   for idx = 1, K do acc[idx] = 0 end
 
-  local function rankCombo(c20, c16, lwSum, dsSum)
-    if c20 >= 4 then
-      if (not requireCore) or (lwSum >= 20 or dsSum >= 20) then
-        return 3, "6/6/6/6"
-      end
-    end
-    if c20 >= 3 and c16 >= 4 then
-      if (not requireCore) or ((lwSum >= 20 and dsSum >= 16) or (dsSum >= 20 and lwSum >= 16)) then
-        return 2, "6/6/6/5"
-      end
-    end
-    if c20 >= 3 then
-      if (not requireCore) or (lwSum >= 20 and dsSum >= 20) then
-        return 1, "6/6/6"
-      end
-    end
-    return 0, nil
-  end
+  local globalBestRank = 0
+  local globalBestSummary = ""
+  local topCombos = {}
+  local seenComboSig = {}
 
   local function formatActiveAffixes(tierName)
     local lv6, lv5 = {}, {}
@@ -508,32 +418,29 @@ local function solveEndgameCombos(list, requireCore)
       if v >= 20 then lv6[#lv6 + 1] = idxToName[idx]
       elseif v >= 16 then lv5[#lv5 + 1] = idxToName[idx] end
     end
+    table.sort(lv6)
+    table.sort(lv5)
     local s = tierName .. " (" .. table.concat(lv6, " / ")
     if #lv5 > 0 then s = s .. " + Lv5:" .. table.concat(lv5, "/") end
     return s .. ")"
   end
 
-  local globalBestRank = 0
-  local globalBestSummary = ""
-  local topCombos = {}
-  local seenComboSig = {}
-
-  local function recordComboHit(ma, mb, mc, md, r, tierName)
+  local function recordCombo5(m1, m2, m3, m4, m5, r, tierName)
     local label = formatActiveAffixes(tierName)
     if r > globalBestRank then
       globalBestRank = r
       globalBestSummary = label
     end
-    if not seenComboSig[label] and #topCombos < 25 then
+    if not seenComboSig[label] and #topCombos < 30 then
       seenComboSig[label] = true
       topCombos[#topCombos + 1] = {
         rank = r,
         tier = tierName,
         label = label,
-        mods = { ma, mb, mc, md },
+        mods = { m1, m2, m3, m4, m5 },
       }
     end
-    for _, xm in ipairs({ ma, mb, mc, md }) do
+    for _, xm in ipairs({ m1, m2, m3, m4, m5 }) do
       if r > xm.comboRank then
         xm.comboRank = r
         xm.comboLabel = label
@@ -541,139 +448,258 @@ local function solveEndgameCombos(list, requireCore)
     end
   end
 
-  local function findBestComboForFixed(fixedIdx, minTargetRank, maxSteps)
-    local m1 = pool[fixedIdx]
-    local s1 = m1._vsum
-    local targetSum = (minTargetRank == 3 and 80) or (minTargetRank == 2 and 76) or 60
-    if s1 + pool[1]._vsum + pool[2]._vsum + pool[3]._vsum < targetSum then return 0 end
+  local function addModAcc(m, sign)
+    local ids, vals, len = m._ids, m._vals, m._len
+    if sign > 0 then
+      for t = 1, len do local k = ids[t]; acc[k] = acc[k] + vals[t] end
+    else
+      for t = 1, len do local k = ids[t]; acc[k] = acc[k] - vals[t] end
+    end
+  end
 
-    local ids1, vals1, len1 = m1._vids, m1._vvals, m1._vlen
-    local lw1, ds1 = m1.lwLv, m1.dsLv
-    for t = 1, len1 do acc[ids1[t]] = acc[ids1[t]] + vals1[t] end
+  local function evalAcc5(m1, m2, m3, m4, m5, minRank, needBothCore)
+    local c20, c16 = 0, 0
+    for idx = 1, K do
+      local v = acc[idx]
+      if v >= 20 then c20 = c20 + 1; c16 = c16 + 1
+      elseif v >= 16 then c16 = c16 + 1 end
+    end
+    if c20 < 3 then return 0 end
 
-    local bestR = m1.comboRank
-    local steps = 0
+    local lwS = m1.lwLv + m2.lwLv + m3.lwLv + m4.lwLv + m5.lwLv
+    local dsS = m1.dsLv + m2.dsLv + m3.dsLv + m4.dsLv + m5.dsLv
 
-    for b = 1, N - 2 do
-      if b ~= fixedIdx then
-        local m2 = pool[b]
-        local s2 = s1 + m2._vsum
-        if s2 + pool[b + 1]._vsum + pool[b + 2]._vsum < targetSum then break end
+    local r, tierName = 0, nil
+    if c20 >= 4 and ((not requireCore) or lwS >= 20 or dsS >= 20) then
+      r, tierName = 3, "6/6/6/6"
+    elseif c20 >= 3 and c16 >= 4 and ((not requireCore) or (not needBothCore and (lwS >= 20 or dsS >= 20)) or (lwS >= 20 and dsS >= 16) or (dsS >= 20 and lwS >= 16)) then
+      r, tierName = 2, "6/6/6/5"
+    elseif c20 >= 3 and ((not requireCore) or (lwS >= 20 and dsS >= 20)) then
+      r, tierName = 1, "6/6/6"
+    end
 
-        local ids2, vals2, len2 = m2._vids, m2._vvals, m2._vlen
-        local lw2, ds2 = lw1 + m2.lwLv, ds1 + m2.dsLv
-        for t = 1, len2 do acc[ids2[t]] = acc[ids2[t]] + vals2[t] end
+    if r >= minRank and r > 0 then
+      recordCombo5(m1, m2, m3, m4, m5, r, tierName)
+    end
+    return r
+  end
 
-        for c = b + 1, N - 1 do
-          if c ~= fixedIdx then
-            local m3 = pool[c]
-            local s3 = s2 + m3._vsum
-            if s3 + pool[c + 1]._vsum < targetSum then break end
+  -- Build core-2 pairs summing >= 20 (LW>=20 and DS>=20)
+  local lwPairs, dsPairs = {}, {}
+  for i = 1, #lwMods - 1 do
+    for j = i + 1, #lwMods do
+      if lwMods[i].lwLv + lwMods[j].lwLv >= 20 then
+        lwPairs[#lwPairs + 1] = { lwMods[i], lwMods[j] }
+      end
+    end
+  end
+  for i = 1, #dsMods - 1 do
+    for j = i + 1, #dsMods do
+      if dsMods[i].dsLv + dsMods[j].dsLv >= 20 then
+        dsPairs[#dsPairs + 1] = { dsMods[i], dsMods[j] }
+      end
+    end
+  end
 
-            local lw3, ds3 = lw2 + m3.lwLv, ds2 + m3.dsLv
+  -- Top high-firepower pool for filling remaining slots (Pareto-pruned to <= 90)
+  local topPool = {}
+  for i = 1, math.min(#allUseful, 180) do
+    local m = allUseful[i]
+    if m.usefulTotal < 14 then break end
+    local dom = 0
+    for j = 1, #topPool do
+      if dominatesUseful(topPool[j], m) then
+        dom = dom + 1
+        if dom >= 5 then break end
+      end
+    end
+    if dom < 5 then
+      topPool[#topPool + 1] = m
+      if #topPool >= 85 then break end
+    end
+  end
+  local NP = #topPool
 
-            -- Core-affix upper-bound prune BEFORE scanning slot 4 (`d`)!
-            local corePossible = true
-            if requireCore then
-              local canLw20 = (lw3 + maxLw1 >= 20)
-              local canDs20 = (ds3 + maxDs1 >= 20)
-              local canLw16 = (lw3 + maxLw1 >= 16)
-              local canDs16 = (ds3 + maxDs1 >= 16)
-              if minTargetRank == 3 then
-                corePossible = (canLw20 or canDs20)
-              elseif minTargetRank == 2 then
-                corePossible = ((canLw20 and canDs16) or (canDs20 and canLw16))
-              else
-                corePossible = (canLw20 and canDs20)
-              end
-            end
-
-            if corePossible then
-              local ids3, vals3, len3 = m3._vids, m3._vvals, m3._vlen
-              for t = 1, len3 do acc[ids3[t]] = acc[ids3[t]] + vals3[t] end
-
-              local poss20, poss16 = 0, 0
-              for idx = 1, K do
-                local v = acc[idx]
-                if v > 0 then
-                  local cap = v + max1[idx]
-                  if cap >= 20 then poss20 = poss20 + 1; poss16 = poss16 + 1
-                  elseif cap >= 16 then poss16 = poss16 + 1 end
-                end
-              end
-
-              local need20 = (minTargetRank == 3) and 4 or 3
-              local need16 = (minTargetRank >= 2) and 4 or 3
-
-              if poss20 >= need20 and poss16 >= need16 then
-                for d = c + 1, N do
-                  if d ~= fixedIdx then
-                    local m4 = pool[d]
-                    if s3 + m4._vsum < targetSum then break end
-                    steps = steps + 1
-
-                    local lw4 = lw3 + m4.lwLv
-                    local ds4 = ds3 + m4.dsLv
-                    local coreOk = (not requireCore)
-                      or (minTargetRank == 3 and (lw4 >= 20 or ds4 >= 20))
-                      or (minTargetRank == 2 and ((lw4 >= 20 and ds4 >= 16) or (ds4 >= 20 and lw4 >= 16)))
-                      or (minTargetRank == 1 and (lw4 >= 20 and ds4 >= 20))
-
-                    if coreOk then
-                      local ids4, vals4, len4 = m4._vids, m4._vvals, m4._vlen
-                      for t = 1, len4 do acc[ids4[t]] = acc[ids4[t]] + vals4[t] end
-
-                      local c20, c16 = 0, 0
-                      for idx = 1, K do
-                        local v = acc[idx]
-                        if v >= 20 then c20 = c20 + 1; c16 = c16 + 1
-                        elseif v >= 16 then c16 = c16 + 1 end
-                      end
-
-                      if c20 >= 3 then
-                        local r, tierName = rankCombo(c20, c16, lw4, ds4)
-                        if r >= minTargetRank then
-                          recordComboHit(m1, m2, m3, m4, r, tierName)
-                          if r > bestR then bestR = r end
-                        end
-                      end
-
-                      for t = 1, len4 do acc[ids4[t]] = acc[ids4[t]] - vals4[t] end
-                    end
-
-                    if bestR >= minTargetRank or steps >= maxSteps then break end
-                  end
-                end
-              end
-
-              for t = 1, len3 do acc[ids3[t]] = acc[ids3[t]] - vals3[t] end
-            end
-
-            if bestR >= minTargetRank or steps >= maxSteps then break end
+  -- PASS 1: Exact 5-slot 6/6/6+ with BOTH LW Lv.6 (20+) AND DMG Stack Lv.6 (20+)
+  -- (2 LW>=20 + 2 DS>=20 + 1 ANY, 3 LW>=20 + 2 DS>=20, 2 LW>=20 + 3 DS>=20)
+  for _, lp in ipairs(lwPairs) do
+    local la, lb = lp[1], lp[2]
+    addModAcc(la, 1); addModAcc(lb, 1)
+    for _, dp in ipairs(dsPairs) do
+      local da, db = dp[1], dp[2]
+      if da ~= la and da ~= lb and db ~= la and db ~= lb then
+        addModAcc(da, 1); addModAcc(db, 1)
+        for i = 1, math.min(#allUseful, 260) do
+          local e = allUseful[i]
+          if e ~= la and e ~= lb and e ~= da and e ~= db then
+            addModAcc(e, 1)
+            evalAcc5(la, lb, da, db, e, 1, true)
+            addModAcc(e, -1)
           end
         end
-
-        for t = 1, len2 do acc[ids2[t]] = acc[ids2[t]] - vals2[t] end
-        if bestR >= minTargetRank or steps >= maxSteps then break end
+        addModAcc(da, -1); addModAcc(db, -1)
       end
     end
-
-    for t = 1, len1 do acc[ids1[t]] = acc[ids1[t]] - vals1[t] end
-    return bestR
+    addModAcc(la, -1); addModAcc(lb, -1)
   end
 
-  local maxPoolScan = math.min(N, 260)
-  for _, targetRank in ipairs({ 3, 2, 1 }) do
-    local targetSum = (targetRank == 3 and 80) or (targetRank == 2 and 76) or 60
-    if pool[1]._vsum + pool[2]._vsum + pool[3]._vsum + pool[4]._vsum >= targetSum then
-      for i = 1, maxPoolScan do
-        if pool[i].comboRank < targetRank then
-          findBestComboForFixed(i, targetRank, 15000)
+  -- 3 LW>=20 + 2 DS>=20 (if dsPairs non-empty)
+  if #dsPairs > 0 and (os.clock() - t0) < BUDGET_SEC then
+    local nLw = math.min(#lwMods, 24)
+    for i = 1, nLw - 2 do
+      local a = lwMods[i]; addModAcc(a, 1)
+      for j = i + 1, nLw - 1 do
+        local b = lwMods[j]; addModAcc(b, 1)
+        for k = j + 1, nLw do
+          local c = lwMods[k]
+          if a.lwLv + b.lwLv + c.lwLv >= 20 then
+            addModAcc(c, 1)
+            for _, dp in ipairs(dsPairs) do
+              local da, db = dp[1], dp[2]
+              if da ~= a and da ~= b and da ~= c and db ~= a and db ~= b and db ~= c then
+                addModAcc(da, 1); addModAcc(db, 1)
+                evalAcc5(a, b, c, da, db, 1, true)
+                addModAcc(da, -1); addModAcc(db, -1)
+              end
+            end
+            addModAcc(c, -1)
+          end
         end
-        if (os.clock() - t0) > 0.25 then break end
+        addModAcc(b, -1)
+      end
+      addModAcc(a, -1)
+      if (os.clock() - t0) > BUDGET_SEC then break end
+    end
+  end
+
+  -- 2 LW>=20 + 3 DS>=20 (if lwPairs non-empty)
+  if #lwPairs > 0 and (os.clock() - t0) < BUDGET_SEC then
+    local nDs = math.min(#dsMods, 24)
+    for i = 1, nDs - 2 do
+      local a = dsMods[i]; addModAcc(a, 1)
+      for j = i + 1, nDs - 1 do
+        local b = dsMods[j]; addModAcc(b, 1)
+        for k = j + 1, nDs do
+          local c = dsMods[k]
+          if a.dsLv + b.dsLv + c.dsLv >= 20 then
+            addModAcc(c, 1)
+            for _, lp in ipairs(lwPairs) do
+              local la, lb = lp[1], lp[2]
+              if la ~= a and la ~= b and la ~= c and lb ~= a and lb ~= b and lb ~= c then
+                addModAcc(la, 1); addModAcc(lb, 1)
+                evalAcc5(la, lb, a, b, c, 1, true)
+                addModAcc(la, -1); addModAcc(lb, -1)
+              end
+            end
+            addModAcc(c, -1)
+          end
+        end
+        addModAcc(b, -1)
+      end
+      addModAcc(a, -1)
+      if (os.clock() - t0) > BUDGET_SEC then break end
+    end
+  end
+
+  -- PASS 2: 5-slot 6/6/6/6 & 6/6/6/5 with 2 Core>=20 (LW or DS) + 3 from topPool!
+  local function scanCore2Plus3(pairsList)
+    for _, cp in ipairs(pairsList) do
+      if (os.clock() - t0) > BUDGET_SEC then return end
+      local pa, pb = cp[1], cp[2]
+      local s2 = pa.usefulTotal + pb.usefulTotal
+      if NP >= 3 and s2 + topPool[1].usefulTotal + topPool[2].usefulTotal + topPool[3].usefulTotal >= 76 then
+        addModAcc(pa, 1); addModAcc(pb, 1)
+        for i = 1, NP - 2 do
+          local mi = topPool[i]
+          if mi ~= pa and mi ~= pb then
+            local s3 = s2 + mi.usefulTotal
+            if s3 + topPool[i + 1].usefulTotal + topPool[i + 2].usefulTotal < 76 then break end
+            addModAcc(mi, 1)
+            for j = i + 1, NP - 1 do
+              local mj = topPool[j]
+              if mj ~= pa and mj ~= pb then
+                local s4 = s3 + mj.usefulTotal
+                if s4 + topPool[j + 1].usefulTotal < 76 then break end
+                addModAcc(mj, 1)
+                local ge10 = 0
+                for idx = 1, K do if acc[idx] >= 10 then ge10 = ge10 + 1 end end
+                if ge10 >= 3 then
+                  for k = j + 1, NP do
+                    local mk = topPool[k]
+                    if mk ~= pa and mk ~= pb then
+                      if s4 + mk.usefulTotal < 76 then break end
+                      addModAcc(mk, 1)
+                      evalAcc5(pa, pb, mi, mj, mk, 2, false)
+                      addModAcc(mk, -1)
+                    end
+                  end
+                end
+                addModAcc(mj, -1)
+              end
+            end
+            addModAcc(mi, -1)
+          end
+          if (os.clock() - t0) > BUDGET_SEC then break end
+        end
+        addModAcc(pa, -1); addModAcc(pb, -1)
       end
     end
   end
+
+  scanCore2Plus3(lwPairs)
+  scanCore2Plus3(dsPairs)
+
+  -- PASS 3: 5-slot 6/6/6/6 with 3 Core>=20 (LW or DS) + 2 from topPool (e.g., LW 7+7+6 + 2 gods!)
+  local function scanCore3Plus2(coreList, fieldName)
+    local nC = math.min(#coreList, 20)
+    local nP = math.min(NP, 65)
+    if nC < 3 or nP < 2 then return end
+    for i = 1, nC - 2 do
+      local a = coreList[i]; addModAcc(a, 1)
+      for j = i + 1, nC - 1 do
+        local b = coreList[j]; addModAcc(b, 1)
+        for k = j + 1, nC do
+          local c = coreList[k]
+          if a[fieldName] + b[fieldName] + c[fieldName] >= 20 then
+            local s3 = a.usefulTotal + b.usefulTotal + c.usefulTotal
+            if s3 + topPool[1].usefulTotal + topPool[2].usefulTotal >= 80 then
+              addModAcc(c, 1)
+              for p1 = 1, nP - 1 do
+                local m4 = topPool[p1]
+                if m4 ~= a and m4 ~= b and m4 ~= c then
+                  local s4 = s3 + m4.usefulTotal
+                  if s4 + topPool[p1 + 1].usefulTotal < 80 then break end
+                  addModAcc(m4, 1)
+                  local ge10 = 0
+                  for idx = 1, K do if acc[idx] >= 10 then ge10 = ge10 + 1 end end
+                  if ge10 >= 4 then
+                    for p2 = p1 + 1, nP do
+                      local m5 = topPool[p2]
+                      if m5 ~= a and m5 ~= b and m5 ~= c then
+                        if s4 + m5.usefulTotal < 80 then break end
+                        addModAcc(m5, 1)
+                        evalAcc5(a, b, c, m4, m5, 3, false)
+                        addModAcc(m5, -1)
+                      end
+                    end
+                  end
+                  addModAcc(m4, -1)
+                end
+              end
+              addModAcc(c, -1)
+            end
+          end
+        end
+        addModAcc(b, -1)
+        if (os.clock() - t0) > BUDGET_SEC then break end
+      end
+      addModAcc(a, -1)
+      if (os.clock() - t0) > BUDGET_SEC then break end
+    end
+  end
+
+  scanCore3Plus2(lwMods, "lwLv")
+  scanCore3Plus2(dsMods, "dsLv")
 
   table.sort(topCombos, function(a, b)
     if a.rank ~= b.rank then return a.rank > b.rank end
