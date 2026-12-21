@@ -1,16 +1,19 @@
--- StarForge Camera UID Pull & Place Studio v2.0.0 (`starforge_camera_uid_studio`)
--- Spawning engine ported directly from StellarProtocol / StellarResonanceModSystem (`SummonLua.cs`,
--- `SummonBuild.cs`, `SummonModelCalls.cs`, `SummonVisibility.cs`):
+-- StarForge Camera UID Pull & Place Studio v2.1.0 (`starforge_camera_uid_studio`)
+-- Spawning engine ported from StellarProtocol / StellarResonanceModSystem (`SummonLua.cs`,
+-- `SummonBuild.cs`, `SummonModelCalls.cs`, `SummonVisibility.cs`) + full native Camera Mode integration:
 --   1. Direct UID lookup via `social.AsyncGetSocialData(0, uid, token, true)` (skips friend-search cooldown!)
 --      with automatic fallback to `friends_main.SearchFriend(query, token)` for name searches.
 --   2. Builds the exact character look (face, hair, eyes, outfit, accessories, 10-slot dyes) via
 --      `Z.ModelManager:GenModelByLuaSocialData(socialData)` -> waits for `Loaded` ->
 --      `Z.ModelManager:CloneModel(helper, nil, nil, EModelLod(1), false, EModelCreator.ECS(2))` ->
 --      waits for ECSUid + mesh vertices + `Hip_J` -> recycles helper cleanly.
---   3. Applies Stellar's exact 5-step `SummonVisibility` pass (layer 10 'Player' + DEFAULT body render mask +
---      ECS SetLayer/SetRenderLayerMask + optional weapon hide) and re-asserts every 0.4s so clones never vanish.
---   4. Supports Click-to-Place (LMB drop, Scroll/Z/X rotate, Q/E height, F face camera, RMB/Esc cancel),
---      Guild/Friends & Nearby tabs, and clean removal / scene-change cleanup. Hotkey: Alt+U.
+--   3. Applies Stellar's 5-step `SummonVisibility` pass (layer 10 'Player' + DEFAULT body render mask +
+--      ECS SetLayer/SetRenderLayerMask + optional weapon hide) and re-asserts every 0.4s.
+--   4. Registers every spawned character cleanly into `camerasys_member_data` (`SetMemberListData`,
+--      `originalFashionData`, `originalFaceData`, `SetSelectMemberCharId`, `CameraMemberListUpdate`)
+--      so native Camera Mode remove, Ctrl+Click Wardrobe, Alt+Click Face, Emotes, and Poser all work.
+--   5. Automatically unloads & recycles all spawned characters the instant you exit Camera Mode
+--      (preserving them while temporarily in Wardrobe/Face Editor sub-views!) and on zone changes.
 
 local Plugin = {}
 local api = nil
@@ -27,7 +30,6 @@ local atan2Fn = math.atan2 or math.atan
 local B = {
   bound = false,
   interop = nil,
-  -- Input
   fnGetKey = nil,
   fnGetKeyDown = nil,
   fnGetMouseDown = nil,
@@ -35,12 +37,10 @@ local B = {
   fnGetScroll = nil,
   kcU = nil, kcLAlt = nil, kcRAlt = nil, kcEsc = nil,
   kcQ = nil, kcE = nil, kcZ = nil, kcX = nil, kcF = nil,
-  -- Raycast (ground placement)
   physxDefaultScene = nil,
   physxRaycast = nil,
   physxHitPoint = nil,
   physxHit = nil,
-  -- Model / Clone / Recycle
   tZModel = nil,
   tEcsGo = nil,
   fnCloneModel = nil,
@@ -51,6 +51,7 @@ local B = {
   fnSetAttrGoLayer = nil,
   fnSetAttrPos = nil,
   fnSetAttrRot = nil,
+  fnSetAttrIgnoreAnim = nil,
   fnSetRenderMaskByType = nil,
   fnEcsSetLayer = nil,
   fnEcsSetMask = nil,
@@ -90,7 +91,6 @@ local function bindOnce()
   end
   B.interop = interop
 
-  -- Unity Input
   pcall(function()
     local tIn = safeType("UnityEngine.Input")
     local tKc = safeType("UnityEngine.KeyCode")
@@ -111,7 +111,6 @@ local function bindOnce()
   B.kcEsc = keyEnum(27); B.kcQ = keyEnum(113); B.kcE = keyEnum(101)
   B.kcZ = keyEnum(122); B.kcX = keyEnum(120); B.kcF = keyEnum(102)
 
-  -- PhysX ground raycast for Click-to-Place
   pcall(function()
     B.physxDefaultScene = tolua.getmethod(safeType("ZPhysx.Unity.PhysxContext"), "get_DefaultScene")
     B.physxRaycast = tolua.getmethod(
@@ -136,28 +135,24 @@ local function bindOnce()
     B.tZModel = interop.FindType("Panda.ZGame.ZModel")
     B.tEcsGo = interop.FindType("Panda.ZGame.ECSZModelGameObject")
 
-    -- ZModelManager.CloneModel(6 args): (src, null, null, EModelLod 1, false, EModelCreator.ECS 2)
     B.fnCloneModel = interop.FindMethodByArity("Panda.ZGame.ZModelManager", "CloneModel", 6)
     pcall(function()
       if B.fnCloneModel and B.fnCloneModel.obj then
         local getParams = tolua.getmethod(safeType("System.Reflection.MethodBase"), "GetParameters")
         local ps = getParams:Call(B.fnCloneModel.obj)
         if ps and ps.Length >= 6 then
-          local tLod = ps[3].ParameterType
-          local tCreator = ps[5].ParameterType
-          B.cloneLod1 = System.Enum.ToObject(tLod, 1)
-          B.cloneCreatorEcs = System.Enum.ToObject(tCreator, 2)
+          B.cloneLod1 = System.Enum.ToObject(ps[3].ParameterType, 1)
+          B.cloneCreatorEcs = System.Enum.ToObject(ps[5].ParameterType, 2)
         end
       end
     end)
 
     B.fnRecycleModel = interop.FindMethodByArity("Panda.ZGame.ZModelManager", "RecycleModel", 1)
     B.fnRecycleModelByLua = interop.FindMethodByArity("Panda.ZGame.ZModelManager", "RecycleModelByLua", 1)
-
     B.fnSetAttrGoLayer = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoLayer", 1)
     B.fnSetAttrPos = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoPosition", 1)
     B.fnSetAttrRot = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoRotation", 1)
-
+    B.fnSetAttrIgnoreAnim = interop.FindMethod("Panda.ZGame.EntityAttrExtensions", "SetAttrIgnoreAnimTemplate", "Panda.ZGame.ZModel", "System.Boolean")
     B.fnSetRenderMaskByType = interop.FindMethodByArity("Panda.ZGame.ZModelHelper", "SetRenderLayerMaskByRenderType", 3)
     B.fnEcsSetLayer = interop.FindMethodByArity("ECSModel.ECSModelResourceManager", "SetLayer", 2)
     B.fnEcsSetMask = interop.FindMethodByArity("ECSModel.ECSModelResourceManager", "SetRenderLayerMask", 2)
@@ -183,16 +178,17 @@ local S = rawget(_G, SESSION_KEY)
 if type(S) ~= "table" then
   S = {
     query = "",
-    tab = "spawned",    -- "spawned" | "search" | "guild" | "nearby"
+    tab = "spawned",
     page = 1,
-    status = "Ready — Enter any UID (no cooldown!) or Name and click Search / Spawn.",
+    status = "Ready — Enter any UID (no cooldown!) or Name in Camera Mode.",
     statusKind = "info",
-    searchMatches = {}, -- { { charId, showId, name, className, level, socialData }, ... }
+    searchMatches = {},
     searchBusy = false,
     searchNextAt = 0,
-    builds = {},        -- active & pending spawns
+    builds = {},
     nextBuildId = 1,
-    placing = nil,      -- { build = rec, yaw = deg, yOffset = 0 }
+    placing = nil,
+    wasInCamera = false,
   }
   rawset(_G, SESSION_KEY, S)
 end
@@ -237,8 +233,25 @@ local function isKeyHeld(kc)
   return ok and v == true
 end
 
+local function isInCameraMode()
+  local ok, active = pcall(function()
+    return Z and Z.UIMgr and (Z.UIMgr:IsActive("camerasys_main_pc") == true or Z.UIMgr:IsActive("camerasys") == true)
+  end)
+  return ok and active == true
+end
+
+-- Keeps spawns alive while temporarily inside Wardrobe or Face Editor opened from Camera Mode
+local function isCameraSessionActive()
+  if isInCameraMode() then return true end
+  local ok, sub = pcall(function()
+    if not (Z and Z.UIMgr) then return false end
+    return Z.UIMgr:IsActive("fashion_system") == true or Z.UIMgr:IsActive("face_edit") == true
+  end)
+  return ok and sub == true
+end
+
 -- ---------------------------------------------------------------------------
--- Stellar Model Placement, ECS Inspection & Visibility Helpers
+-- Model Placement, ECS Readiness, Visibility Pass & Camera Member Integration
 -- ---------------------------------------------------------------------------
 
 local function placeModel(model, pos, yawDeg)
@@ -333,7 +346,6 @@ local function applySummonVisibility(model, uid)
   local ecsMask = B.playerEcsMask or maskDef
   local hideWeapon = api and api.GetConfig("hide_weapon", true) ~= false
 
-  -- 1. ZModel.SetAttrGoLayer(layer)
   pcall(function()
     if type(model.SetAttrGoLayer) == "function" then
       model:SetAttrGoLayer(layer)
@@ -342,7 +354,6 @@ local function applySummonVisibility(model, uid)
     end
   end)
 
-  -- 2. ZModelHelper.SetRenderLayerMaskByRenderType(model, DEFAULT, All & ~Weapon)
   if B.fnSetRenderMaskByType then
     pcall(function()
       local targetParts = hideWeapon and B.bodyRenderMask or B.allRenderMask
@@ -350,7 +361,6 @@ local function applySummonVisibility(model, uid)
     end)
   end
 
-  -- 3 & 4. ECSModelResourceManager.SetLayer(uid, layer) & SetRenderLayerMask(uid, ecsMask)
   if uid and uid > 0 then
     if B.fnEcsSetLayer then
       pcall(function()
@@ -364,7 +374,6 @@ local function applySummonVisibility(model, uid)
     end
   end
 
-  -- 5. Hide weapon parts last (separate ECS render objects)
   if hideWeapon and B.fnSetRenderMaskByType then
     pcall(function()
       B.fnSetRenderMaskByType:Invoke(nil, tolua.toarray({ model, maskInv, B.weaponRenderMask }, typeof(System.Object)))
@@ -392,7 +401,6 @@ end
 
 local function cloneHelperToEcs(helper)
   if not (helper and Z and Z.ModelManager) then return nil end
-  -- Primary Stellar path: ZModelManager.CloneModel(helper, nil, nil, EModelLod(1), false, EModelCreator.ECS(2))
   if B.fnCloneModel and B.cloneLod1 ~= nil and B.cloneCreatorEcs ~= nil then
     local ok, m = pcall(function()
       return B.fnCloneModel:Invoke(
@@ -402,7 +410,6 @@ local function cloneHelperToEcs(helper)
     end)
     if ok and m ~= nil then return m end
   end
-  -- Fallback: direct tolua method if wrapped
   local ok2, m2 = pcall(function()
     if type(Z.ModelManager.CloneModel) == "function" and B.cloneLod1 and B.cloneCreatorEcs then
       return Z.ModelManager:CloneModel(helper, nil, nil, B.cloneLod1, false, B.cloneCreatorEcs)
@@ -411,6 +418,186 @@ local function cloneHelperToEcs(helper)
   end)
   if ok2 and m2 ~= nil then return m2 end
   return nil
+end
+
+local function cloneWearListFromModel(model)
+  local cloned = nil
+  pcall(function()
+    if not (model and Z and Z.LocalAttr and Z.LocalAttr.EWearFashion) then return end
+    local attr = model:GetLuaAttr(Z.LocalAttr.EWearFashion)
+    local src = attr and attr.Value
+    if not src then return end
+    local dst = ZUtil.Pool.Collections.ZList_Panda_ZGame_SingleWearData.Rent()
+    for i = 0, src.Count - 1 do
+      dst:Add(src[i])
+    end
+    cloned = dst
+  end)
+  return cloned
+end
+
+local function fixFaceDataKeys(faceData)
+  if type(faceData) ~= "table" then return nil end
+  local out = {}
+  for k, v in pairs(faceData) do
+    if type(v) == "table" then
+      local sub = {}
+      for sk, sv in pairs(v) do
+        local nk = tonumber(sk)
+        sub[nk or sk] = sv
+      end
+      out[k] = sub
+    else
+      out[k] = v
+    end
+  end
+  return out
+end
+
+local function dispatchCameraMemberUpdate()
+  pcall(function()
+    if Z and Z.EventMgr and Z.ConstValue and Z.ConstValue.CameraMember then
+      Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberListUpdate)
+      Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberDataUpdate)
+    end
+  end)
+end
+
+-- Register a spawned model cleanly into Camera Mode's native `camerasys_member_data`
+-- so it ALWAYS appears in the Camera Mode member bar and supports Ctrl+Click Wardrobe,
+-- Alt+Click Face, Emotes, Poser, and native Camera Mode removal!
+local function attachToCameraMember(rec)
+  if not (rec and rec.model) then return false end
+  local attached = false
+  pcall(function()
+    local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+    if not cmd then return end
+    local cid = rec.charId
+    local sd = rec.socialData or {
+      basicData = {
+        charID = cid,
+        showId = rec.showId or cid,
+        name = rec.name,
+        level = rec.level or 1,
+      },
+    }
+
+    -- Ensure SetAttrIgnoreAnimTemplate(false) so Camera Mode emotes/poses animate cleanly
+    if B.fnSetAttrIgnoreAnim then
+      pcall(B.fnSetAttrIgnoreAnim.Call, B.fnSetAttrIgnoreAnim, rec.model, false)
+    end
+
+    if type(cmd.MemberListData) == "table" and cmd.MemberListData[cid] == nil then
+      if type(cmd.SetMemberListData) == "function" then
+        cmd:SetMemberListData(cid, sd, false)
+      end
+    end
+
+    local member = type(cmd.MemberListData) == "table" and cmd.MemberListData[cid] or nil
+    if member and member.baseData then
+      member.baseData.model = rec.model
+      member.baseData.isSelf = false
+      member.baseData.charId = cid
+      member.baseData.socialData = sd
+      local clonedWear = cloneWearListFromModel(rec.model)
+      if clonedWear ~= nil then
+        member.baseData.originalFashionData = clonedWear
+      end
+      local origFace = fixFaceDataKeys(sd.faceData)
+      if origFace ~= nil then
+        member.baseData.originalFaceData = origFace
+      end
+      attached = true
+    end
+
+    if type(cmd.SetSelectMemberCharId) == "function" then
+      pcall(cmd.SetSelectMemberCharId, cmd, cid)
+    end
+  end)
+
+  if attached then
+    rec.inCameraMember = true
+    dispatchCameraMemberUpdate()
+    pcall(function()
+      local pcm = package.loaded["ext.camera.player_custom_move"]
+      if type(pcm) == "table" and type(pcm.Start) == "function" then
+        pcm:Start(rec.charId, nil)
+      end
+    end)
+  end
+  return attached
+end
+
+local function detachFromCameraMember(rec)
+  if not rec then return end
+  local cid = rec.charId
+  pcall(function()
+    local pcm = package.loaded["ext.camera.player_custom_move"]
+    if type(pcm) == "table" and pcm.targetUid == cid and type(pcm.Stop) == "function" then
+      pcm:Stop()
+    end
+  end)
+  pcall(function()
+    local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+    if cmd and type(cmd.MemberListData) == "table" and cmd.MemberListData[cid] ~= nil then
+      -- Clear baseData.model first so RemoveMemberListData won't double-recycle our ECS clone
+      if cmd.MemberListData[cid].baseData and cmd.MemberListData[cid].baseData.model == rec.model then
+        cmd.MemberListData[cid].baseData.model = nil
+      end
+      if type(cmd.RemoveMemberListData) == "function" then
+        cmd:RemoveMemberListData(cid)
+      else
+        cmd.MemberListData[cid] = nil
+      end
+    end
+  end)
+  rec.inCameraMember = false
+  dispatchCameraMemberUpdate()
+end
+
+local function openOutfitForBuild(rec)
+  if not (rec and rec.step == "ready" and rec.model) then
+    setStatus("Wait for character to finish loading first.", "warn")
+    return
+  end
+  if not rec.inCameraMember then attachToCameraMember(rec) end
+  local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+  local member = cmd and cmd.MemberListData and cmd.MemberListData[rec.charId]
+  local fashionHook = package.loaded["ext.camera_hooks.fashion_view"]
+  if type(fashionHook) ~= "table" or type(fashionHook.SetCustomMode) ~= "function" then
+    setStatus("Enable 'Camera Wardrobe & Try-On' in F1 -> Gameplay to edit outfits.", "warn")
+    return
+  end
+  if studioWin and studioWin.state and studioWin.state.open then studioWin.Close() end
+  local origWear = (member and member.baseData and member.baseData.originalFashionData) or cloneWearListFromModel(rec.model)
+  fashionHook.SetCustomMode(rec.charId, rec.model, origWear)
+  local camView = Z.UIMgr:GetView("camerasys_main_pc")
+  if camView then pcall(camView.showOrHideView, camView, false) end
+  Z.UIMgr:OpenView("fashion_system")
+end
+
+local function openFaceForBuild(rec)
+  if not (rec and rec.step == "ready" and rec.model) then
+    setStatus("Wait for character to finish loading first.", "warn")
+    return
+  end
+  if not rec.inCameraMember then attachToCameraMember(rec) end
+  local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+  local member = cmd and cmd.MemberListData and cmd.MemberListData[rec.charId]
+  local faceHook = package.loaded["ext.camera_hooks.face_view"]
+  if type(faceHook) ~= "table" or type(faceHook.SetCustomMode) ~= "function" then
+    setStatus("Enable 'Camera Face Editor' in F1 -> Gameplay to edit faces.", "warn")
+    return
+  end
+  if studioWin and studioWin.state and studioWin.state.open then studioWin.Close() end
+  local origFace = (member and member.baseData and member.baseData.originalFaceData) or fixFaceDataKeys(rec.socialData and rec.socialData.faceData)
+  local faceData = (member and member.baseData and member.baseData.editedFaceData) or origFace
+  faceHook.SetCustomMode(rec.model, faceData, origFace, function(newProto)
+    if member and member.baseData then member.baseData.editedFaceData = newProto end
+  end)
+  local camView = Z.UIMgr:GetView("camerasys_main_pc")
+  if camView then pcall(camView.showOrHideView, camView, false) end
+  Z.UIMgr:OpenView("face_edit")
 end
 
 local function getDefaultSpawnPos(slotIdx)
@@ -424,7 +611,6 @@ local function getDefaultSpawnPos(slotIdx)
       yaw = tonumber(ent.Model.Transform.eulerAngles.y) or 0
     end
   end)
-  -- Place beside you (1.2m right, 1.2m left, 2.4m right...), facing same direction (Stellar SumOptions)
   local idx = math.max(0, (slotIdx or 1) - 1)
   local side = (idx % 2 == 0) and 1 or -1
   local dist = 1.2 * (math.floor(idx / 2) + 1) * side
@@ -434,6 +620,48 @@ local function getDefaultSpawnPos(slotIdx)
     y = py,
     z = pz - math.sin(rad) * dist,
   }, yaw
+end
+
+-- ---------------------------------------------------------------------------
+-- Remove / Clear / Click-to-Place
+-- ---------------------------------------------------------------------------
+
+local function removeBuild(rec, skipCameraDetach)
+  if not rec then return end
+  if S.placing and S.placing.build == rec then S.placing = nil end
+  rec.step = "gone"
+  if (not skipCameraDetach) and rec.inCameraMember then
+    detachFromCameraMember(rec)
+  else
+    rec.inCameraMember = false
+  end
+  if rec.model then
+    recycleModelSafe(rec.model, rec.isDirectHelper == true)
+    rec.model = nil
+  end
+  if rec.helper then
+    recycleModelSafe(rec.helper, true)
+    rec.helper = nil
+  end
+  for i = #S.builds, 1, -1 do
+    if S.builds[i] == rec then
+      table.remove(S.builds, i)
+      break
+    end
+  end
+  if studioWin and studioWin.state and studioWin.state.open then
+    pcall(studioWin.Render)
+  end
+end
+
+local function clearAllBuilds(reason)
+  S.placing = nil
+  for i = #S.builds, 1, -1 do
+    removeBuild(S.builds[i], false)
+  end
+  if reason then
+    setStatus(reason, "info")
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -480,23 +708,37 @@ local function startSpawn(charId, displayName, startPlacing, cachedSd)
     return false
   end
 
+  -- Replace any existing spawn for the same charId cleanly so Camera Mode member list stays 1:1
+  for i = #S.builds, 1, -1 do
+    if S.builds[i].charId == cid then
+      removeBuild(S.builds[i], false)
+    end
+  end
+
   readPlayerLayerAndMask()
   local pos, yaw = getDefaultSpawnPos(#S.builds + 1)
+  local inCam = isCameraSessionActive()
+  if inCam then S.wasInCamera = true end
+
   local rec = {
     id = S.nextBuildId,
     charId = cid,
+    showId = cid,
     name = tostring(displayName or ("UID " .. string.format("%.0f", cid))),
-    step = "fetch",      -- "fetch" | "helper" | "clone" | "ready" | "failed" | "gone"
+    level = 1,
+    step = "fetch",
     pos = pos,
     yaw = yaw,
     startPlacing = startPlacing == true,
+    spawnedInCamera = inCam,
+    inCameraMember = false,
+    isDirectHelper = false,
     startedAt = nowSec(),
     deadline = nowSec() + 15.0,
     helper = nil,
     model = nil,
     ecsUid = 0,
     socialData = nil,
-    error = nil,
     fetchDone = false,
     fetchErr = nil,
   }
@@ -506,7 +748,6 @@ local function startSpawn(charId, displayName, startPlacing, cachedSd)
   setStatus("Fetching full appearance for " .. rec.name .. "...", "info")
 
   api.RunCoro(function()
-    -- Always fetch mask=0 social data so FaceData + Fashion + 10-Slot Dyes are 100% complete!
     local cs = Z.CancelSource.Rent()
     local sd = Z.VMMgr.GetVM("social").AsyncGetSocialData(0, cid, cs:CreateToken())
     cs:Recycle()
@@ -521,8 +762,16 @@ local function startSpawn(charId, displayName, startPlacing, cachedSd)
       end
     end
     rec.socialData = sd
-    if sd.basicData and sd.basicData.name and tostring(sd.basicData.name) ~= "" then
-      rec.name = tostring(sd.basicData.name)
+    if sd.basicData then
+      if sd.basicData.name and tostring(sd.basicData.name) ~= "" then
+        rec.name = tostring(sd.basicData.name)
+      end
+      if tonumber(sd.basicData.showId) and tonumber(sd.basicData.showId) > 0 then
+        rec.showId = tonumber(sd.basicData.showId)
+      end
+      if tonumber(sd.basicData.level) then
+        rec.level = tonumber(sd.basicData.level)
+      end
     end
     local helper = Z.ModelManager:GenModelByLuaSocialData(sd)
     if not helper then
@@ -610,7 +859,6 @@ local function searchOrSpawnQuery(rawQuery, autoSpawn, startPlacing)
   S.searchBusy = true
   setStatus("Looking up '" .. q .. "'...", "info")
 
-  -- Stellar direct UID lookup: pure numeric UID skips friend-search cooldown completely!
   local digits = q:match("^(%d+)$")
   local uid = digits and (#digits <= 15) and tonumber(digits) or nil
   if uid and uid > 0 and uid < 9007199254740992 then
@@ -632,47 +880,11 @@ local function searchOrSpawnQuery(rawQuery, autoSpawn, startPlacing)
         end
         return
       end
-      -- Fallback to SearchFriend if ShowId != CharId lookup
       searchByName(q, autoSpawn, startPlacing)
     end)
   else
     searchByName(q, autoSpawn, startPlacing)
   end
-end
-
--- ---------------------------------------------------------------------------
--- Remove / Clear / Click-to-Place
--- ---------------------------------------------------------------------------
-
-local function removeBuild(rec)
-  if not rec then return end
-  if S.placing and S.placing.build == rec then S.placing = nil end
-  rec.step = "gone"
-  if rec.model then
-    recycleModelSafe(rec.model, false)
-    rec.model = nil
-  end
-  if rec.helper then
-    recycleModelSafe(rec.helper, true)
-    rec.helper = nil
-  end
-  for i = #S.builds, 1, -1 do
-    if S.builds[i] == rec then
-      table.remove(S.builds, i)
-      break
-    end
-  end
-  if studioWin and studioWin.state and studioWin.state.open then
-    pcall(studioWin.Render)
-  end
-end
-
-local function clearAllBuilds()
-  S.placing = nil
-  for i = #S.builds, 1, -1 do
-    removeBuild(S.builds[i])
-  end
-  setStatus("Cleared all spawned characters.", "info")
 end
 
 local function beginPlacement(rec)
@@ -709,7 +921,6 @@ local function raycastGround()
     end
   end
 
-  -- Fallback: plane intersection at player's Y level
   local py = 0
   pcall(function()
     local p = Z.EntityMgr.PlayerEnt:GetLuaAttrPos()
@@ -730,17 +941,33 @@ local function raycastGround()
 end
 
 -- ---------------------------------------------------------------------------
--- Per-Frame Build Poller + 0.4s Visibility Re-Assert + Click-to-Place + Alt+U
+-- Per-Frame Poller: Build State Machine + Camera Exit Unload + Sync Member List
 -- ---------------------------------------------------------------------------
 
 local function pollBuilds(now)
+  -- 1. Detect Camera Mode exit -> automatically unload ALL spawned players cleanly!
+  local camActive = isCameraSessionActive()
+  if camActive then
+    S.wasInCamera = true
+  elseif S.wasInCamera then
+    S.wasInCamera = false
+    if #S.builds > 0 then
+      clearAllBuilds("Exited Camera Mode — unloaded all spawned players.")
+    end
+    if studioWin and studioWin.state and studioWin.state.open then
+      pcall(studioWin.Close)
+    end
+    return
+  end
+
+  -- 2. Advance pending builds
   for i = #S.builds, 1, -1 do
     local rec = S.builds[i]
     if rec.step == "fetch" then
       if rec.fetchDone then
         if rec.fetchErr or not rec.helper then
           local err = rec.fetchErr or "Failed to generate model"
-          removeBuild(rec)
+          removeBuild(rec, false)
           setStatus("Spawn failed (" .. rec.name .. "): " .. tostring(err), "err")
         else
           placeModel(rec.helper, rec.pos, rec.yaw)
@@ -749,26 +976,27 @@ local function pollBuilds(now)
           setStatus("Loading look model for " .. rec.name .. "...", "info")
         end
       elseif now > rec.deadline then
-        removeBuild(rec)
+        removeBuild(rec, false)
         setStatus("Timed out fetching social data for " .. rec.name .. ".", "err")
       end
     elseif rec.step == "helper" then
       local loadErr = B.interop and B.interop.GetMember(rec.helper, "LoadErr") == true
       local loaded = B.interop and B.interop.GetMember(rec.helper, "Loaded") == true
       if loadErr then
-        removeBuild(rec)
+        removeBuild(rec, false)
         setStatus("Look model LoadErr for " .. rec.name .. ".", "err")
       elseif loaded then
         local clone = cloneHelperToEcs(rec.helper)
         if not clone then
-          -- Fallback: keep helper visible directly if CloneModel unavailable on this build
           rec.model = rec.helper
           rec.helper = nil
+          rec.isDirectHelper = true
           rec.ecsUid = getModelEcsUidAndGo(rec.model)
           placeModel(rec.model, rec.pos, rec.yaw)
           applySummonVisibility(rec.model, rec.ecsUid)
           rec.step = "ready"
-          setStatus("Spawned " .. rec.name .. " (direct model).", "ok")
+          if isInCameraMode() then attachToCameraMember(rec) end
+          setStatus("Spawned " .. rec.name .. " (added to Camera Mode).", "ok")
           if rec.startPlacing then beginPlacement(rec) end
         else
           rec.model = clone
@@ -778,14 +1006,13 @@ local function pollBuilds(now)
           setStatus("Building ECS twin for " .. rec.name .. "...", "info")
         end
       elseif now > rec.deadline then
-        removeBuild(rec)
+        removeBuild(rec, false)
         setStatus("Timed out loading look model for " .. rec.name .. ".", "err")
       end
     elseif rec.step == "clone" then
       local uid = isCloneReady(rec.model)
       if uid > 0 then
         rec.ecsUid = uid
-        -- Recycle helper immediately (Stellar SummonBuild: never leave helper alive behind twin!)
         if rec.helper then
           recycleModelSafe(rec.helper, true)
           rec.helper = nil
@@ -793,23 +1020,46 @@ local function pollBuilds(now)
         placeModel(rec.model, rec.pos, rec.yaw)
         applySummonVisibility(rec.model, rec.ecsUid)
         rec.step = "ready"
+        local camAdded = false
+        if isInCameraMode() then
+          camAdded = attachToCameraMember(rec)
+        end
         local ms = math.floor((now - rec.startedAt) * 1000)
-        setStatus(string.format("Spawned %s (%d ms) — full face, hair, outfit & dyes.", rec.name, ms), "ok")
+        setStatus(string.format("Spawned %s (%d ms)%s — Ctrl+Click Outfit / Alt+Click Face.",
+          rec.name, ms, camAdded and " · Added to Camera" or ""), "ok")
         if rec.startPlacing then beginPlacement(rec) end
       elseif now > rec.deadline then
-        removeBuild(rec)
+        removeBuild(rec, false)
         setStatus("Timed out waiting for ECS rig (Hip_J) on " .. rec.name .. ".", "err")
       end
     end
   end
 
-  -- Re-assert Stellar visibility pass every 0.4s so streaming/attr refreshes never hide clones!
-  if #S.builds > 0 and (now - lastReassertAt) >= 0.4 and api.GetConfig("reassert_visibility", true) ~= false then
+  -- 3. Every 0.4s: Re-assert visibility + sync Camera Mode member additions/native removals
+  if #S.builds > 0 and (now - lastReassertAt) >= 0.4 then
     lastReassertAt = now
-    for i = 1, #S.builds do
+    local inCam = isInCameraMode()
+    local cmd = inCam and Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data") or nil
+    local reassertVis = api.GetConfig("reassert_visibility", true) ~= false
+
+    for i = #S.builds, 1, -1 do
       local rec = S.builds[i]
       if rec.step == "ready" and rec.model then
-        applySummonVisibility(rec.model, rec.ecsUid)
+        if reassertVis then
+          applySummonVisibility(rec.model, rec.ecsUid)
+        end
+        if inCam and cmd and type(cmd.MemberListData) == "table" then
+          if rec.inCameraMember then
+            -- If user clicked Camera Mode's native Remove button, unload our model cleanly too!
+            if cmd.MemberListData[rec.charId] == nil then
+              removeBuild(rec, true)
+              setStatus("Removed " .. rec.name .. " via Camera Mode.", "info")
+            end
+          else
+            -- If spawned right before entering Camera Mode (or MemberListData initialized late), attach now!
+            attachToCameraMember(rec)
+          end
+        end
       end
     end
   end
@@ -824,7 +1074,6 @@ local function tickPlacement()
     return
   end
 
-  -- Scroll or Z/X rotate
   pcall(function()
     if B.fnGetScroll then
       local sc = B.fnGetScroll:Call()
@@ -949,6 +1198,7 @@ local function paintStudioWindow(W, root, x, y, w, h)
   local C_BORDER = draw.Color(0.195, 0.220, 0.280, 1.00)
   local C_BLUE   = draw.Color(0.180, 0.455, 0.880, 1.00)
   local C_TEAL   = draw.Color(0.110, 0.560, 0.440, 1.00)
+  local C_PURP   = draw.Color(0.420, 0.280, 0.720, 1.00)
   local C_RED    = draw.Color(0.540, 0.190, 0.210, 1.00)
   local C_TEXT   = draw.Color(0.955, 0.965, 0.985, 1.00)
   local C_MUTED  = draw.Color(0.620, 0.665, 0.750, 1.00)
@@ -956,12 +1206,13 @@ local function paintStudioWindow(W, root, x, y, w, h)
   local C_WARN   = draw.Color(0.980, 0.740, 0.340, 1.00)
   local C_ERR    = draw.Color(1.000, 0.450, 0.450, 1.00)
 
-  -- Top Input Panel
+  local inCam = isInCameraMode()
+
   draw.Box(root, x, y, w, 108, C_BORDER)
   draw.Box(root, x + 1, y + 1, w - 2, 106, C_CARD)
-  draw.Box(root, x + 1, y + 1, 3, 106, C_TEAL)
+  draw.Box(root, x + 1, y + 1, 3, 106, inCam and C_TEAL or C_WARN)
 
-  draw.Text(root, x + 12, y + 8, w - 24, 18, "SPAWN PLAYER BY UID OR NAME (STELLAR SOCIAL -> ECS ENGINE)", 11, C_MUTED, left)
+  draw.Text(root, x + 12, y + 8, w - 24, 18, "SPAWN PLAYER BY UID OR NAME (AUTO-UNLOADS ON CAMERA EXIT)", 11, C_MUTED, left)
 
   local inputW = w - 12 - 12 - 74
   local uidBox = draw.Input(root, x + 12, y + 30, inputW, 30, S.query or "", "Enter UID (no cooldown) or player name...", function(val)
@@ -1000,15 +1251,13 @@ local function paintStudioWindow(W, root, x, y, w, h)
     searchOrSpawnQuery(readQuery(), true, true)
   end, { size = 11, background = C_TEAL, textColor = C_TEXT, disabled = S.searchBusy })
 
-  -- Status line
   local sy = y + 114
   local sCol = (S.statusKind == "ok" and C_OK) or (S.statusKind == "warn" and C_WARN) or (S.statusKind == "err" and C_ERR) or C_MUTED
   draw.Text(root, x + 4, sy, w - 8, 24, S.status, 11, sCol, left)
 
-  -- 4 Tabs
   local ty = sy + 28
   local tabs = {
-    { id = "spawned", label = string.format("Spawned (%d)", #S.builds) },
+    { id = "spawned", label = string.format("In Scene (%d)", #S.builds) },
     { id = "search",  label = string.format("Matches (%d)", #S.searchMatches) },
     { id = "guild",   label = "Guild / Friends" },
     { id = "nearby",  label = "Nearby" },
@@ -1028,7 +1277,7 @@ local function paintStudioWindow(W, root, x, y, w, h)
   draw.Box(root, x, ly, w, listH, C_BORDER)
   draw.Box(root, x + 1, ly + 1, w - 2, listH - 2, C_CARD)
 
-  local rowH = 38
+  local rowH = 42
   local maxRows = math.max(1, math.floor((listH - 16) / (rowH + 4)))
 
   local function slice(items)
@@ -1050,24 +1299,34 @@ local function paintStudioWindow(W, root, x, y, w, h)
       local rec = S.builds[i]
       local ry = ly + 8 + (i - first) * (rowH + 4)
       draw.Box(root, x + 8, ry, w - 16, rowH, C_CARD2)
-      local stTxt = rec.step == "ready" and string.format("Ready · UID %.0f", rec.charId) or ("Loading: " .. rec.step .. "...")
-      draw.Text(root, x + 16, ry + 4, w - 210, 18, rec.name, 12, C_TEXT, left)
-      draw.Text(root, x + 16, ry + 20, w - 210, 16, stTxt, 10, rec.step == "ready" and C_OK or C_WARN, left)
+      local stTxt = rec.step == "ready"
+        and string.format("UID %.0f · %s", rec.showId or rec.charId, rec.inCameraMember and "In Camera" or "Ready")
+        or ("Loading: " .. rec.step .. "...")
+      draw.Text(root, x + 16, ry + 4, w - 290, 18, rec.name, 12, C_TEXT, left)
+      draw.Text(root, x + 16, ry + 22, w - 290, 16, stTxt, 10, rec.step == "ready" and C_OK or C_WARN, left)
 
-      draw.Button(root, x + w - 196, ry + 5, 58, 28, "Place", function()
+      draw.Button(root, x + w - 274, ry + 7, 50, 28, "Place", function()
         beginPlacement(rec)
       end, { size = 10, background = C_TEAL, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 134, ry + 5, 58, 28, "Here", function()
+      draw.Button(root, x + w - 220, ry + 7, 52, 28, "Outfit", function()
+        openOutfitForBuild(rec)
+      end, { size = 10, background = C_BLUE, textColor = C_TEXT, disabled = rec.step ~= "ready" })
+
+      draw.Button(root, x + w - 164, ry + 7, 46, 28, "Face", function()
+        openFaceForBuild(rec)
+      end, { size = 10, background = C_PURP, textColor = C_TEXT, disabled = rec.step ~= "ready" })
+
+      draw.Button(root, x + w - 114, ry + 7, 46, 28, "Here", function()
         if rec.step == "ready" and rec.model then
           rec.pos, rec.yaw = getDefaultSpawnPos(1)
           placeModel(rec.model, rec.pos, rec.yaw)
           setStatus("Moved " .. rec.name .. " beside you.", "ok")
         end
-      end, { size = 10, background = C_BLUE, textColor = C_TEXT, disabled = rec.step ~= "ready" })
+      end, { size = 10, background = C_CARD, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 72, ry + 5, 58, 28, "Remove", function()
-        removeBuild(rec)
+      draw.Button(root, x + w - 64, ry + 7, 50, 28, "Del", function()
+        removeBuild(rec, false)
         setStatus("Removed " .. rec.name .. ".", "info")
       end, { size = 10, background = C_RED, textColor = C_TEXT })
     end
@@ -1083,12 +1342,12 @@ local function paintStudioWindow(W, root, x, y, w, h)
       draw.Box(root, x + 8, ry, w - 16, rowH, C_CARD2)
       local sub = string.format("UID %.0f%s%s", m.showId, m.className ~= "" and (" · " .. m.className) or "", m.level > 0 and (" · Lv " .. m.level) or "")
       draw.Text(root, x + 16, ry + 4, w - 160, 18, m.name, 12, C_TEXT, left)
-      draw.Text(root, x + 16, ry + 20, w - 160, 16, sub, 10, C_MUTED, left)
+      draw.Text(root, x + 16, ry + 22, w - 160, 16, sub, 10, C_MUTED, left)
 
-      draw.Button(root, x + w - 144, ry + 5, 64, 28, "Spawn", function()
+      draw.Button(root, x + w - 144, ry + 7, 64, 28, "Spawn", function()
         startSpawn(m.charId, m.name, false, m.socialData)
       end, { size = 10, background = C_BLUE, textColor = C_TEXT })
-      draw.Button(root, x + w - 76, ry + 5, 62, 28, "Place", function()
+      draw.Button(root, x + w - 76, ry + 7, 62, 28, "Place", function()
         startSpawn(m.charId, m.name, true, m.socialData)
       end, { size = 10, background = C_TEAL, textColor = C_TEXT })
     end
@@ -1104,20 +1363,22 @@ local function paintStudioWindow(W, root, x, y, w, h)
       local ry = ly + 8 + (i - first) * (rowH + 4)
       draw.Box(root, x + 8, ry, w - 16, rowH, C_CARD2)
       draw.Text(root, x + 16, ry + 4, w - 160, 18, r.name, 12, C_TEXT, left)
-      draw.Text(root, x + 16, ry + 20, w - 160, 16, string.format("%s · UID %.0f", r.tag, r.showId), 10, C_MUTED, left)
+      draw.Text(root, x + 16, ry + 22, w - 160, 16, string.format("%s · UID %.0f", r.tag, r.showId), 10, C_MUTED, left)
 
-      draw.Button(root, x + w - 144, ry + 5, 64, 28, "Spawn", function()
+      draw.Button(root, x + w - 144, ry + 7, 64, 28, "Spawn", function()
         startSpawn(r.charId, r.name, false, nil)
       end, { size = 10, background = C_BLUE, textColor = C_TEXT })
-      draw.Button(root, x + w - 76, ry + 5, 62, 28, "Place", function()
+      draw.Button(root, x + w - 76, ry + 7, 62, 28, "Place", function()
         startSpawn(r.charId, r.name, true, nil)
       end, { size = 10, background = C_TEAL, textColor = C_TEXT })
     end
   end
 
-  -- Bottom footer: Clear All + Hide Weapon + Pagination
   local fy = y + h - 32
-  draw.Button(root, x, fy, 88, 28, "Clear All", clearAllBuilds, { size = 11, background = C_RED, textColor = C_TEXT, disabled = #S.builds == 0 })
+  draw.Button(root, x, fy, 88, 28, "Clear All", function()
+    clearAllBuilds("Cleared all spawned characters.")
+  end, { size = 11, background = C_RED, textColor = C_TEXT, disabled = #S.builds == 0 })
+
   local hw = api.GetConfig("hide_weapon", true) ~= false
   draw.Button(root, x + 94, fy, 118, 28, hw and "Weapon: Hidden" or "Weapon: Shown", function()
     api.SetConfig("hide_weapon", not hw)
@@ -1137,10 +1398,10 @@ local function toggleStudioWindow()
   if not uiWindow then return "UI window library unavailable" end
   if not studioWin or (studioWin.IsDisposed and studioWin.IsDisposed()) then
     studioWin = uiWindow.New("StarForgeCameraUIDStudio", "__STARFORGE_UID_WIN_SESSION", paintStudioWindow)
-    studioWin.title = "Photo UID Spawner (Stellar Engine)"
+    studioWin.title = "Photo UID Spawner (Camera Integrated)"
     studioWin.ResumeParentOnClose = false
-    studioWin.Measure = function() return 510, 520 end
-    studioWin.ResizeLimits = { min_width = 450, min_height = 420 }
+    studioWin.Measure = function() return 540, 520 end
+    studioWin.ResizeLimits = { min_width = 480, min_height = 420 }
   end
   if studioWin.state and studioWin.state.open then
     studioWin.Close()
@@ -1161,20 +1422,20 @@ local function onTick()
   pollBuilds(now)
   if S.placing then tickPlacement() end
 
-  -- Hotkey Alt+U toggles the UID Spawner window
   if isKeyDown(B.kcU) and (isKeyHeld(B.kcLAlt) or isKeyHeld(B.kcRAlt)) then
     pcall(toggleStudioWindow)
   end
 end
 
 local function onSceneChange()
-  -- Cleanly recycle all summons on zone change so no orphaned models leak (Stellar SceneBound rule)
-  clearAllBuilds()
+  S.wasInCamera = false
+  clearAllBuilds("Zone changed — unloaded spawned players.")
 end
 
 function Plugin.OnLoad(a)
   api = a
   bindOnce()
+  S.wasInCamera = isCameraSessionActive()
 
   if UpdateBeat then
     pcall(function()
@@ -1191,7 +1452,7 @@ function Plugin.OnLoad(a)
   end)
 
   api.OnCleanup(function()
-    clearAllBuilds()
+    clearAllBuilds(nil)
     if tickListener and UpdateBeat then
       pcall(UpdateBeat.RemoveListener, UpdateBeat, tickListener)
       tickListener = nil
@@ -1215,19 +1476,19 @@ function Plugin.OnLoad(a)
     return "Spawning UID: " .. cleanUidText(clip)
   end, "uid_studio.spawn_clip")
   api.RegisterAction("Clear All Spawned", function()
-    clearAllBuilds()
+    clearAllBuilds("Cleared all spawned characters.")
     return "Cleared all spawned players"
   end, "uid_studio.clear")
 
   api.SetStatusProvider(function()
-    return string.format("Spawned: %d | %s", #S.builds, S.status)
+    return string.format("In Scene: %d | %s", #S.builds, S.status)
   end)
 
-  api.Log("Camera UID Spawner v2.0.0 loaded (Stellar GenModelByLuaSocialData -> CloneModel ECS -> Visibility Pass)")
+  api.Log("Camera UID Spawner v2.1.0 loaded (Camera Mode member sync + auto-unload on exit)")
 end
 
 function Plugin.OnUnload()
-  clearAllBuilds()
+  clearAllBuilds(nil)
 end
 
 return Plugin

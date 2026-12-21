@@ -1,8 +1,8 @@
 {
   "id": "starforge_camera_uid_studio",
   "name": "Camera UID Pull & Place Studio",
-  "version": "2.0.0",
-  "author": "StarForge · Spawner Ported from StellarProtocol",
+  "version": "2.1.0",
+  "author": "StarForge \u00b7 Spawner Ported from StellarProtocol",
   "category": "photography",
   "description": "Spawn ANY player by UID or Name with 100% accurate face, hair, outfit, accessories, and dyes using Stellar's GenModelByLuaSocialData -> CloneModel(ECS) -> Visibility Pass pipeline, plus Click-to-Place, Guild/Friends/Nearby tabs, and clean removal. Hotkey: Alt+U.",
   "tags": [
