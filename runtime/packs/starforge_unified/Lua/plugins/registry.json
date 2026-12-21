@@ -59,10 +59,10 @@
     {
       "id": "starforge_module_locker",
       "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
-      "version": "3.1.0",
+      "version": "3.2.0",
       "author": "StarForge",
       "category": "qol",
-      "description": "Endgame DPSDayo/ZDPS-style 4-slot Power Module solver: ALWAYS protects Life Wave +10, DMG Stack +10, Team Luck +10, Agile +10 & Equipped; enforces Life Wave + DMG Stack on every 6/6/6 and at least LW 6 or DMG Stack 6 on every 6/6/6/6; excludes all 9 dead affixes; keeps high-value Pareto future pieces.",
+      "description": "Endgame DPSDayo/ZDPS-style 4-slot Power Module solver: ALWAYS protects ALL Life Wave & DMG Stack modules + Team Luck +10, Agile +10 & Equipped; enforces LW+DS on 6/6/6 and LW6 or DS6 on 6/6/6/6; excludes all 9 dead affixes; exports full combo report to Lua/runtime/module_locker_report.txt.",
       "entrypoint": "plugins/starforge_module_locker/main.lua",
       "enabled": true,
       "config": {
@@ -72,7 +72,8 @@
         "keep_future_candidates": true,
         "future_min_dual_useful": 16,
         "future_min_triple_useful": 17,
-        "protect_equipped": true
+        "protect_equipped": true,
+        "always_keep_all_lw_dmg": true
       }
     },
     {

@@ -56,6 +56,7 @@ local S = {
     needLock = 0, needLockMust = 0, needUnlock = 0, equipped = 0,
   },
   bestComboSummary = "",
+  topCombos = {},
   solveMs = 0,
   busy = false,
   cancelRequested = false,
@@ -514,12 +515,23 @@ local function solveEndgameCombos(list, requireCore)
 
   local globalBestRank = 0
   local globalBestSummary = ""
+  local topCombos = {}
+  local seenComboSig = {}
 
   local function recordComboHit(ma, mb, mc, md, r, tierName)
     local label = formatActiveAffixes(tierName)
     if r > globalBestRank then
       globalBestRank = r
       globalBestSummary = label
+    end
+    if not seenComboSig[label] and #topCombos < 25 then
+      seenComboSig[label] = true
+      topCombos[#topCombos + 1] = {
+        rank = r,
+        tier = tierName,
+        label = label,
+        mods = { ma, mb, mc, md },
+      }
     end
     for _, xm in ipairs({ ma, mb, mc, md }) do
       if r > xm.comboRank then
@@ -663,14 +675,79 @@ local function solveEndgameCombos(list, requireCore)
     end
   end
 
-  return globalBestRank, globalBestSummary, (os.clock() - t0) * 1000.0
+  table.sort(topCombos, function(a, b)
+    if a.rank ~= b.rank then return a.rank > b.rank end
+    return a.label < b.label
+  end)
+
+  return globalBestRank, globalBestSummary, topCombos, (os.clock() - t0) * 1000.0
 end
 
 -- ---------------------------------------------------------------------------
--- Master Evaluator (Must +10s -> Core-Gated 6/6/6+ -> High-Value Future -> Trash)
+-- Master Evaluator (Must +10s/LW/DMG -> Core-Gated 6/6/6+ -> Future -> Trash)
 -- ---------------------------------------------------------------------------
 
+local function writeComboReportFile(list, stats, topCombos)
+  pcall(function()
+    local lines = {}
+    lines[#lines + 1] = string.format("=== StarForge Module 6/6/6+ Solver Report (Bag: %d modules · Solved in %.0fms) ===", stats.total, S.solveMs)
+    lines[#lines + 1] = string.format("KEEP: %d (Must/LW/DMG/+10s: %d | 6/6/6+ Combos: %d | Future: %d)  |  TRASH: %d (%d currently locked)",
+      stats.keep, stats.must, stats.combo, stats.future, stats.trash, stats.needUnlock)
+    lines[#lines + 1] = string.format("Combo Breakdown: 6/6/6/6 pieces=%d | 6/6/6/5 pieces=%d | 6/6/6 pieces=%d | Best=%s",
+      stats.c6666, stats.c6665, stats.c666, S.bestComboSummary ~= "" and S.bestComboSummary or "None")
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "--- Top Distinct 6/6/6+ Combos Found (" .. tostring(#topCombos) .. ") ---"
+    for i, c in ipairs(topCombos) do
+      local modStrs = {}
+      for _, xm in ipairs(c.mods) do
+        local ps = {}
+        for _, p in ipairs(xm.parts) do
+          if not p.isIgnored then ps[#ps + 1] = p.name .. "+" .. tostring(p.level) end
+        end
+        modStrs[#modStrs + 1] = "[" .. table.concat(ps, ", ") .. "]"
+      end
+      lines[#lines + 1] = string.format("%2d. %s  <=  %s", i, c.label, table.concat(modStrs, " + "))
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "--- Must-Keep (+10s / LW / DMG / Equipped) ---"
+    local shownMust = 0
+    for _, m in ipairs(list) do
+      if m.tier == "must" then
+        shownMust = shownMust + 1
+        local ps = {}
+        for _, p in ipairs(m.parts) do ps[#ps + 1] = p.name .. (p.isIgnored and "(x)" or "") .. "+" .. tostring(p.level) end
+        lines[#lines + 1] = string.format("  [%s] Q%d %s | %s | %s",
+          m.locked and "LOCKED" or "OPEN", m.quality, m.uuidStr, table.concat(ps, ", "), m.reason)
+      end
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "--- 6/6/6+ Combo Pieces (Non-Must) ---"
+    for _, m in ipairs(list) do
+      if m.tier == "combo" then
+        local ps = {}
+        for _, p in ipairs(m.parts) do ps[#ps + 1] = p.name .. (p.isIgnored and "(x)" or "") .. "+" .. tostring(p.level) end
+        lines[#lines + 1] = string.format("  [%s] Q%d %s | %s | %s",
+          m.locked and "LOCKED" or "OPEN", m.quality, m.uuidStr, table.concat(ps, ", "), m.reason)
+      end
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "--- High-Value Future Candidates ---"
+    for _, m in ipairs(list) do
+      if m.tier == "future" then
+        local ps = {}
+        for _, p in ipairs(m.parts) do ps[#ps + 1] = p.name .. (p.isIgnored and "(x)" or "") .. "+" .. tostring(p.level) end
+        lines[#lines + 1] = string.format("  [%s] Q%d %s | %s | %s",
+          m.locked and "LOCKED" or "OPEN", m.quality, m.uuidStr, table.concat(ps, ", "), m.reason)
+      end
+    end
+
+    local f = io.open("Lua/runtime/module_locker_report.txt", "w")
+    if f then f:write(table.concat(lines, "\n") .. "\n"); f:close() end
+  end)
+end
+
 local function evaluateModules(list)
+  local keepAllLwDmg   = api.GetConfig("always_keep_all_lw_dmg", true) ~= false
   local keepCore10s    = api.GetConfig("always_keep_core_10s", true) ~= false
   local keepAgile10    = api.GetConfig("always_keep_agile_10", true) ~= false
   local requireCore    = api.GetConfig("require_lw_ds_in_combos", true) ~= false
@@ -680,8 +757,9 @@ local function evaluateModules(list)
   local protectEq      = api.GetConfig("protect_equipped", true) ~= false
 
   -- 1. Run exact core-gated 4-slot 6/6/6/6 -> 6/6/6/5 -> 6/6/6 solver
-  local _, bestSummary, solveMs = solveEndgameCombos(list, requireCore)
+  local _, bestSummary, topCombos, solveMs = solveEndgameCombos(list, requireCore)
   S.bestComboSummary = bestSummary or ""
+  S.topCombos = topCombos or {}
   S.solveMs = solveMs or 0
 
   -- 2. High-Value Future Candidates (ONLY genuinely high-value non-dominated pieces!)
@@ -762,9 +840,13 @@ local function evaluateModules(list)
     end
     if keepCore10s and m.hasLW10 then
       isMust = true; mustReasons[#mustReasons + 1] = "Life Wave +10"
+    elseif keepAllLwDmg and m.lwLv > 0 then
+      isMust = true; mustReasons[#mustReasons + 1] = "Life Wave +" .. tostring(m.lwLv)
     end
     if keepCore10s and m.hasDS10 then
       isMust = true; mustReasons[#mustReasons + 1] = "DMG Stack +10"
+    elseif keepAllLwDmg and m.dsLv > 0 then
+      isMust = true; mustReasons[#mustReasons + 1] = "DMG Stack +" .. tostring(m.dsLv)
     end
     if keepCore10s and m.hasTL10 then
       isMust = true; mustReasons[#mustReasons + 1] = "Team Luck +10"
@@ -828,6 +910,7 @@ local function evaluateModules(list)
   S.modules = list
   S.stats = stats
   S.lastScanAt = os.time()
+  writeComboReportFile(list, stats, S.topCombos)
   return stats
 end
 
@@ -1019,6 +1102,8 @@ local function applyLockQueue(queue)
 end
 
 local function isHardProtected(m)
+  local keepAllLwDmg = (api and api.GetConfig and api.GetConfig("always_keep_all_lw_dmg", true) ~= false)
+  if keepAllLwDmg and (m.lwLv > 0 or m.dsLv > 0) then return true end
   return m.equipped or m.hasLW10 or m.hasDS10 or m.hasTL10 or m.hasAgile10
 end
 
