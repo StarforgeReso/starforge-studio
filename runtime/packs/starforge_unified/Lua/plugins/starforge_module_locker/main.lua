@@ -19,7 +19,7 @@ if not okWin then uiWindow = nil end
 
 local scanWin = nil
 local MOD_PACKAGE_KEY = 5 -- E.BackPackItemPackageType.Mod
-local BATCH_CHUNK_SIZE = 20
+local BATCH_CHUNK_SIZE = 25
 
 local MUST_KEEP_KEYWORDS = {
   life_wave = { "life wave", "lifewave", "生命波动", "生命之波" },
@@ -484,10 +484,15 @@ local function applyLockQueue(queue)
   if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
 
   api.RunCoro(function()
-    local cs = Z and Z.CancelSource and Z.CancelSource.Rent and Z.CancelSource.Rent() or nil
-    local tok = getFreshCancelToken(cs)
     local done, failed = 0, 0
     local firstErr = nil
+
+    local function sleepSec(sec)
+      local dcs = Z and Z.CancelSource and Z.CancelSource.Rent and Z.CancelSource.Rent() or nil
+      local dtok = getFreshCancelToken(dcs)
+      pcall(function() Z.Delay(sec, dtok) end)
+      if dcs and dcs.Recycle then pcall(function() dcs:Recycle() end) end
+    end
 
     local idx = 1
     local total = #queue
@@ -505,8 +510,12 @@ local function applyLockQueue(queue)
         end
       end
 
-      -- Exact verified BPSR native RPC: LockItem(lockUuids, unlockUuids, cancelToken)
+      -- Mint a brand-new CancelToken PER RPC chunk (ZRpc consumes each token after 1 ProxyCall!)
+      local cs = Z and Z.CancelSource and Z.CancelSource.Rent and Z.CancelSource.Rent() or nil
+      local tok = getFreshCancelToken(cs)
       local ok, res = pcall(wp.LockItem, lockList, unlockList, tok)
+      if cs and cs.Recycle then pcall(function() cs:Recycle() end) end
+
       if not ok then
         firstErr = tostring(res)
         failed = failed + #chunk
@@ -522,7 +531,7 @@ local function applyLockQueue(queue)
       end
 
       -- Wait briefly for container dirty-delta sync so IsItemLocked reflects the real bag state
-      pcall(function() Z.Delay(0.18, tok) end)
+      sleepSec(0.16)
 
       local chunkUpdated = 0
       for _, jb in ipairs(chunk) do
@@ -537,7 +546,7 @@ local function applyLockQueue(queue)
 
       -- If server hasn't flushed dirty delta yet on chunk 1, give one extra beat before deciding
       if idx == 1 and chunkUpdated == 0 and errCode == nil then
-        pcall(function() Z.Delay(0.30, tok) end)
+        sleepSec(0.30)
         failed = failed - #chunk
         for _, jb in ipairs(chunk) do
           if isItemLockedSafe(jb.mod.uuid) == jb.wantLock then
@@ -566,11 +575,10 @@ local function applyLockQueue(queue)
 
       idx = lastIdx + 1
       if idx <= total then
-        pcall(function() Z.Delay(0.14, tok) end)
+        sleepSec(0.10)
       end
     end
 
-    if cs and cs.Recycle then pcall(function() cs:Recycle() end) end
     S.busy = false
     refreshOpenBagUi()
     scanInventory()
