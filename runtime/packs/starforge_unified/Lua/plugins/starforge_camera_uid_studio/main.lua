@@ -197,12 +197,104 @@ local studioWin = nil
 local tickListener = nil
 local lastReassertAt = 0
 local sceneEventBound = false
+local pendingWinRender = false
+
+local function isInCameraMode()
+  local ok, active = pcall(function()
+    return Z and Z.UIMgr and (Z.UIMgr:IsActive("camerasys_main_pc") == true or Z.UIMgr:IsActive("camerasys") == true)
+  end)
+  return ok and active == true
+end
+
+-- Keeps spawns alive while temporarily inside Wardrobe or Face Editor opened from Camera Mode
+local function isCameraSessionActive()
+  if isInCameraMode() then return true end
+  local ok, sub = pcall(function()
+    if not (Z and Z.UIMgr) then return false end
+    return Z.UIMgr:IsActive("fashion_system") == true or Z.UIMgr:IsActive("face_edit") == true
+  end)
+  return ok and sub == true
+end
+
+local function isEventSystemSelecting()
+  local ok, sel = pcall(function()
+    local t = safeType("UnityEngine.EventSystems.EventSystem")
+    if not t then return false end
+    local es = tolua.getmethod(t, "get_current"):Call()
+    if not es then return false end
+    return tolua.getmethod(t, "get_alreadySelecting"):Call(es) == true
+  end)
+  return ok and sel == true
+end
+
+local function clearEventSystemFocus()
+  pcall(function()
+    local t = safeType("UnityEngine.EventSystems.EventSystem")
+    if not t then return end
+    local es = tolua.getmethod(t, "get_current"):Call()
+    if not es then return end
+    if tolua.getmethod(t, "get_alreadySelecting"):Call(es) == true then return end
+    tolua.getmethod(t, "SetSelectedGameObject", safeType("UnityEngine.GameObject")):Call(es, nil)
+  end)
+end
+
+-- Unsticks gameplay keys (Q Glide, F Interact, movement, skills) if a ZInputField
+-- or Camera Mode / player_custom_move session left input mode or IgnoreMgr locked.
+local function restoreGameplayInput(forcePlayerMode)
+  clearEventSystemFocus()
+  pcall(function()
+    local pcm = package.loaded["ext.camera.player_custom_move"]
+    if type(pcm) == "table" and pcm.running and type(pcm.Stop) == "function" then
+      pcm:Stop()
+    end
+  end)
+  if forcePlayerMode or (not isCameraSessionActive()) then
+    pcall(function()
+      if Z and Z.IgnoreMgr and Panda and Panda.ZGame and Panda.ZGame.EInputMask and Panda.ZGame.EIgnoreMaskSource then
+        for _, srcName in ipairs({ "EPayWebView", "EGm" }) do
+          local src = Panda.ZGame.EIgnoreMaskSource[srcName]
+          if src ~= nil then
+            for _, mname in ipairs({ "Move", "Rush", "ClimbRush", "Jump", "Glide", "Interact", "NormalAttack", "Skill", "Flow" }) do
+              local m = Panda.ZGame.EInputMask[mname]
+              if m ~= nil then
+                pcall(Z.IgnoreMgr.SetInputIgnore, Z.IgnoreMgr, m, false, src)
+              end
+            end
+          end
+        end
+      end
+    end)
+    pcall(function()
+      if not B.interop then return end
+      local mgr = B.interop.GetSingleton("Panda.ZInput.ZInputMapModeMgr")
+      if not mgr then return end
+      local eUi = B.interop.EnumValue("Panda.ZInput.EInputMode", "UI")
+      local ePhoto = B.interop.EnumValue("Panda.ZInput.EInputMode", "TakePhotoCommon")
+      local ePlayer = B.interop.EnumValue("Panda.ZInput.EInputMode", "Player")
+      local curMode = B.interop.GetMember(mgr, "InputMode")
+      local mClear = B.interop.FindMethodByArity("Panda.ZInput.ZInputMapModeMgr", "ClearInputMode", 1)
+      local mChange = B.interop.FindMethodByArity("Panda.ZInput.ZInputMapModeMgr", "ChangeInputMode", 2)
+      if forcePlayerMode or curMode == eUi or curMode == ePhoto then
+        if mClear and eUi then pcall(function() mClear:Invoke(mgr, tolua.toarray({ eUi }, typeof(System.Object))) end) end
+        if mClear and ePhoto then pcall(function() mClear:Invoke(mgr, tolua.toarray({ ePhoto }, typeof(System.Object))) end) end
+        if mChange and ePlayer then pcall(function() mChange:Invoke(mgr, tolua.toarray({ ePlayer, true }, typeof(System.Object))) end) end
+      end
+    end)
+  end
+end
 
 local function setStatus(msg, kind)
   S.status = tostring(msg or "")
   S.statusKind = kind or "info"
   if studioWin and studioWin.state and studioWin.state.open then
-    pcall(studioWin.Render)
+    -- Defer redraw by 1 frame if a ZInputField is currently dispatching OnDeselect/OnEndEdit
+    -- so Unity EventSystem cleanly releases UI input mode before the control is destroyed!
+    if isEventSystemSelecting() then
+      pendingWinRender = true
+    else
+      clearEventSystemFocus()
+      pcall(studioWin.Render)
+    end
   end
 end
 
@@ -231,23 +323,6 @@ local function isKeyHeld(kc)
   if not (B.fnGetKey and kc) then return false end
   local ok, v = pcall(B.fnGetKey.Call, B.fnGetKey, kc)
   return ok and v == true
-end
-
-local function isInCameraMode()
-  local ok, active = pcall(function()
-    return Z and Z.UIMgr and (Z.UIMgr:IsActive("camerasys_main_pc") == true or Z.UIMgr:IsActive("camerasys") == true)
-  end)
-  return ok and active == true
-end
-
--- Keeps spawns alive while temporarily inside Wardrobe or Face Editor opened from Camera Mode
-local function isCameraSessionActive()
-  if isInCameraMode() then return true end
-  local ok, sub = pcall(function()
-    if not (Z and Z.UIMgr) then return false end
-    return Z.UIMgr:IsActive("fashion_system") == true or Z.UIMgr:IsActive("face_edit") == true
-  end)
-  return ok and sub == true
 end
 
 -- ---------------------------------------------------------------------------
@@ -518,12 +593,6 @@ local function attachToCameraMember(rec)
   if attached then
     rec.inCameraMember = true
     dispatchCameraMemberUpdate()
-    pcall(function()
-      local pcm = package.loaded["ext.camera.player_custom_move"]
-      if type(pcm) == "table" and type(pcm.Start) == "function" then
-        pcm:Start(rec.charId, nil)
-      end
-    end)
   end
   return attached
 end
@@ -533,7 +602,7 @@ local function detachFromCameraMember(rec)
   local cid = rec.charId
   pcall(function()
     local pcm = package.loaded["ext.camera.player_custom_move"]
-    if type(pcm) == "table" and pcm.targetUid == cid and type(pcm.Stop) == "function" then
+    if type(pcm) == "table" and pcm.running and type(pcm.Stop) == "function" then
       pcm:Stop()
     end
   end)
@@ -945,18 +1014,20 @@ end
 -- ---------------------------------------------------------------------------
 
 local function pollBuilds(now)
-  -- 1. Detect Camera Mode exit -> automatically unload ALL spawned players cleanly!
+  -- 1. Detect Camera Mode exit -> automatically unload ALL spawned players & restore gameplay inputs!
   local camActive = isCameraSessionActive()
   if camActive then
     S.wasInCamera = true
   elseif S.wasInCamera then
     S.wasInCamera = false
+    if studioWin and studioWin.state and studioWin.state.open then
+      clearEventSystemFocus()
+      pcall(studioWin.Close)
+    end
     if #S.builds > 0 then
       clearAllBuilds("Exited Camera Mode — unloaded all spawned players.")
     end
-    if studioWin and studioWin.state and studioWin.state.open then
-      pcall(studioWin.Close)
-    end
+    restoreGameplayInput(true)
     return
   end
 
@@ -1404,7 +1475,9 @@ local function toggleStudioWindow()
     studioWin.ResizeLimits = { min_width = 480, min_height = 420 }
   end
   if studioWin.state and studioWin.state.open then
+    clearEventSystemFocus()
     studioWin.Close()
+    if not isCameraSessionActive() then restoreGameplayInput(false) end
     return "Closed UID Spawner"
   else
     studioWin.Open()
@@ -1418,6 +1491,13 @@ end
 
 local function onTick()
   if not B.bound then bindOnce() end
+  if pendingWinRender and (not isEventSystemSelecting()) then
+    pendingWinRender = false
+    if studioWin and studioWin.state and studioWin.state.open then
+      clearEventSystemFocus()
+      pcall(studioWin.Render)
+    end
+  end
   local now = nowSec()
   pollBuilds(now)
   if S.placing then tickPlacement() end
@@ -1430,12 +1510,17 @@ end
 local function onSceneChange()
   S.wasInCamera = false
   clearAllBuilds("Zone changed — unloaded spawned players.")
+  restoreGameplayInput(false)
 end
 
 function Plugin.OnLoad(a)
   api = a
   bindOnce()
   S.wasInCamera = isCameraSessionActive()
+  -- Automatically unstick gameplay inputs (Q/F) on reload if outside Camera Mode
+  if not S.wasInCamera then
+    restoreGameplayInput(true)
+  end
 
   if UpdateBeat then
     pcall(function()
@@ -1479,6 +1564,10 @@ function Plugin.OnLoad(a)
     clearAllBuilds("Cleared all spawned characters.")
     return "Cleared all spawned players"
   end, "uid_studio.clear")
+  api.RegisterAction("Fix Stuck Keys (Q / F)", function()
+    restoreGameplayInput(true)
+    return "Restored gameplay input mode (Q / F / Movement)"
+  end, "uid_studio.fix_keys")
 
   api.SetStatusProvider(function()
     return string.format("In Scene: %d | %s", #S.builds, S.status)
