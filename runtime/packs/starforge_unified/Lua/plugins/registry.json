@@ -58,19 +58,20 @@
     },
     {
       "id": "starforge_module_locker",
-      "name": "Smart Module Auto-Locker & Combo Scanner",
-      "version": "2.2.1",
+      "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
+      "version": "3.0.0",
       "author": "StarForge",
       "category": "qol",
-      "description": "Scans your Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave, DMG Stack & Equipped modules, and procedurally bulk-locks/unlocks directly in your real bag via BPSR's native LockItem batch RPC.",
+      "description": "DPSDayo/ZDPS-style exact 4-slot Power Module combo solver (6/6/6, 6/6/6/5, 6/6/6/6) + Pareto future-candidate filter. Excludes dead/defensive/healing affixes (except Agile +10), ALWAYS protects Life Wave, DMG Stack, Agile +10 & Equipped, and bulk-locks/unlocks directly in your real bag.",
       "entrypoint": "plugins/starforge_module_locker/main.lua",
       "enabled": true,
       "config": {
         "always_keep_life_wave": true,
         "always_keep_dmg_stack": true,
-        "keep_gold_triple_effect": true,
-        "min_combo_link_total": 10,
-        "min_quality_keep": 4,
+        "always_keep_agile_10": true,
+        "keep_future_candidates": true,
+        "future_min_dual_useful": 15,
+        "future_min_triple_useful": 16,
         "protect_equipped": true
       }
     },

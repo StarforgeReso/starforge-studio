@@ -1,15 +1,18 @@
--- StarForge Smart Module Auto-Locker & Combo Scanner v2.2.0 (`starforge_module_locker`)
--- Procedurally locks/unlocks Power Modules directly in your real BPSR bag (`E.BackPackItemPackageType.Mod` = 5)
--- using BPSR's verified native batch RPC:
---     `require("zproxy.world_proxy").LockItem(lockUuids, unlockUuids, cancelToken)`
---
--- Features:
---   * Scans every Power Module in your bag (`CharSerialize.itemPackage.packages[5].items`)
---   * ALWAYS keeps & locks `Life Wave`, `DMG Stack`, and Equipped (`modSlots`) modules
---   * Evaluates cross-bag Lv.5/Lv.6 (16+/20+) meta combos, dual-meta Golds, and high-link 3-effect Golds
---   * 1-click `Lock LW / DMG Only`, `Lock All Keepers`, `Unlock Trash`, `Auto-Sync All`, plus per-row Lock/Unlock
---   * Server-safe 20-item batch chunking with a fresh live `Z.CancelSource.Rent():CreateToken()` token
---   * Triple safety guard: NEVER bulk-unlocks Equipped, `Life Wave`, or `DMG Stack` modules!
+-- StarForge Smart Module Auto-Locker & 6/6/6+ Combo Solver v3.0.0 (`starforge_module_locker`)
+-- DPSDayo / ZDPS-style exact 4-slot Power Module combo optimizer + real bag bulk locker:
+--   * Strictly EXCLUDES dead/non-DPS affixes from all combo math:
+--       Healing Boost, Healing Enhance, Resistance, Armor, Life Condense,
+--       First Aid, Final Protection, Life Steal, and Agile (EXCEPT Agile +10!)
+--   * ALWAYS protects (Must-Keep, never unlocked):
+--       Equipped (`modSlots`), `Life Wave`, `DMG Stack`, and `Agile +10` (for pull speed)
+--   * Exact 4-Slot Branch-and-Bound Combo Solver:
+--       Finds every non-dominated module participating in real `6,6,6,6` (4x Lv.6 = 20+),
+--       `6,6,6,5` (3x Lv.6 + 1x Lv.5 = 16+), or `6,6,6` (3x Lv.6) combos using ONLY useful affixes!
+--   * Strict Pareto-Pruned Future Candidates:
+--       Keeps genuine high-ceiling future pieces (`+10` useful affix, Dual useful >= 15, Triple useful >= 16)
+--       while rejecting dominated duplicates and ALL useless Golds/Purples!
+--   * Bulk locks/unlocks directly in your real bag via BPSR's native 25-item batch RPC:
+--       `require("zproxy.world_proxy").LockItem(lockUuids, unlockUuids, freshToken)`
 
 local Plugin = {}
 local api = nil
@@ -21,33 +24,41 @@ local scanWin = nil
 local MOD_PACKAGE_KEY = 5 -- E.BackPackItemPackageType.Mod
 local BATCH_CHUNK_SIZE = 25
 
+-- Always-keep special effects
 local MUST_KEEP_KEYWORDS = {
   life_wave = { "life wave", "lifewave", "生命波动", "生命之波" },
   dmg_stack = { "dmg stack", "damage stack", "dmgstack", "伤害叠加", "增伤叠加" },
+  agile     = { "agile", "灵动", "迅捷", "敏捷移动" },
 }
 
-local META_COMBO_KEYWORDS = {
-  "life wave", "lifewave",
-  "dmg stack", "damage stack",
-  "crit focus", "critical focus", "crit",
-  "luck focus", "luck",
-  "attack spd", "attack speed", "agile", "haste",
-  "cast focus", "cast speed",
-  "extreme", "team luck", "team crit",
-  "first aid", "healing", "life steal",
-  "armor", "resistance", "block", "shield",
-  "special attack", "elite strike", "boss",
-  "strength", "agility", "intellect",
+-- Strictly blacklisted dead/defensive/healing affixes (0 value in combo math!)
+local IGNORED_AFFIX_KEYWORDS = {
+  "healing boost", "healingboost", "治疗加成", "治疗提升",
+  "healing enhance", "healingenhance", "治疗强化", "治疗增强",
+  "resistance", "抗性", "元素抗性",
+  "armor", "护甲", "防御",
+  "life condense", "lifecondense", "生命凝聚",
+  "first aid", "firstaid", "急救",
+  "final protection", "finalprotection", "终极防护", "最终防护", "绝境防护",
+  "life steal", "lifesteal", "生命偷取", "吸血",
+  "agile", "灵动", "迅捷",
 }
 
 local S = {
-  tab = "all",     -- "all" | "must" | "keep" | "trash"
+  tab = "all", -- "all" | "must" | "combo" | "future" | "trash"
   page = 1,
   modules = {},
-  stats = { total = 0, keep = 0, trash = 0, must = 0, needLock = 0, needLockMust = 0, needUnlock = 0, equipped = 0 },
+  stats = {
+    total = 0, keep = 0, trash = 0,
+    must = 0, combo = 0, future = 0,
+    c6666 = 0, c6665 = 0, c666 = 0,
+    needLock = 0, needLockMust = 0, needUnlock = 0, equipped = 0,
+  },
+  bestComboSummary = "",
+  solveMs = 0,
   busy = false,
   cancelRequested = false,
-  status = "Click 'Scan Bag' to analyze all Power Modules in your bag.",
+  status = "Click 'Scan Bag' to run the 6/6/6+ exact module combo solver.",
   lastScanAt = 0,
 }
 
@@ -182,7 +193,7 @@ local function readEquippedModuleSet()
 end
 
 -- ---------------------------------------------------------------------------
--- Live Inventory Reader & Smart Evaluation (Life Wave + DMG Stack + Combos)
+-- Live Inventory Reader (Separates Useful Affixes vs Blacklisted Dead Affixes)
 -- ---------------------------------------------------------------------------
 
 local function readModuleParts(item, uuid, modInfosMap)
@@ -218,13 +229,19 @@ local function readModuleParts(item, uuid, modInfosMap)
         lv = math.floor(tonumber(initLinks[idx]))
       end
       local ename = lookupEffectName(idNum)
+      local isLW = matchesAny(ename, MUST_KEEP_KEYWORDS.life_wave)
+      local isDS = matchesAny(ename, MUST_KEEP_KEYWORDS.dmg_stack)
+      local isAg = matchesAny(ename, MUST_KEEP_KEYWORDS.agile)
+      -- Life Wave & DMG Stack are NEVER ignored even if localized oddly
+      local isIgnored = (not isLW) and (not isDS) and matchesAny(ename, IGNORED_AFFIX_KEYWORDS)
       parts[#parts + 1] = {
         id = idNum,
         name = ename,
         level = lv,
-        isLifeWave = matchesAny(ename, MUST_KEEP_KEYWORDS.life_wave),
-        isDmgStack = matchesAny(ename, MUST_KEEP_KEYWORDS.dmg_stack),
-        isMeta = matchesAny(ename, META_COMBO_KEYWORDS),
+        isLifeWave = isLW,
+        isDmgStack = isDS,
+        isAgile = isAg,
+        isIgnored = isIgnored,
       }
     end
   end
@@ -255,18 +272,27 @@ local function readAllModulesFromBag()
         local name = (itemRow and itemRow.Name and tostring(itemRow.Name) ~= "" and tostring(itemRow.Name))
           or ("Module #" .. tostring(cfgId))
         local modType = modRow and tonumber(modRow.ModType) or 0
+
         local totalLink = 0
-        local hasLifeWave, hasDmgStack = false, false
-        local metaCount, metaLink = 0, 0
+        local usefulParts = {}
+        local usefulMap = {}
+        local usefulTotal, usefulMax = 0, 0
+        local hasLifeWave, hasDmgStack, hasAgile10 = false, false, false
+
         for _, p in ipairs(parts) do
-          totalLink = totalLink + (p.level or 0)
+          local lv = p.level or 0
+          totalLink = totalLink + lv
           if p.isLifeWave then hasLifeWave = true end
           if p.isDmgStack then hasDmgStack = true end
-          if p.isMeta then
-            metaCount = metaCount + 1
-            metaLink = metaLink + (p.level or 0)
+          if p.isAgile and lv >= 10 then hasAgile10 = true end
+          if not p.isIgnored and lv > 0 then
+            usefulParts[#usefulParts + 1] = p
+            usefulMap[p.id] = (usefulMap[p.id] or 0) + lv
+            usefulTotal = usefulTotal + lv
+            if lv > usefulMax then usefulMax = lv end
           end
         end
+
         out[#out + 1] = {
           uuid = uuid,
           uuidStr = tostring(uuid),
@@ -277,14 +303,20 @@ local function readAllModulesFromBag()
           parts = parts,
           partCount = #parts,
           totalLink = totalLink,
-          metaCount = metaCount,
-          metaLink = metaLink,
+          usefulParts = usefulParts,
+          usefulMap = usefulMap,
+          usefulCount = #usefulParts,
+          usefulTotal = usefulTotal,
+          usefulMax = usefulMax,
           hasLifeWave = hasLifeWave,
           hasDmgStack = hasDmgStack,
+          hasAgile10 = hasAgile10,
           equipped = equipped[tostring(uuid)] == true,
           locked = isItemLockedSafe(uuid, item),
           keep = false,
-          tier = "trash",
+          tier = "trash",       -- "must" | "combo" | "future" | "trash"
+          comboRank = 0,        -- 3 = 6/6/6/6, 2 = 6/6/6/5, 1 = 6/6/6
+          comboLabel = nil,
           reason = "",
         }
       end
@@ -294,95 +326,422 @@ local function readAllModulesFromBag()
   return out, nil
 end
 
-local function evaluateModules(list)
-  local keepLifeWave = api.GetConfig("always_keep_life_wave", true) ~= false
-  local keepDmgStack = api.GetConfig("always_keep_dmg_stack", true) ~= false
-  local keepGoldTriple = api.GetConfig("keep_gold_triple_effect", true) ~= false
-  local minTotalLink = tonumber(api.GetConfig("min_combo_link_total", 10)) or 10
-  local minQuality = tonumber(api.GetConfig("min_quality_keep", 4)) or 4
-  local protectEquipped = api.GetConfig("protect_equipped", true) ~= false
+-- ---------------------------------------------------------------------------
+-- DPSDayo / ZDPS-Style Exact 4-Slot 6/6/6 -> 6/6/6/5 -> 6/6/6/6 Combo Solver
+-- + Strict Pareto Dominance Filter (Excludes All Blacklisted Affixes!)
+-- ---------------------------------------------------------------------------
 
-  local byEffect = {}
+-- Returns true if module `b` dominates `a` across EVERY useful affix (b >= a on every useful affix)
+local function dominatesUseful(b, a)
+  if b.usefulTotal < a.usefulTotal or b.usefulCount < a.usefulCount then return false end
+  for eid, lvA in pairs(a.usefulMap) do
+    if (b.usefulMap[eid] or 0) < lvA then return false end
+  end
+  -- Break exact ties deterministically so we keep top 4 copies, never drop all ties!
+  if b.usefulTotal == a.usefulTotal and b.usefulCount == a.usefulCount then
+    if b.quality ~= a.quality then return b.quality > a.quality end
+    return b.uuidStr < a.uuidStr
+  end
+  return true
+end
+
+-- Assign compact integer indices 1..K to all useful affix IDs for blazing-fast array math
+local function solveEndgameCombos(list)
+  local t0 = os.clock()
+
+  -- 1. Build compact useful affix table & per-affix top-1 maximums
+  local eidToIdx = {}
+  local idxToName = {}
+  local K = 0
+  local rawPool = {}
+
   for _, m in ipairs(list) do
-    for _, p in ipairs(m.parts) do
-      if p.isMeta and p.level > 0 then
-        local bucket = byEffect[p.id]
-        if not bucket then bucket = {}; byEffect[p.id] = bucket end
-        bucket[#bucket + 1] = { mod = m, level = p.level, metaLink = m.metaLink, totalLink = m.totalLink }
+    if m.usefulTotal > 0 then
+      local vec = {}
+      local ids = {}
+      for eid, lv in pairs(m.usefulMap) do
+        local idx = eidToIdx[eid]
+        if not idx then
+          K = K + 1
+          eidToIdx[eid] = K
+          idxToName[K] = lookupEffectName(eid)
+          idx = K
+        end
+        vec[idx] = lv
+        ids[#ids + 1] = idx
+      end
+      m._vec = vec
+      m._ids = ids
+      rawPool[#rawPool + 1] = m
+    end
+  end
+
+  if #rawPool < 4 or K < 3 then
+    return 0, "", (os.clock() - t0) * 1000.0
+  end
+
+  -- Sort descending by usefulTotal (highest firepower modules first!)
+  table.sort(rawPool, function(a, b)
+    if a.usefulTotal ~= b.usefulTotal then return a.usefulTotal > b.usefulTotal end
+    if a.usefulCount ~= b.usefulCount then return a.usefulCount > b.usefulCount end
+    if a.usefulMax ~= b.usefulMax then return a.usefulMax > b.usefulMax end
+    if a.quality ~= b.quality then return a.quality > b.quality end
+    return a.uuidStr < b.uuidStr
+  end)
+
+  -- 2. Strict Pareto Pruning (k=4 slots):
+  --    A module is strictly obsolete for 4-slot combos if >= 4 other modules dominate it on every useful affix!
+  local top3Max = (rawPool[1] and rawPool[1].usefulTotal or 0)
+    + (rawPool[2] and rawPool[2].usefulTotal or 0)
+    + (rawPool[3] and rawPool[3].usefulTotal or 0)
+  local minFeasibleUseful = math.max(1, 60 - top3Max) -- Hard mathematical floor for 6/6/6 (3 * 20 = 60)!
+
+  local pool = {}
+  for i = 1, #rawPool do
+    local m = rawPool[i]
+    if m.usefulTotal < minFeasibleUseful then break end
+    local domCount = 0
+    -- Only modules with >= usefulTotal appear earlier in rawPool!
+    for j = 1, #pool do
+      if dominatesUseful(pool[j], m) then
+        domCount = domCount + 1
+        if domCount >= 4 then break end
+      end
+    end
+    if domCount < 4 then
+      pool[#pool + 1] = m
+    end
+  end
+
+  local N = #pool
+  if N < 4 then
+    return 0, "", (os.clock() - t0) * 1000.0
+  end
+
+  -- Precompute per-affix max single-module value `max1[idx]` and max 2-module value `max2[idx]`
+  local max1, max2 = {}, {}
+  for idx = 1, K do max1[idx] = 0; max2[idx] = 0 end
+  for i = 1, N do
+    local vec = pool[i]._vec
+    for _, idx in ipairs(pool[i]._ids) do
+      local lv = vec[idx]
+      if lv > max1[idx] then
+        max2[idx] = max1[idx]
+        max1[idx] = lv
+      elseif lv > max2[idx] then
+        max2[idx] = lv
       end
     end
   end
 
-  local comboContributors = {}
-  for eid, rows in pairs(byEffect) do
-    table.sort(rows, function(a, b)
-      if a.level ~= b.level then return a.level > b.level end
-      if a.metaLink ~= b.metaLink then return a.metaLink > b.metaLink end
-      return a.totalLink > b.totalLink
-    end)
-    local topSum = 0
-    local topN = math.min(4, #rows)
-    for i = 1, topN do topSum = topSum + rows[i].level end
-    if topSum >= 16 then
-      local ename = lookupEffectName(eid)
-      for i = 1, topN do
-        if rows[i].level >= 4 or rows[i].metaLink >= 7 then
-          local u = rows[i].mod.uuidStr
-          if not comboContributors[u] then
-            comboContributors[u] = string.format("%s Lv.5/6 Combo (+%d)", ename, rows[i].level)
+  -- Also drop affixes whose total top-4 sum across the bag can't even reach 16 (cannot even be Lv.5!)
+  local viableAffix = {}
+  for idx = 1, K do
+    local vals = {}
+    for i = 1, N do
+      local lv = pool[i]._vec[idx]
+      if lv then vals[#vals + 1] = lv end
+    end
+    table.sort(vals, function(a, b) return a > b end)
+    local s4 = (vals[1] or 0) + (vals[2] or 0) + (vals[3] or 0) + (vals[4] or 0)
+    viableAffix[idx] = (s4 >= 16)
+  end
+
+  -- Build compact per-module array of ONLY viable affixes (`_vids`, `_vvals`, `_vsum`)
+  for i = 1, N do
+    local m = pool[i]
+    local vids, vvals = {}, {}
+    local vsum = 0
+    for _, idx in ipairs(m._ids) do
+      if viableAffix[idx] then
+        local lv = m._vec[idx]
+        vids[#vids + 1] = idx
+        vvals[#vvals + 1] = lv
+        vsum = vsum + lv
+      end
+    end
+    m._vids = vids
+    m._vvals = vvals
+    m._vlen = #vids
+    m._vsum = vsum
+  end
+
+  -- Re-sort pool by viable useful sum descending
+  table.sort(pool, function(a, b)
+    if a._vsum ~= b._vsum then return a._vsum > b._vsum end
+    return a.usefulTotal > b.usefulTotal
+  end)
+
+  -- Scratch cumulative sum array `acc[1..K]`
+  local acc = {}
+  for idx = 1, K do acc[idx] = 0 end
+
+  local function rankCombo(c20, c16)
+    if c20 >= 4 then return 3, "6/6/6/6" end
+    if c20 >= 3 and c16 >= 4 then return 2, "6/6/6/5" end
+    if c20 >= 3 then return 1, "6/6/6" end
+    return 0, nil
+  end
+
+  local function formatActiveAffixes(tierName)
+    local lv6, lv5 = {}, {}
+    for idx = 1, K do
+      local v = acc[idx]
+      if v >= 20 then lv6[#lv6 + 1] = idxToName[idx]
+      elseif v >= 16 then lv5[#lv5 + 1] = idxToName[idx] end
+    end
+    local s = tierName .. " (" .. table.concat(lv6, " / ")
+    if #lv5 > 0 then s = s .. " + Lv5:" .. table.concat(lv5, "/") end
+    return s .. ")"
+  end
+
+  local globalBestRank = 0
+  local globalBestSummary = ""
+
+  local function recordComboHit(ma, mb, mc, md, r, tierName)
+    local label = formatActiveAffixes(tierName)
+    if r > globalBestRank then
+      globalBestRank = r
+      globalBestSummary = label
+    end
+    for _, xm in ipairs({ ma, mb, mc, md }) do
+      if r > xm.comboRank then
+        xm.comboRank = r
+        xm.comboLabel = label
+      end
+    end
+  end
+
+  -- Fast exact test: given fixed module `pool[fixedIdx]`, try to find its BEST achievable combo
+  -- (checks targetRank = 3 -> 2 -> 1 in descending order and stops as soon as `targetRank` is achieved!)
+  local function findBestComboForFixed(fixedIdx, minTargetRank, maxSteps)
+    local m1 = pool[fixedIdx]
+    local s1 = m1._vsum
+    local targetSum = (minTargetRank == 3 and 80) or (minTargetRank == 2 and 76) or 60
+    if s1 + pool[1]._vsum + pool[2]._vsum + pool[3]._vsum < targetSum then return 0 end
+
+    -- Add m1 to acc
+    local ids1, vals1, len1 = m1._vids, m1._vvals, m1._vlen
+    for t = 1, len1 do acc[ids1[t]] = acc[ids1[t]] + vals1[t] end
+
+    local bestR = m1.comboRank
+    local steps = 0
+
+    for b = 1, N - 2 do
+      if b ~= fixedIdx then
+        local m2 = pool[b]
+        local s2 = s1 + m2._vsum
+        if s2 + pool[b + 1]._vsum + pool[b + 2]._vsum < targetSum then break end
+
+        local ids2, vals2, len2 = m2._vids, m2._vvals, m2._vlen
+        for t = 1, len2 do acc[ids2[t]] = acc[ids2[t]] + vals2[t] end
+
+        for c = b + 1, N - 1 do
+          if c ~= fixedIdx then
+            local m3 = pool[c]
+            local s3 = s2 + m3._vsum
+            if s3 + pool[c + 1]._vsum < targetSum then break end
+
+            local ids3, vals3, len3 = m3._vids, m3._vvals, m3._vlen
+            for t = 1, len3 do acc[ids3[t]] = acc[ids3[t]] + vals3[t] end
+
+            -- Exact upper-bound prune before scanning slot 4 (`d`):
+            -- Count how many affixes can POSSIBLY reach >= 20 (or >= 16) with 1 more module!
+            local poss20, poss16 = 0, 0
+            for idx = 1, K do
+              local v = acc[idx]
+              if v > 0 then
+                local cap = v + max1[idx]
+                if cap >= 20 then poss20 = poss20 + 1; poss16 = poss16 + 1
+                elseif cap >= 16 then poss16 = poss16 + 1 end
+              end
+            end
+
+            local need20 = (minTargetRank == 3) and 4 or 3
+            local need16 = (minTargetRank >= 2) and 4 or 3
+
+            if poss20 >= need20 and poss16 >= need16 then
+              for d = c + 1, N do
+                if d ~= fixedIdx then
+                  local m4 = pool[d]
+                  if s3 + m4._vsum < targetSum then break end
+                  steps = steps + 1
+
+                  local ids4, vals4, len4 = m4._vids, m4._vvals, m4._vlen
+                  for t = 1, len4 do acc[ids4[t]] = acc[ids4[t]] + vals4[t] end
+
+                  local c20, c16 = 0, 0
+                  for idx = 1, K do
+                    local v = acc[idx]
+                    if v >= 20 then c20 = c20 + 1; c16 = c16 + 1
+                    elseif v >= 16 then c16 = c16 + 1 end
+                  end
+
+                  if c20 >= 3 then
+                    local r, tierName = rankCombo(c20, c16)
+                    if r >= minTargetRank then
+                      recordComboHit(m1, m2, m3, m4, r, tierName)
+                      if r > bestR then bestR = r end
+                    end
+                  end
+
+                  for t = 1, len4 do acc[ids4[t]] = acc[ids4[t]] - vals4[t] end
+                  if bestR >= minTargetRank or steps >= maxSteps then break end
+                end
+              end
+            end
+
+            for t = 1, len3 do acc[ids3[t]] = acc[ids3[t]] - vals3[t] end
+            if bestR >= minTargetRank or steps >= maxSteps then break end
           end
+        end
+
+        for t = 1, len2 do acc[ids2[t]] = acc[ids2[t]] - vals2[t] end
+        if bestR >= minTargetRank or steps >= maxSteps then break end
+      end
+    end
+
+    for t = 1, len1 do acc[ids1[t]] = acc[ids1[t]] - vals1[t] end
+    return bestR
+  end
+
+  -- Run 3 fast passes (6/6/6/6 -> 6/6/6/5 -> 6/6/6) over the Pareto-pruned pool!
+  -- Each module stops searching a tier the instant 1 valid combo is found for it (blazing fast!).
+  local maxPoolScan = math.min(N, 220)
+  for _, targetRank in ipairs({ 3, 2, 1 }) do
+    local targetSum = (targetRank == 3 and 80) or (targetRank == 2 and 76) or 60
+    if pool[1]._vsum + pool[2]._vsum + pool[3]._vsum + pool[4]._vsum >= targetSum then
+      for i = 1, maxPoolScan do
+        if pool[i].comboRank < targetRank then
+          findBestComboForFixed(i, targetRank, 12000)
+        end
+        -- Safety time budget: never stall a frame > 250ms even on massive bags
+        if (os.clock() - t0) > 0.25 then break end
+      end
+    end
+  end
+
+  return globalBestRank, globalBestSummary, (os.clock() - t0) * 1000.0
+end
+
+-- ---------------------------------------------------------------------------
+-- Master Evaluator (Must Keep -> Exact 6/6/6+ Combos -> Pareto Future -> Trash)
+-- ---------------------------------------------------------------------------
+
+local function evaluateModules(list)
+  local keepLifeWave   = api.GetConfig("always_keep_life_wave", true) ~= false
+  local keepDmgStack   = api.GetConfig("always_keep_dmg_stack", true) ~= false
+  local keepAgile10    = api.GetConfig("always_keep_agile_10", true) ~= false
+  local keepFuture     = api.GetConfig("keep_future_candidates", true) ~= false
+  local minDualUseful  = tonumber(api.GetConfig("future_min_dual_useful", 15)) or 15
+  local minTripUseful  = tonumber(api.GetConfig("future_min_triple_useful", 16)) or 16
+  local protectEq      = api.GetConfig("protect_equipped", true) ~= false
+
+  -- 1. Run exact DPSDayo/ZDPS-style 4-slot 6/6/6 -> 6/6/6/5 -> 6/6/6/6 solver
+  local _, bestSummary, solveMs = solveEndgameCombos(list)
+  S.bestComboSummary = bestSummary or ""
+  S.solveMs = solveMs or 0
+
+  -- 2. Identify non-dominated Future Candidates (ONLY from useful non-blacklisted affixes!)
+  local futureRaw = {}
+  if keepFuture then
+    for _, m in ipairs(list) do
+      if m.comboRank == 0 and m.usefulTotal > 0 then
+        local isGodSingle = (m.usefulMax >= 10)
+        local isHighDual  = (m.usefulCount >= 2 and m.usefulTotal >= minDualUseful)
+        local isHighTrip  = (m.usefulCount >= 3 and m.usefulTotal >= minTripUseful)
+        if isGodSingle or isHighDual or isHighTrip then
+          futureRaw[#futureRaw + 1] = m
         end
       end
     end
+    table.sort(futureRaw, function(a, b)
+      if a.usefulTotal ~= b.usefulTotal then return a.usefulTotal > b.usefulTotal end
+      if a.usefulMax ~= b.usefulMax then return a.usefulMax > b.usefulMax end
+      return a.uuidStr < b.uuidStr
+    end)
   end
 
-  local stats = { total = #list, keep = 0, trash = 0, must = 0, needLock = 0, needLockMust = 0, needUnlock = 0, equipped = 0 }
+  -- Pareto-prune future candidates against ALL combo pieces + higher future pieces (keep at most 4 dominated copies!)
+  local strongPool = {}
+  for _, m in ipairs(list) do
+    if m.comboRank > 0 then strongPool[#strongPool + 1] = m end
+  end
+  local futureApproved = {}
+  for _, m in ipairs(futureRaw) do
+    local domCount = 0
+    for j = 1, #strongPool do
+      if dominatesUseful(strongPool[j], m) then
+        domCount = domCount + 1
+        if domCount >= 4 then break end
+      end
+    end
+    if domCount < 4 then
+      futureApproved[m.uuidStr] = true
+      strongPool[#strongPool + 1] = m
+    end
+  end
+
+  -- 3. Assign final surgical tiers
+  local stats = {
+    total = #list, keep = 0, trash = 0,
+    must = 0, combo = 0, future = 0,
+    c6666 = 0, c6665 = 0, c666 = 0,
+    needLock = 0, needLockMust = 0, needUnlock = 0, equipped = 0,
+  }
 
   for _, m in ipairs(list) do
-    local reasons = {}
+    local mustReasons = {}
     local isMust = false
 
-    if protectEquipped and m.equipped then
-      isMust = true
-      reasons[#reasons + 1] = "Equipped"
-      stats.equipped = stats.equipped + 1
+    if protectEq and m.equipped then
+      isMust = true; mustReasons[#mustReasons + 1] = "Equipped"; stats.equipped = stats.equipped + 1
     end
     if keepLifeWave and m.hasLifeWave then
-      isMust = true
-      reasons[#reasons + 1] = "Life Wave"
+      isMust = true; mustReasons[#mustReasons + 1] = "Life Wave"
     end
     if keepDmgStack and m.hasDmgStack then
-      isMust = true
-      reasons[#reasons + 1] = "DMG Stack"
+      isMust = true; mustReasons[#mustReasons + 1] = "DMG Stack"
+    end
+    if keepAgile10 and m.hasAgile10 then
+      isMust = true; mustReasons[#mustReasons + 1] = "Agile +10"
     end
 
     if isMust then
       m.keep = true
       m.tier = "must"
-      m.reason = "ALWAYS KEEP: " .. table.concat(reasons, " + ")
+      m.reason = "MUST KEEP: " .. table.concat(mustReasons, " + ")
+      if m.comboRank > 0 and m.comboLabel then
+        m.reason = m.reason .. " · " .. m.comboLabel
+      end
       stats.must = stats.must + 1
       if not m.locked then stats.needLockMust = stats.needLockMust + 1 end
-    elseif comboContributors[m.uuidStr] and m.quality >= math.max(3, minQuality - 1) then
+    elseif m.comboRank > 0 then
       m.keep = true
       m.tier = "combo"
-      m.reason = "COMBO: " .. comboContributors[m.uuidStr]
-    elseif m.quality >= minQuality and m.metaCount >= 2 and m.metaLink >= math.max(6, minTotalLink - 3) then
+      m.reason = "COMBO " .. tostring(m.comboLabel)
+      stats.combo = stats.combo + 1
+      if m.comboRank == 3 then stats.c6666 = stats.c6666 + 1
+      elseif m.comboRank == 2 then stats.c6665 = stats.c6665 + 1
+      else stats.c666 = stats.c666 + 1 end
+    elseif futureApproved[m.uuidStr] then
       m.keep = true
-      m.tier = "combo"
-      m.reason = string.format("Dual Meta Roll (%d meta, +%d link)", m.metaCount, m.metaLink)
-    elseif keepGoldTriple and m.quality >= minQuality and m.partCount >= 3 and m.totalLink >= minTotalLink and m.metaCount >= 1 then
-      m.keep = true
-      m.tier = "combo"
-      m.reason = string.format("3-Effect High Link (+%d total)", m.totalLink)
+      m.tier = "future"
+      if m.usefulMax >= 10 then
+        m.reason = string.format("FUTURE: +10 Useful Affix (+%d useful total)", m.usefulTotal)
+      elseif m.usefulCount >= 3 then
+        m.reason = string.format("FUTURE: 3x Useful Affixes (+%d useful total)", m.usefulTotal)
+      else
+        m.reason = string.format("FUTURE: High Dual Useful (+%d useful total)", m.usefulTotal)
+      end
+      stats.future = stats.future + 1
     else
       m.keep = false
       m.tier = "trash"
-      if m.quality < minQuality then
-        m.reason = string.format("Low rarity (Q%d) · no Life Wave/DMG Stack", m.quality)
-      elseif m.metaCount == 0 then
-        m.reason = "No useful combat combo effects"
+      if m.usefulTotal == 0 then
+        m.reason = "Dead/ignored affixes only (dismantle)"
       else
-        m.reason = string.format("Weak roll (+%d meta / +%d total link)", m.metaLink, m.totalLink)
+        m.reason = string.format("No 6/6/6+ combo & not a future candidate (+%d useful)", m.usefulTotal)
       end
     end
 
@@ -396,11 +755,10 @@ local function evaluateModules(list)
   end
 
   table.sort(list, function(a, b)
-    local rank = { must = 0, combo = 1, trash = 2 }
+    local rank = { must = 0, combo = 1, future = 2, trash = 3 }
     if rank[a.tier] ~= rank[b.tier] then return rank[a.tier] < rank[b.tier] end
-    if a.hasLifeWave ~= b.hasLifeWave then return a.hasLifeWave end
-    if a.hasDmgStack ~= b.hasDmgStack then return a.hasDmgStack end
-    if a.totalLink ~= b.totalLink then return a.totalLink > b.totalLink end
+    if a.comboRank ~= b.comboRank then return a.comboRank > b.comboRank end
+    if a.usefulTotal ~= b.usefulTotal then return a.usefulTotal > b.usefulTotal end
     return a.uuidStr < b.uuidStr
   end)
 
@@ -421,16 +779,17 @@ local function scanInventory()
     return false, err
   end
   local st = evaluateModules(mods)
+  local bestTag = (S.bestComboSummary ~= "" and (" · Best: " .. S.bestComboSummary) or "")
   S.status = string.format(
-    "Bag: %d modules · %d KEEP (%d LW/DMG/Eq, %d unlocked) · %d TRASH (%d locked).",
-    st.total, st.keep, st.must, st.needLock, st.trash, st.needUnlock
+    "Solved %d mods in %.0fms: %d KEEP (%d Must · %d 6/6/6+ · %d Future) · %d TRASH (%d locked)%s",
+    st.total, S.solveMs, st.keep, st.must, st.combo, st.future, st.trash, st.needUnlock, bestTag
   )
   if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
   return true, S.status
 end
 
 -- ---------------------------------------------------------------------------
--- Exact Native BPSR Bag Lock Batch RPC:
+-- Exact Native BPSR Bag Lock Batch RPC (Fresh Token Per 25-Item Chunk!)
 --   world_proxy.LockItem(lockUuidsList, unlockUuidsList, freshCancelToken)
 -- ---------------------------------------------------------------------------
 
@@ -480,7 +839,7 @@ local function applyLockQueue(queue)
 
   S.busy = true
   S.cancelRequested = false
-  S.status = string.format("Locking/unlocking %d module(s) in real bag (20-item batches)...", #queue)
+  S.status = string.format("Syncing %d module(s) in real bag (25-item batches)...", #queue)
   if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
 
   api.RunCoro(function()
@@ -522,7 +881,6 @@ local function applyLockQueue(queue)
         break
       end
 
-      -- Check if server returned a non-zero errCode
       local errCode = nil
       if type(res) == "number" and res ~= 0 then
         errCode = res
@@ -530,7 +888,6 @@ local function applyLockQueue(queue)
         errCode = tonumber(res.errCode)
       end
 
-      -- Wait briefly for container dirty-delta sync so IsItemLocked reflects the real bag state
       sleepSec(0.16)
 
       local chunkUpdated = 0
@@ -544,7 +901,6 @@ local function applyLockQueue(queue)
         end
       end
 
-      -- If server hasn't flushed dirty delta yet on chunk 1, give one extra beat before deciding
       if idx == 1 and chunkUpdated == 0 and errCode == nil then
         sleepSec(0.30)
         failed = failed - #chunk
@@ -589,7 +945,7 @@ local function applyLockQueue(queue)
       S.status = string.format("Updated %d · Stopped: %s", done, firstErr)
     else
       S.status = string.format(
-        "Done! Updated %d real bag module(s)%s. Open Dismantle to clear unlocked trash!",
+        "Done! Updated %d real bag module(s)%s. Open Dismantle to wipe unlocked trash!",
         done, failed > 0 and (" (" .. tostring(failed) .. " unchanged)") or ""
       )
     end
@@ -614,11 +970,12 @@ local function applyLocks(doLockKeepers, doUnlockTrash, mustOnly)
     else
       wantKeep = m.keep
     end
+
     if doLockKeepers and wantKeep and (not m.locked) then
       queue[#queue + 1] = { mod = m, wantLock = true }
     elseif doUnlockTrash and (not m.keep) and m.locked and (not m.equipped) then
-      -- Triple safety guard: NEVER unlock Life Wave, DMG Stack, or Equipped!
-      if (not m.hasLifeWave) and (not m.hasDmgStack) then
+      -- Quadruple safety guard: NEVER bulk-unlock Equipped, Life Wave, DMG Stack, or Agile +10!
+      if (not m.hasLifeWave) and (not m.hasDmgStack) and (not m.hasAgile10) then
         queue[#queue + 1] = { mod = m, wantLock = false }
       end
     end
@@ -629,7 +986,7 @@ end
 local function toggleSingleModuleLock(mod)
   if not mod then return end
   local wantLock = not mod.locked
-  if (not wantLock) and (mod.equipped or mod.hasLifeWave or mod.hasDmgStack) then
+  if (not wantLock) and (mod.equipped or mod.hasLifeWave or mod.hasDmgStack or mod.hasAgile10) then
     S.status = "Protected (" .. mod.reason .. ") — unlock manually in bag if you really want to unlock it."
     if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
     return
@@ -644,7 +1001,8 @@ end
 local function formatPartsLine(parts)
   local segs = {}
   for _, p in ipairs(parts or {}) do
-    segs[#segs + 1] = string.format("%s +%d", p.name, p.level or 0)
+    local tag = p.isIgnored and "(x)" or ""
+    segs[#segs + 1] = string.format("%s%s +%d", p.name, tag, p.level or 0)
   end
   return table.concat(segs, "  ·  ")
 end
@@ -659,6 +1017,7 @@ local function paintScannerWindow(W, root, x, y, w, h)
   local C_TEAL   = draw.Color(0.110, 0.560, 0.440, 1.00)
   local C_GOLD   = draw.Color(0.950, 0.760, 0.280, 1.00)
   local C_AMBER  = draw.Color(0.580, 0.430, 0.120, 1.00)
+  local C_CYAN   = draw.Color(0.280, 0.780, 0.960, 1.00)
   local C_RED    = draw.Color(0.560, 0.200, 0.220, 1.00)
   local C_TEXT   = draw.Color(0.955, 0.965, 0.985, 1.00)
   local C_MUTED  = draw.Color(0.620, 0.665, 0.750, 1.00)
@@ -668,32 +1027,33 @@ local function paintScannerWindow(W, root, x, y, w, h)
   if S.busy then
     draw.Button(root, x, y, 140, 30, "Stop Sync", function() S.cancelRequested = true end,
       { size = 11, background = C_RED, textColor = C_TEXT })
-    draw.Text(root, x + 150, y + 6, w - 154, 20, "Sending 20-item native LockItem batches to bag...", 11, C_GOLD, left)
+    draw.Text(root, x + 150, y + 6, w - 154, 20, "Sending 25-item native LockItem batches to bag...", 11, C_GOLD, left)
   else
-    draw.Button(root, x, y, 92, 30, "Scan Bag", function() scanInventory() end,
+    draw.Button(root, x, y, 88, 30, "Scan Bag", function() scanInventory() end,
       { size = 11, background = C_BLUE, textColor = C_TEXT })
-    draw.Button(root, x + 98, y, 134, 30, string.format("Lock LW/DMG (%d)", S.stats.needLockMust), function() applyLocks(true, false, true) end,
+    draw.Button(root, x + 94, y, 134, 30, string.format("Lock Must (%d)", S.stats.needLockMust), function() applyLocks(true, false, true) end,
       { size = 10, background = C_AMBER, textColor = C_TEXT, disabled = S.stats.needLockMust == 0 })
-    draw.Button(root, x + 238, y, 144, 30, string.format("Lock All Keep (%d)", S.stats.needLock), function() applyLocks(true, false, false) end,
+    draw.Button(root, x + 234, y, 142, 30, string.format("Lock Keepers (%d)", S.stats.needLock), function() applyLocks(true, false, false) end,
       { size = 10, background = C_TEAL, textColor = C_TEXT, disabled = S.stats.needLock == 0 })
-    draw.Button(root, x + 388, y, 128, 30, string.format("Unlock Trash (%d)", S.stats.needUnlock), function() applyLocks(false, true, false) end,
+    draw.Button(root, x + 382, y, 136, 30, string.format("Unlock Trash (%d)", S.stats.needUnlock), function() applyLocks(false, true, false) end,
       { size = 10, background = C_RED, textColor = C_TEXT, disabled = S.stats.needUnlock == 0 })
-    draw.Button(root, x + 522, y, w - 522, 30, "Sync All", function() applyLocks(true, true, false) end,
+    draw.Button(root, x + 524, y, w - 524, 30, "Sync All", function() applyLocks(true, true, false) end,
       { size = 10, background = C_CARD2, textColor = C_TEXT, disabled = (S.stats.needLock == 0 and S.stats.needUnlock == 0) })
   end
 
   -- Summary Status Line
-  draw.Text(root, x + 2, y + 36, w - 4, 22, S.status, 11, C_OK, left)
+  draw.Text(root, x + 2, y + 36, w - 4, 22, S.status, 10, C_OK, left)
 
-  -- Filter Tabs
+  -- 5 Surgical Filter Tabs
   local ty = y + 62
   local tabs = {
-    { id = "all",   label = string.format("All (%d)", S.stats.total) },
-    { id = "must",  label = string.format("LW / DMG (%d)", S.stats.must) },
-    { id = "keep",  label = string.format("All Keep (%d)", S.stats.keep) },
-    { id = "trash", label = string.format("Trash (%d)", S.stats.trash) },
+    { id = "all",    label = string.format("All (%d)", S.stats.total) },
+    { id = "must",   label = string.format("LW/DMG/Ag10 (%d)", S.stats.must) },
+    { id = "combo",  label = string.format("6/6/6+ (%d)", S.stats.combo) },
+    { id = "future", label = string.format("Future (%d)", S.stats.future) },
+    { id = "trash",  label = string.format("Trash (%d)", S.stats.trash) },
   }
-  local tw = math.floor((w - 18) / 4)
+  local tw = math.floor((w - 24) / 5)
   for i, tb in ipairs(tabs) do
     local active = (S.tab == tb.id)
     draw.Button(root, x + (i - 1) * (tw + 6), ty, tw, 28, tb.label, function()
@@ -705,10 +1065,7 @@ local function paintScannerWindow(W, root, x, y, w, h)
 
   local filtered = {}
   for _, m in ipairs(S.modules) do
-    if S.tab == "all"
-      or (S.tab == "must" and m.tier == "must")
-      or (S.tab == "keep" and m.keep)
-      or (S.tab == "trash" and not m.keep) then
+    if S.tab == "all" or S.tab == m.tier then
       filtered[#filtered + 1] = m
     end
   end
@@ -726,20 +1083,23 @@ local function paintScannerWindow(W, root, x, y, w, h)
   local last = math.min(#filtered, first + cap - 1)
 
   if #filtered == 0 then
-    draw.Text(root, x + 14, ly + 18, w - 28, 24, "No modules in this filter. Click 'Scan Bag' above.", 11, C_MUTED, left)
+    draw.Text(root, x + 14, ly + 18, w - 28, 24, "No modules in this filter.", 11, C_MUTED, left)
   end
 
   for i = first, last do
     local m = filtered[i]
     local ry = ly + 8 + (i - first) * (rowH + 5)
     draw.Box(root, x + 8, ry, w - 16, rowH, C_CARD2)
-    local accent = (m.tier == "must" and C_GOLD) or (m.keep and C_OK) or C_RED
+    local accent = (m.tier == "must" and C_GOLD)
+      or (m.tier == "combo" and C_OK)
+      or (m.tier == "future" and C_CYAN)
+      or C_RED
     draw.Box(root, x + 8, ry, 3, rowH, accent)
 
     local lockTag = m.locked and "[LOCKED]" or "[OPEN]"
-    local head = string.format("%s  %s  (Q%d · +%d Link)", lockTag, m.name, m.quality, m.totalLink)
-    draw.Text(root, x + 18, ry + 4, w - 220, 18, head, 11, C_TEXT, left)
-    draw.Text(root, x + 18, ry + 24, w - 220, 18, formatPartsLine(m.parts) .. "  —  " .. m.reason, 10, C_MUTED, left)
+    local head = string.format("%s  %s  (Q%d · +%d useful / +%d total)", lockTag, m.name, m.quality, m.usefulTotal, m.totalLink)
+    draw.Text(root, x + 18, ry + 4, w - 114, 18, head, 11, C_TEXT, left)
+    draw.Text(root, x + 18, ry + 24, w - 114, 18, formatPartsLine(m.parts) .. "  —  " .. m.reason, 10, C_MUTED, left)
 
     local btnW = 78
     local btnLabel = m.locked and "Unlock" or "Lock"
@@ -749,7 +1109,7 @@ local function paintScannerWindow(W, root, x, y, w, h)
   end
 
   local fy = y + h - 28
-  draw.Text(root, x + 4, fy, 260, 24, string.format("Showing %d modules · Page %d/%d", #filtered, S.page, pages), 11, C_MUTED, left)
+  draw.Text(root, x + 4, fy, 300, 24, string.format("Showing %d modules · Page %d/%d  ((x) = ignored dead affix)", #filtered, S.page, pages), 10, C_MUTED, left)
   if pages > 1 then
     draw.Button(root, x + w - 134, fy, 62, 26, "Prev", function() S.page = S.page - 1; W.Render() end, { size = 11, disabled = S.page <= 1 })
     draw.Button(root, x + w - 66, fy, 66, 26, "Next", function() S.page = S.page + 1; W.Render() end, { size = 11, disabled = S.page >= pages })
@@ -763,10 +1123,10 @@ local function openScannerWindow()
   end
   if not scanWin or (scanWin.IsDisposed and scanWin.IsDisposed()) then
     scanWin = uiWindow.New("StarForgeModuleScanner", "__STARFORGE_MOD_SCAN_WIN", paintScannerWindow)
-    scanWin.title = "Smart Module Auto-Locker & Bag Bulk Tool"
+    scanWin.title = "Smart Module Auto-Locker & 6/6/6+ Combo Solver"
     scanWin.ResumeParentOnClose = false
-    scanWin.Measure = function() return 680, 540 end
-    scanWin.ResizeLimits = { min_width = 620, min_height = 420 }
+    scanWin.Measure = function() return 700, 560 end
+    scanWin.ResizeLimits = { min_width = 640, min_height = 440 }
   end
   scanInventory()
   scanWin.Open()
@@ -784,36 +1144,36 @@ function Plugin.OnLoad(a)
     end
   end)
 
-  api.RegisterAction("Open Module Scanner", openScannerWindow, "mod_locker.open")
-  api.RegisterAction("Scan Bag (Dry Run)", function()
+  api.RegisterAction("Open 6/6/6+ Module Solver & Locker", openScannerWindow, "mod_locker.open")
+  api.RegisterAction("Scan Bag (6/6/6+ Combo Solve)", function()
     local _, msg = scanInventory()
     notifyIfClosed(msg)
     return msg
   end, "mod_locker.scan")
-  api.RegisterAction("Lock Life Wave & DMG Stack Only", function()
+  api.RegisterAction("Lock Must-Keep Only (LW / DMG / Agile +10)", function()
     local _, msg = applyLocks(true, false, true)
     return msg
   end, "mod_locker.lock_must")
-  api.RegisterAction("Lock All Keepers in Bag (LW / DMG / Combos)", function()
+  api.RegisterAction("Lock All Keepers (Must + 6/6/6+ + Future)", function()
     local _, msg = applyLocks(true, false, false)
     return msg
   end, "mod_locker.lock_keepers")
-  api.RegisterAction("Unlock Pointless Trash in Bag (For Dismantle)", function()
+  api.RegisterAction("Unlock Trash in Bag (Clean Dismantle)", function()
     local _, msg = applyLocks(false, true, false)
     return msg
   end, "mod_locker.unlock_trash")
-  api.RegisterAction("Auto-Sync All Bag Module Locks", function()
+  api.RegisterAction("Sync All (Lock Keepers + Unlock Trash)", function()
     local _, msg = applyLocks(true, true, false)
     return msg
   end, "mod_locker.sync_all")
 
   api.SetStatusProvider(function()
-    if S.stats.total == 0 then return "Ready — click Open Module Scanner" end
-    return string.format("Bag: %d | Keep: %d (%d LW/DMG) | Trash: %d",
-      S.stats.total, S.stats.keep, S.stats.must, S.stats.trash)
+    if S.stats.total == 0 then return "Ready — click Open 6/6/6+ Module Solver" end
+    return string.format("Bag: %d | Must: %d | 6/6/6+: %d | Future: %d | Trash: %d",
+      S.stats.total, S.stats.must, S.stats.combo, S.stats.future, S.stats.trash)
   end)
 
-  api.Log("Smart Module Auto-Locker v2.2.0 loaded (direct world_proxy.LockItem 20-item batch RPC)")
+  api.Log("Smart Module Auto-Locker & 6/6/6+ Solver v3.0.0 loaded")
 end
 
 function Plugin.OnUnload()

@@ -1,16 +1,18 @@
 {
   "id": "starforge_module_locker",
-  "name": "Smart Module Auto-Locker & Combo Scanner",
-  "version": "2.2.1",
+  "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
+  "version": "3.0.0",
   "author": "StarForge",
   "category": "qol",
-  "description": "Scans your Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave, DMG Stack & Equipped modules, and procedurally bulk-locks/unlocks directly in your real bag via BPSR's native LockItem batch RPC.",
+  "description": "DPSDayo/ZDPS-style exact 4-slot Power Module combo solver (6/6/6, 6/6/6/5, 6/6/6/6) + Pareto future-candidate filter. Excludes dead/defensive/healing affixes (except Agile +10), ALWAYS protects Life Wave, DMG Stack, Agile +10 & Equipped, and bulk-locks/unlocks directly in your real bag.",
   "tags": [
     "modules",
     "inventory",
     "bag",
     "lock",
     "dismantle",
+    "combo",
+    "666",
     "life wave",
     "dmg stack",
     "qol"
@@ -29,26 +31,31 @@
       "label": "Always Lock DMG Stack Modules",
       "default": true
     },
-    "keep_gold_triple_effect": {
+    "always_keep_agile_10": {
       "type": "bool",
-      "label": "Keep High-Link 3-Effect Gold Modules",
+      "label": "Always Lock Agile +10 Modules (Pull Move Speed)",
       "default": true
     },
-    "min_combo_link_total": {
+    "keep_future_candidates": {
+      "type": "bool",
+      "label": "Keep High-Ceiling Future Combo Candidates (+10 Useful / Dual>=15 / Triple>=16)",
+      "default": true
+    },
+    "future_min_dual_useful": {
       "type": "number",
-      "label": "Min Total Link Level For Non-Core Keepers",
-      "min": 4,
+      "label": "Min Useful Link Total for 2-Affix Future Candidate",
+      "min": 12,
       "max": 20,
       "step": 1,
-      "default": 10
+      "default": 15
     },
-    "min_quality_keep": {
+    "future_min_triple_useful": {
       "type": "number",
-      "label": "Min Quality Tier For Generic Combos (3=Purple, 4=Gold)",
-      "min": 2,
-      "max": 5,
+      "label": "Min Useful Link Total for 3-Affix Future Candidate",
+      "min": 13,
+      "max": 24,
       "step": 1,
-      "default": 4
+      "default": 16
     },
     "protect_equipped": {
       "type": "bool",
