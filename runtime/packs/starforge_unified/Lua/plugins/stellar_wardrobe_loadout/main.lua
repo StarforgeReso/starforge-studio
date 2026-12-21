@@ -37,18 +37,42 @@ local function applySlot(slotName)
       end
     end
   end)
+  pcall(function()
+    local mod = package.loaded["ext.misc.local_wardrobe_emotes"]
+    if mod and type(mod.ApplyDefaultDyeForOutfit) == "function" then
+      mod.ApplyDefaultDyeForOutfit(nil, false)
+    end
+  end)
   activeSlot = slotName
   return "Applied outfit: " .. slotName
 end
 
 local function openWardrobeAnywhere()
   local mod = package.loaded["ext.misc.local_wardrobe_emotes"]
-  if mod and type(mod.OpenWardrobe) == "function" then
-    local _, msg = mod.OpenWardrobe()
+  if mod and type(mod.OpenLocalWardrobe) == "function" then
+    local _, msg = mod.OpenLocalWardrobe()
     return msg or "Opened Wardrobe"
   end
   pcall(function() Z.UIMgr:OpenView("fashion_system") end)
   return "Opened Wardrobe"
+end
+
+local function saveCurrentDyesAsDefault()
+  local mod = package.loaded["ext.misc.local_wardrobe_emotes"]
+  if not (mod and type(mod.SaveCurrentAsDefaultDye) == "function") then
+    return "Wardrobe dye manager not loaded"
+  end
+  local _, msg = mod.SaveCurrentAsDefaultDye("Default", nil)
+  return msg
+end
+
+local function reapplyOutfitDefaultDyes()
+  local mod = package.loaded["ext.misc.local_wardrobe_emotes"]
+  if not (mod and type(mod.ApplyDefaultDyeForOutfit) == "function") then
+    return "Wardrobe dye manager not loaded"
+  end
+  local _, msg = mod.ApplyDefaultDyeForOutfit(nil, true)
+  return msg
 end
 
 function Plugin.OnLoad(a)
@@ -57,9 +81,12 @@ function Plugin.OnLoad(a)
   if type(saved) == "table" then slots = saved end
 
   api.RegisterAction("Open Wardrobe", openWardrobeAnywhere)
+  api.RegisterAction("Save Current Dyes as Default", saveCurrentDyesAsDefault, "wardrobe.save_default_dye")
+  api.RegisterAction("Apply Outfit Default Dyes", reapplyOutfitDefaultDyes, "wardrobe.apply_default_dye")
   api.RegisterAction("Save Slot 1", function() return captureCurrentOutfit("Slot 1") end)
   api.RegisterAction("Load Slot 1", function() return applySlot("Slot 1") end)
   api.RegisterAction("Save Slot 2", function() return captureCurrentOutfit("Slot 2") end)
+  api.RegisterAction("Load Slot 2", function() return applySlot("Slot 2") end)
 
   api.SetStatusProvider(function()
     local n = 0

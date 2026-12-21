@@ -1,0 +1,36 @@
+{
+  "id": "starforge_camera_uid_studio",
+  "name": "Camera UID Pull & Place Studio",
+  "version": "2.0.0",
+  "author": "StarForge · Spawner Ported from StellarProtocol",
+  "category": "photography",
+  "description": "Spawn ANY player by UID or Name with 100% accurate face, hair, outfit, accessories, and dyes using Stellar's GenModelByLuaSocialData -> CloneModel(ECS) -> Visibility Pass pipeline, plus Click-to-Place, Guild/Friends/Nearby tabs, and clean removal. Hotkey: Alt+U.",
+  "tags": [
+    "photo",
+    "camera",
+    "uid",
+    "summon",
+    "clone",
+    "posing"
+  ],
+  "icon": "fa-user-plus",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "hide_weapon": {
+      "type": "bool",
+      "label": "Hide Spawned Character Weapon",
+      "default": true
+    },
+    "reassert_visibility": {
+      "type": "bool",
+      "label": "Auto Re-Assert Visibility (Fixes Invisible Clones)",
+      "default": true
+    },
+    "hotkey": {
+      "type": "string",
+      "label": "Toggle Window Hotkey",
+      "default": "Alt+U"
+    }
+  }
+}

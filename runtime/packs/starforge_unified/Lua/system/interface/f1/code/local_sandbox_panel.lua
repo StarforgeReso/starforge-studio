@@ -83,11 +83,18 @@ function M.Render(ctx)
     show(msg)
     redraw()
   end
+  local function saveDefault()
+    local name=nameInput and nameInput.text or (state.localSandboxTab=="dyes" and state.dyePresetNameInput)
+    local ok,msg=sandbox.SaveCurrentAsDefaultDye(name or "",nil)
+    if ok then state.dyePresetNameInput="";state.dyePage=1 end
+    show(msg)
+    redraw()
+  end
   local step=math.floor((w+8)/4)
   local bar=top+48
   button(x,bar,step-8,"Open Wardrobe",function()open(sandbox.OpenLocalWardrobe)end,{selected=true})
   button(x+step,bar,step-8,"Face Editor",function()open(sandbox.OpenLocalFaceEditor)end)
-  button(x+step*2,bar,step-8,"Save Dye Preset",save,{disabled=not suit})
+  button(x+step*2,bar,step-8,"Save as Default",saveDefault,{disabled=not suit})
   button(x+step*3,bar,w-step*3,"Restore Default",function()run(sandbox.RestoreRealOutfit)end,
     {textColor=ink("danger")})
 
@@ -167,10 +174,11 @@ function M.Render(ctx)
     button(right-250,body,114,"Dye Wheel",function()open(sandbox.OpenLocalWardrobe)end)
     button(right-128,body,128,"Reset Colors",function()run(sandbox.ResetOutfitToDefaultColors,nil)end,
       {disabled=not suit,textColor=ink("danger")})
-    nameInput=ctx.input(root,x,body+42,w-166,32,state.dyePresetNameInput or "","Preset name (optional)",function(value)
+    nameInput=ctx.input(root,x,body+42,w-316,32,state.dyePresetNameInput or "","Preset name (optional)",function(value)
       state.dyePresetNameInput=tostring(value or "")
     end)
-    button(right-158,body+42,158,"Save Current Dyes",save,{disabled=not suit})
+    button(right-308,body+42,148,"Save Preset",save,{disabled=not suit})
+    button(right-152,body+42,152,"Save as Default",saveDefault,{disabled=not suit,selected=true})
     local all=state.dyeShowAllOutfits==true
     local list={}
     if all then

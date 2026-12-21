@@ -739,6 +739,17 @@ function M.GetAllDyePresets()
   return rows
 end
 
+local suppressAutoDyeUntil = 0
+local lastObservedSuitFid = nil
+
+local function findPresetInBucket(bucket, presetName)
+  if type(bucket) ~= "table" or type(presetName) ~= "string" or presetName == "" then return nil end
+  for _, p in ipairs(bucket.presets or {}) do
+    if p.name == presetName then return p end
+  end
+  return nil
+end
+
 function M.EquipCustomOutfit(fashionId, presetName)
   local fid = tonumber(fashionId)
   if not fid or fid <= 0 then return false, "Invalid outfit ID." end
@@ -747,26 +758,24 @@ function M.EquipCustomOutfit(fashionId, presetName)
   local dyeLabel = "Default"
   if bucket then
     if type(presetName) == "string" and presetName ~= "" then
-      for _, p in ipairs(bucket.presets or {}) do
-        if p.name == presetName then
-          dyeData = p
-          dyeLabel = p.name
-          break
-        end
+      local p = findPresetInBucket(bucket, presetName)
+      if p then
+        dyeData = p
+        dyeLabel = p.name
       end
     elseif type(bucket.defaultPreset) == "string" and bucket.defaultPreset ~= "" then
-      for _, p in ipairs(bucket.presets or {}) do
-        if p.name == bucket.defaultPreset then
-          dyeData = p
-          dyeLabel = p.name .. " (Default)"
-          break
-        end
+      local p = findPresetInBucket(bucket, bucket.defaultPreset)
+      if p then
+        dyeData = p
+        dyeLabel = p.name .. " (Default)"
       end
     elseif type(bucket.lastDye) == "table" then
       dyeData = bucket.lastDye
       dyeLabel = "Last Used"
     end
   end
+  suppressAutoDyeUntil = (tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0) + 0.8
+  lastObservedSuitFid = fid
   local ok, msg = applyFashionWithDye(fid, dyeData)
   if ok then
     return true, string.format("Equipped %s [%s]", lookupFashionName(fid), dyeLabel)
@@ -852,6 +861,49 @@ function M.ApplyDyePreset(fashionId, presetName)
     bucket.lastDye = { base = found.base, attach = found.attach, savedAt = os.time() }
     saveDyeStore()
     return true, string.format("Applied dye '%s' -> %s", found.name, lookupFashionName(fid))
+  end
+  return false, msg
+end
+
+function M.SaveCurrentAsDefaultDye(presetName, targetFid)
+  local cur = M.GetCurrentSuitInfo()
+  if not cur then
+    return false, "No active suit found on your character."
+  end
+  local fid = tonumber(targetFid) or cur.fashionId
+  if fid ~= cur.fashionId then
+    return false, "Equip that outfit first before saving its default dyes."
+  end
+  local cleanName = tostring(presetName or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if cleanName == "" then
+    cleanName = "Default"
+  end
+  local ok, err = M.SaveDyePreset(cleanName, fid)
+  if not ok then return false, err end
+  local bucket = getOutfitDyeBucket(fid, true)
+  bucket.defaultPreset = cleanName
+  saveDyeStore()
+  return true, string.format("Saved '%s' as permanent auto-default dye for %s.", cleanName, cur.name)
+end
+
+function M.ApplyDefaultDyeForOutfit(targetFid, allowLastFallback)
+  local cur = M.GetCurrentSuitInfo()
+  local fid = tonumber(targetFid) or (cur and cur.fashionId)
+  if not fid or fid <= 0 then return false, "No active outfit found." end
+  local bucket = getOutfitDyeBucket(fid, false)
+  if not bucket then return false, "No saved default dye for this outfit." end
+  local found = findPresetInBucket(bucket, bucket.defaultPreset)
+  local label = bucket.defaultPreset
+  if not found and allowLastFallback and type(bucket.lastDye) == "table" then
+    found = bucket.lastDye
+    label = "Last Used"
+  end
+  if not found then return false, "No default dye preset set for " .. lookupFashionName(fid) end
+  suppressAutoDyeUntil = (tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0) + 0.8
+  lastObservedSuitFid = fid
+  local ok, msg = applyFashionWithDye(fid, found)
+  if ok then
+    return true, string.format("Applied default dye '%s' -> %s", tostring(label), lookupFashionName(fid))
   end
   return false, msg
 end
@@ -1080,8 +1132,33 @@ pcall(function()
 end)
 
 local tickHandle = nil
+local lastSuitPollAt = 0
 local function reapplyDelta() return UnityEngine.Time.unscaledDeltaTime end
 local function onUpdate()
+  local now = tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0
+
+  -- Auto-apply saved default dye whenever the player equips ANY outfit with a saved default
+  -- (works whether equipped from native BPSR Wardrobe, F1 Wardrobe, or Loadout Switcher!)
+  if (now - lastSuitPollAt) >= 0.35 then
+    lastSuitPollAt = now
+    local cur = M.GetCurrentSuitInfo()
+    if cur and cur.fashionId and cur.fashionId > 0 then
+      if cur.fashionId ~= lastObservedSuitFid then
+        lastObservedSuitFid = cur.fashionId
+        if now >= suppressAutoDyeUntil then
+          local bucket = getOutfitDyeBucket(cur.fashionId, false)
+          if bucket then
+            local defPreset = findPresetInBucket(bucket, bucket.defaultPreset)
+            if defPreset then
+              suppressAutoDyeUntil = now + 0.8
+              pcall(applyFashionWithDye, cur.fashionId, defPreset)
+            end
+          end
+        end
+      end
+    end
+  end
+
   if not (session.keepOutfit and session.hasSavedOutfit and session.savedWearList ~= nil) then
     return
   end

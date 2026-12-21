@@ -4,14 +4,15 @@
     {
       "id": "starforge_camera_uid_studio",
       "name": "Camera UID Pull & Place Studio",
-      "version": "1.0.0",
-      "author": "StarForge",
+      "version": "2.0.0",
+      "author": "StarForge \u00b7 Spawner Ported from StellarProtocol",
       "category": "appearance",
-      "description": "Type or paste any player UID to pull them next to you in Camera Mode, click-to-place them anywhere in the shot, and edit them with Ctrl+Click (Wardrobe), Alt+Click (Face), Emotes, and Poses \u2014 even if they left or logged off. Hotkey: Alt+U.",
-      "entrypoint": "main.lua",
+      "description": "Spawn ANY player by UID or Name with 100% accurate face, hair, outfit, accessories, and dyes using Stellar's GenModelByLuaSocialData -> CloneModel(ECS) -> Visibility Pass pipeline, plus Click-to-Place, Guild/Friends/Nearby tabs, and clean removal. Hotkey: Alt+U.",
+      "entrypoint": "plugins/starforge_camera_uid_studio/main.lua",
       "enabled": true,
       "config": {
-        "auto_cache_nearby": true,
+        "hide_weapon": true,
+        "reassert_visibility": true,
         "hotkey": "Alt+U"
       }
     },
@@ -109,16 +110,17 @@
     {
       "id": "stellar_dungeon_hub",
       "name": "Dungeon Hub & Fast Confirm",
-      "version": "1.3.0",
+      "version": "2.0.0",
       "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "gameplay",
-      "description": "Quick launcher for Hero Dungeons, Raids, Master Challenges, and World Bosses with compact auto-ready entry confirmation.",
+      "description": "Full Hero Dungeon & Raid switcher window + F1 quick-cycle actions (Normal/Hard/Master, Unstable Space, all Raids & difficulties, World Boss, direct Solo/Party entry, and Auto-Ready confirmation).",
       "enabled": true,
       "entrypoint": "plugins/stellar_dungeon_hub/main.lua",
       "config": {
         "compact_confirm": true,
         "auto_accept_queue": false,
-        "show_master_tier": true
+        "show_master_tier": true,
+        "show_all_seasons": false
       }
     },
     {
