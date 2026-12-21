@@ -1,16 +1,18 @@
 {
   "id": "starforge_smart_tab_target",
   "name": "Smart Tab Targeting",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "StarForge",
   "category": "combat",
-  "description": "FFXIV/WoW-style camera-cone Tab targeting: non-repeating Tab cycle, Shift+Tab reverse, Ctrl+Tab boss snap, left-to-right sweep mode, sticky lock without accidental untarget, and zero idle frame overhead.",
+  "description": "Smart combat Tab targeting: Elite/Boss & Highest-HP priority modes, Focus Target + 3 Assignable Lock-On Slots with wave re-acquire, persistent Priority Mob Pins, Shift+Tab reverse, Ctrl+Tab Elite/Highest-HP snap, and zero idle frame overhead.",
   "tags": [
     "combat",
     "targeting",
     "tab",
-    "qol",
-    "boss"
+    "elite",
+    "boss",
+    "focus",
+    "qol"
   ],
   "icon": "fa-bullseye",
   "enabled_by_default": true,
@@ -20,11 +22,27 @@
       "type": "select",
       "label": "Targeting Mode",
       "options": [
+        "elite_highest_hp",
+        "highest_hp",
         "cone_smart",
         "left_to_right",
         "nearest"
       ],
-      "default": "cone_smart"
+      "default": "elite_highest_hp"
+    },
+    "hp_metric": {
+      "type": "select",
+      "label": "HP Ranking Metric",
+      "options": [
+        "current_hp",
+        "max_hp"
+      ],
+      "default": "current_hp"
+    },
+    "tab_always_top_priority": {
+      "type": "bool",
+      "label": "Tab Always Snaps To #1 Priority (No Cycle)",
+      "default": false
     },
     "max_range": {
       "type": "number",
@@ -49,12 +67,27 @@
     },
     "fallback_360": {
       "type": "bool",
-      "label": "Fallback To Nearest Enemy If Cone Empty",
+      "label": "Fallback To Any In-Range Enemy If Cone Empty",
       "default": true
     },
     "boss_priority": {
       "type": "bool",
-      "label": "Boost Boss Priority In Cone Mode",
+      "label": "Prioritize Bosses & Elites",
+      "default": true
+    },
+    "assigned_priority": {
+      "type": "bool",
+      "label": "Prioritize Focus & Pinned Mob Types First",
+      "default": true
+    },
+    "reacquire_by_template": {
+      "type": "bool",
+      "label": "Re-Acquire Assigned Slots By Mob Type On New Waves",
+      "default": true
+    },
+    "enable_focus_hotkeys": {
+      "type": "bool",
+      "label": "Enable Alt+F (Assign Focus) & Shift+F (Lock Focus)",
       "default": true
     },
     "include_hittable_objects": {
@@ -64,7 +97,7 @@
     },
     "keep_hard_lock": {
       "type": "bool",
-      "label": "Keep Camera/Target Lock Engaged On Cycle",
+      "label": "Keep Camera/Target Lock Engaged On Switch",
       "default": true
     },
     "cycle_reset_sec": {
@@ -77,8 +110,8 @@
     },
     "toast_feedback": {
       "type": "bool",
-      "label": "Show Subtle Target Toast On Switch",
-      "default": false
+      "label": "Show Target Toast On Switch / Assign",
+      "default": true
     }
   }
 }
