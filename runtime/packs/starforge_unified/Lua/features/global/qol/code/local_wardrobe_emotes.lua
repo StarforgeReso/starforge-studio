@@ -1131,27 +1131,46 @@ pcall(function()
   end
 end)
 
+-- Zero-allocation fast reader for the worn suit's FashionId (avoids allocating color tables on idle poll!)
+local function getCurrentSuitFashionIdFast()
+  local fid = nil
+  pcall(function()
+    local list = getLiveWearList()
+    if list == nil or list.Count == nil then return end
+    for i = 0, list.Count - 1 do
+      local item = list[i]
+      if item ~= nil and item.FashionId ~= nil and item.FashionId > 0 then
+        local rtype = getFashionRegionType(item.FashionId)
+        if isSuitOrBodyRegion(rtype) or item.SlotID == 701 then
+          fid = item.FashionId
+          return
+        end
+      end
+    end
+  end)
+  return fid
+end
+
 local tickHandle = nil
 local lastSuitPollAt = 0
 local function reapplyDelta() return UnityEngine.Time.unscaledDeltaTime end
 local function onUpdate()
   local now = tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0
 
-  -- Auto-apply saved default dye whenever the player equips ANY outfit with a saved default
-  -- (works whether equipped from native BPSR Wardrobe, F1 Wardrobe, or Loadout Switcher!)
-  if (now - lastSuitPollAt) >= 0.35 then
+  -- Zero-alloc 0.5s check: auto-apply saved default dye whenever the player equips ANY outfit with a saved default
+  if (now - lastSuitPollAt) >= 0.5 then
     lastSuitPollAt = now
-    local cur = M.GetCurrentSuitInfo()
-    if cur and cur.fashionId and cur.fashionId > 0 then
-      if cur.fashionId ~= lastObservedSuitFid then
-        lastObservedSuitFid = cur.fashionId
+    local fid = getCurrentSuitFashionIdFast()
+    if fid and fid > 0 then
+      if fid ~= lastObservedSuitFid then
+        lastObservedSuitFid = fid
         if now >= suppressAutoDyeUntil then
-          local bucket = getOutfitDyeBucket(cur.fashionId, false)
+          local bucket = getOutfitDyeBucket(fid, false)
           if bucket then
             local defPreset = findPresetInBucket(bucket, bucket.defaultPreset)
             if defPreset then
               suppressAutoDyeUntil = now + 0.8
-              pcall(applyFashionWithDye, cur.fashionId, defPreset)
+              pcall(applyFashionWithDye, fid, defPreset)
             end
           end
         end

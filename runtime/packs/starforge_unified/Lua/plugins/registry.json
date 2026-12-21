@@ -57,6 +57,40 @@
       }
     },
     {
+      "id": "starforge_module_locker",
+      "name": "Smart Module Auto-Locker & Combo Scanner",
+      "version": "1.0.0",
+      "author": "StarForge",
+      "category": "qol",
+      "description": "Scans your entire Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave & DMG Stack + Equipped + high-combo Gold modules, and flags pointless trash unlocked for easy dismantling.",
+      "entrypoint": "plugins/starforge_module_locker/main.lua",
+      "enabled": true,
+      "config": {
+        "always_keep_life_wave": true,
+        "always_keep_dmg_stack": true,
+        "keep_gold_triple_effect": true,
+        "min_combo_link_total": 10,
+        "min_quality_keep": 4,
+        "protect_equipped": true
+      }
+    },
+    {
+      "id": "starforge_perf_guard",
+      "name": "Live Memory, GC & Clock Guard",
+      "version": "1.0.0",
+      "author": "StarForge",
+      "category": "qol",
+      "description": "Live anti-lag monitor & healer: incremental non-stuttering Lua GC pacing, 1-click live memory/asset purge (Lua + .NET Gen0 + UnloadUnusedAssets), Unity clock/timeScale & maxDeltaTime spiral-of-death fix, and 1-click Stuck Input recovery.",
+      "entrypoint": "plugins/starforge_perf_guard/main.lua",
+      "enabled": true,
+      "config": {
+        "auto_gc_pacing": true,
+        "lua_gc_threshold_mb": 80,
+        "auto_clock_guard": true,
+        "auto_idle_purge": true
+      }
+    },
+    {
       "id": "stellar_multitool",
       "name": "MultiTool QoL Hub",
       "version": "1.4.0",

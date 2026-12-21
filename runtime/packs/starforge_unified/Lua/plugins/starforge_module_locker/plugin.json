@@ -1,0 +1,58 @@
+{
+  "id": "starforge_module_locker",
+  "name": "Smart Module Auto-Locker & Combo Scanner",
+  "version": "1.0.0",
+  "author": "StarForge",
+  "category": "qol",
+  "description": "Scans your entire Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave & DMG Stack + Equipped + high-combo Gold modules, and flags pointless trash unlocked for easy dismantling.",
+  "tags": [
+    "modules",
+    "inventory",
+    "lock",
+    "dismantle",
+    "life wave",
+    "dmg stack",
+    "qol"
+  ],
+  "icon": "fa-shield-halved",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "always_keep_life_wave": {
+      "type": "bool",
+      "label": "Always Lock Life Wave Modules",
+      "default": true
+    },
+    "always_keep_dmg_stack": {
+      "type": "bool",
+      "label": "Always Lock DMG Stack Modules",
+      "default": true
+    },
+    "keep_gold_triple_effect": {
+      "type": "bool",
+      "label": "Keep High-Link 3-Effect Gold Modules",
+      "default": true
+    },
+    "min_combo_link_total": {
+      "type": "number",
+      "label": "Min Total Link Level For Non-Core Keepers",
+      "min": 4,
+      "max": 20,
+      "step": 1,
+      "default": 10
+    },
+    "min_quality_keep": {
+      "type": "number",
+      "label": "Min Quality Tier For Generic Combos (3=Purple, 4=Gold)",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "default": 4
+    },
+    "protect_equipped": {
+      "type": "bool",
+      "label": "Never Unlock Equipped Modules",
+      "default": true
+    }
+  }
+}

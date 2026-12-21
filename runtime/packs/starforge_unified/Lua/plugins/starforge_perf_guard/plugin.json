@@ -1,0 +1,44 @@
+{
+  "id": "starforge_perf_guard",
+  "name": "Live Memory, GC & Clock Guard",
+  "version": "1.0.0",
+  "author": "StarForge",
+  "category": "qol",
+  "description": "Live anti-lag monitor & healer: incremental non-stuttering Lua GC pacing, 1-click live memory/asset purge (Lua + .NET Gen0 + UnloadUnusedAssets), Unity clock/timeScale & maxDeltaTime spiral-of-death fix, and 1-click Stuck Input recovery.",
+  "tags": [
+    "performance",
+    "memory",
+    "gc",
+    "clock",
+    "fps",
+    "stability"
+  ],
+  "icon": "fa-gauge-high",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "auto_gc_pacing": {
+      "type": "bool",
+      "label": "Incremental Lua GC Pacing (Prevents Heap Leaks & Spikes)",
+      "default": true
+    },
+    "lua_gc_threshold_mb": {
+      "type": "number",
+      "label": "Lua Incremental Step Threshold (MB)",
+      "min": 32,
+      "max": 256,
+      "step": 8,
+      "default": 80
+    },
+    "auto_clock_guard": {
+      "type": "bool",
+      "label": "Auto-Clamp MaxDeltaTime & Guard Stuck TimeScale",
+      "default": true
+    },
+    "auto_idle_purge": {
+      "type": "bool",
+      "label": "Auto Gentle Memory Purge When Out Of Combat (Every 10m)",
+      "default": true
+    }
+  }
+}

@@ -238,10 +238,11 @@ local function clearEventSystemFocus()
   end)
 end
 
--- Unsticks gameplay keys (Q Glide, F Interact, movement, skills) if a ZInputField
--- or Camera Mode / player_custom_move session left input mode or IgnoreMgr locked.
+-- Unsticks gameplay keys (Q Glide, F Interact, movement, skills) across ALL IgnoreMgr
+-- sources (EUIView, EPhoto, EPayWebView, EGm, EUIMask, etc.), ZInputMapModeMgr, and PlayerInputController.
 local function restoreGameplayInput(forcePlayerMode)
   clearEventSystemFocus()
+  local clearedCount = 0
   pcall(function()
     local pcm = package.loaded["ext.camera.player_custom_move"]
     if type(pcm) == "table" and pcm.running and type(pcm.Stop) == "function" then
@@ -249,38 +250,78 @@ local function restoreGameplayInput(forcePlayerMode)
     end
   end)
   if forcePlayerMode or (not isCameraSessionActive()) then
+    -- 1. Clear ALL stuck InputMask layers on Z.IgnoreMgr (fixes EUIView / EPhoto / EPayWebView / EGm locks on Q & F!)
     pcall(function()
-      if Z and Z.IgnoreMgr and Panda and Panda.ZGame and Panda.ZGame.EInputMask and Panda.ZGame.EIgnoreMaskSource then
-        for _, srcName in ipairs({ "EPayWebView", "EGm" }) do
-          local src = Panda.ZGame.EIgnoreMaskSource[srcName]
-          if src ~= nil then
-            for _, mname in ipairs({ "Move", "Rush", "ClimbRush", "Jump", "Glide", "Interact", "NormalAttack", "Skill", "Flow" }) do
-              local m = Panda.ZGame.EInputMask[mname]
-              if m ~= nil then
-                pcall(Z.IgnoreMgr.SetInputIgnore, Z.IgnoreMgr, m, false, src)
+      if not (Z and Z.IgnoreMgr and Panda and Panda.ZGame) then return end
+      local EInputMask = Panda.ZGame.EInputMask
+      local ESource = Panda.ZGame.EIgnoreMaskSource
+      local EIgnoreType = Panda.ZGame.EIgnoreType
+      if EInputMask and ESource then
+        local masks = { "Move", "Rush", "ClimbRush", "Jump", "Glide", "Interact", "NormalAttack", "Skill", "Flow", "Zoom", "Rotation", "LockTarget", "UseQuestItem", "Resonance1", "Resonance2", "Action", "Emote" }
+        local sources = { "EUIView", "EUIMask", "EPhoto", "EPayWebView", "EGm", "EInteraction", "EGlide", "EFlow", "EDefault", "EUITalk", "ECutScene", "EBigSkill" }
+        for _, mname in ipairs(masks) do
+          local m = EInputMask[mname]
+          if m ~= nil then
+            for _, sname in ipairs(sources) do
+              local s = ESource[sname]
+              if s ~= nil then
+                for _ = 1, 8 do
+                  local okChk, blocked = pcall(Z.IgnoreMgr.IsInputIgnoreBySource, Z.IgnoreMgr, m, s)
+                  if (not okChk) or (blocked ~= true) then break end
+                  pcall(Z.IgnoreMgr.SetInputIgnore, Z.IgnoreMgr, m, false, s)
+                  clearedCount = clearedCount + 1
+                end
               end
             end
           end
         end
       end
+      -- Nuclear clear of InputMask ignore stack when explicitly forcing Player mode outside menus/camera
+      if forcePlayerMode and EIgnoreType and EIgnoreType.InputMask ~= nil and type(Z.IgnoreMgr.ClearIgnore) == "function" then
+        pcall(Z.IgnoreMgr.ClearIgnore, Z.IgnoreMgr, EIgnoreType.InputMask, 0)
+      end
     end)
+
+    -- 2. Reset ZInputMapModeMgr back to EInputMode.Player (clears stuck UI / TakePhotoCommon mode!)
     pcall(function()
       if not B.interop then return end
       local mgr = B.interop.GetSingleton("Panda.ZInput.ZInputMapModeMgr")
       if not mgr then return end
       local eUi = B.interop.EnumValue("Panda.ZInput.EInputMode", "UI")
       local ePhoto = B.interop.EnumValue("Panda.ZInput.EInputMode", "TakePhotoCommon")
+      local eExpr = B.interop.EnumValue("Panda.ZInput.EInputMode", "Expression")
       local ePlayer = B.interop.EnumValue("Panda.ZInput.EInputMode", "Player")
       local curMode = B.interop.GetMember(mgr, "InputMode")
       local mClear = B.interop.FindMethodByArity("Panda.ZInput.ZInputMapModeMgr", "ClearInputMode", 1)
       local mChange = B.interop.FindMethodByArity("Panda.ZInput.ZInputMapModeMgr", "ChangeInputMode", 2)
-      if forcePlayerMode or curMode == eUi or curMode == ePhoto then
+      if forcePlayerMode or curMode == eUi or curMode == ePhoto or curMode == eExpr then
         if mClear and eUi then pcall(function() mClear:Invoke(mgr, tolua.toarray({ eUi }, typeof(System.Object))) end) end
         if mClear and ePhoto then pcall(function() mClear:Invoke(mgr, tolua.toarray({ ePhoto }, typeof(System.Object))) end) end
+        if mClear and eExpr then pcall(function() mClear:Invoke(mgr, tolua.toarray({ eExpr }, typeof(System.Object))) end) end
         if mChange and ePlayer then pcall(function() mChange:Invoke(mgr, tolua.toarray({ ePlayer, true }, typeof(System.Object))) end) end
       end
     end)
+
+    -- 3. Ensure PlayerInputController.IgnoreKeyboard is false and ZInputManager input is enabled
+    pcall(function()
+      if not B.interop then return end
+      local pic = B.interop.GetSingleton("Panda.ZInput.PlayerInputController")
+      if pic then
+        B.interop.SetMember(pic, "IgnoreKeyboard", false)
+      end
+      local im = B.interop.GetSingleton("Panda.ZInput.ZInputManager")
+      if im then
+        local mEn = B.interop.FindMethodByArity("Panda.ZInput.ZInputManager", "EnableInput", 2)
+        if mEn then
+          for _, srcName in ipairs({ "ProcessTransfer", "FadeWindow", "Loading", "StoryMessageWindow" }) do
+            local s = B.interop.EnumValue("Panda.ZGame.EInputMgrEableSource", srcName)
+            if s then pcall(function() mEn:Invoke(im, tolua.toarray({ true, s }, typeof(System.Object))) end) end
+          end
+        end
+      end
+    end)
   end
+  return clearedCount
 end
 
 local function setStatus(msg, kind)
@@ -1013,7 +1054,15 @@ end
 -- Per-Frame Poller: Build State Machine + Camera Exit Unload + Sync Member List
 -- ---------------------------------------------------------------------------
 
+local lastCamPollAt = 0
+
 local function pollBuilds(now)
+  -- Fast idle exit: when 0 characters are spawned and not in Camera Mode, check only every 0.5s (0 bridge calls/frame!)
+  if #S.builds == 0 and (not S.wasInCamera) then
+    if (now - lastCamPollAt) < 0.5 then return end
+    lastCamPollAt = now
+  end
+
   -- 1. Detect Camera Mode exit -> automatically unload ALL spawned players & restore gameplay inputs!
   local camActive = isCameraSessionActive()
   if camActive then
@@ -1565,8 +1614,8 @@ function Plugin.OnLoad(a)
     return "Cleared all spawned players"
   end, "uid_studio.clear")
   api.RegisterAction("Fix Stuck Keys (Q / F)", function()
-    restoreGameplayInput(true)
-    return "Restored gameplay input mode (Q / F / Movement)"
+    local n = restoreGameplayInput(true)
+    return string.format("Restored Player InputMode & cleared %d stuck IgnoreMgr layer(s) (Q / F / Move)", tonumber(n) or 0)
   end, "uid_studio.fix_keys")
 
   api.SetStatusProvider(function()
