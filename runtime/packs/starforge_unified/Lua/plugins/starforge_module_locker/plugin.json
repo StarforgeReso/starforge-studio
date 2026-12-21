@@ -1,13 +1,14 @@
 {
   "id": "starforge_module_locker",
   "name": "Smart Module Auto-Locker & Combo Scanner",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "StarForge",
   "category": "qol",
-  "description": "Scans your entire Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave & DMG Stack + Equipped + high-combo Gold modules, and flags pointless trash unlocked for easy dismantling.",
+  "description": "Scans your Power Module bag, evaluates real combat combos & Link-Level breakpoints, ALWAYS protects Life Wave, DMG Stack & Equipped modules, and hooks BPSR's native bag lock process so you can procedurally bulk-lock keepers and unlock dismantle trash in 1 click.",
   "tags": [
     "modules",
     "inventory",
+    "bag",
     "lock",
     "dismantle",
     "life wave",
@@ -52,6 +53,11 @@
     "protect_equipped": {
       "type": "bool",
       "label": "Never Unlock Equipped Modules",
+      "default": true
+    },
+    "hook_bag_lock_process": {
+      "type": "bool",
+      "label": "Hook Native Bag Lock Process (Auto-Capture Exact Bulk Lock Call)",
       "default": true
     }
   }

@@ -1,15 +1,15 @@
--- StarForge Smart Module Auto-Locker & Combo Scanner (`starforge_module_locker`)
--- Scans your entire BPSR Power Module inventory (`E.BackPackItemPackageType.Mod` = 5),
--- reads every module's exact rarity, ModType, rolled effects (`ModNewAttr.ModParts`), and
--- Link Levels (`ModPartLevel.Levels` + `ModInfos[uuid].InitLinkNums` fallback), runs a
--- cross-inventory combo/breakpoint evaluation, and lets you preview & safely Lock Keepers
--- or Unlock pointless trash for effortless dismantling.
---
--- Protection guarantees:
---   * ALWAYS keeps & locks any module containing `Life Wave` or `DMG Stack` (configurable, ON by default)
---   * ALWAYS protects currently equipped modules (`CharSerialize.Mod.ModSlots`)
---   * Evaluates cross-bag Link Level 5/6 (16+/20+) synergy combos across all meta DPS/Support/Tank effects
---   * Dry-Run Scanner Window lets you inspect every single KEEP / TRASH reason before touching any lock!
+-- StarForge Smart Module Auto-Locker & Combo Scanner v2.0.0 (`starforge_module_locker`)
+-- Procedurally locks/unlocks Power Modules directly in your real BPSR bag (`E.BackPackItemPackageType.Mod` = 5):
+--   1. Scans every module in your bag, reads rarity, ModType, rolled effects (`modNewAttr.modParts`),
+--      and live Link Levels (`modPartLevel.levels` + `modInfos[uuid].initLinkNums` fallback).
+--   2. ALWAYS keeps & locks `Life Wave`, `DMG Stack`, and currently Equipped modules (`modSlots`),
+--      plus cross-bag Lv.5/Lv.6 (16+/20+) meta combo contributors, dual-meta rolls, and high-link Golds.
+--   3. Hooks BPSR's native bag lock process (`item_lock` VM + `zproxy.world_proxy` lock RPCs)
+--      non-destructively: locking/unlocking ANY 1 module in your bag automatically captures the exact
+--      native function & argument/request-table shape (single-item OR batch) and replays that exact
+--      native process procedurally across your entire bag in bulk!
+--   4. Also tries direct native `item_lock` / `world_proxy` calls immediately and verifies real bag
+--      lock state (`IsItemLocked`) so it never silently no-ops.
 
 local Plugin = {}
 local api = nil
@@ -20,13 +20,11 @@ if not okWin then uiWindow = nil end
 local scanWin = nil
 local MOD_PACKAGE_KEY = 5 -- E.BackPackItemPackageType.Mod
 
--- Core & Meta effect keyword tables (case-insensitive substring matching on localized ModEffectTable names)
 local MUST_KEEP_KEYWORDS = {
   life_wave = { "life wave", "lifewave", "生命波动", "生命之波" },
   dmg_stack = { "dmg stack", "damage stack", "dmgstack", "伤害叠加", "增伤叠加" },
 }
 
--- High-value meta combo effects across DPS / Support / Tank builds
 local META_COMBO_KEYWORDS = {
   "life wave", "lifewave",
   "dmg stack", "damage stack",
@@ -44,11 +42,20 @@ local META_COMBO_KEYWORDS = {
 local S = {
   tab = "all",     -- "all" | "must" | "keep" | "trash"
   page = 1,
-  modules = {},    -- evaluated list
+  modules = {},
   stats = { total = 0, keep = 0, trash = 0, must = 0, needLock = 0, needUnlock = 0, equipped = 0 },
   busy = false,
-  status = "Click 'Scan Inventory' to analyze all Power Modules in your bag.",
+  status = "Click 'Scan Bag' to analyze all Power Modules in your inventory.",
   lastScanAt = 0,
+  -- Live Hook & Discovery State
+  hooksInstalled = false,
+  installedHooks = {},       -- { { target=tbl, key=name, orig=fn } }
+  discoveredVmFns = {},      -- sorted names on item_lock VM
+  discoveredProxyFns = {},   -- sorted names on world_proxy
+  capturedProxy = nil,       -- { source, target, fnName, origFn, template, mode, ... }
+  capturedVm = nil,          -- fallback if only VM fired
+  replaying = false,         -- prevents hook recursion during bulk replay
+  hookStatus = "Hook ready — lock/unlock 1 module in bag if needed to learn exact call.",
 }
 
 -- ---------------------------------------------------------------------------
@@ -90,7 +97,6 @@ local function lookupEffectName(effectId)
 
   local found = nil
   pcall(function()
-    -- Primary: ModEffectTableMgr (try GetRow(eid) or scan GetDatas() once)
     local t1 = Z and Z.TableMgr and Z.TableMgr.GetTable("ModEffectTableMgr")
     if t1 then
       if type(t1.GetRow) == "function" then
@@ -145,9 +151,32 @@ local function getModPackageType()
   return MOD_PACKAGE_KEY
 end
 
--- ---------------------------------------------------------------------------
--- Live Inventory Reader (CharSerialize.itemPackage.packages[5] + modSlots)
--- ---------------------------------------------------------------------------
+local function getBagItemsMap()
+  local pkgType = getModPackageType()
+  local cs = Z and Z.ContainerMgr and Z.ContainerMgr.CharSerialize
+  if not cs then return nil end
+  local pkg = cs.itemPackage and cs.itemPackage.packages and cs.itemPackage.packages[pkgType]
+  return pkg and pkg.items or nil
+end
+
+local function isBagModuleUuid(val)
+  if val == nil then return false end
+  local t = type(val)
+  if t ~= "number" and t ~= "string" and t ~= "userdata" then return false end
+  local s = tostring(val)
+  if s == "" or s == "0" then return false end
+  local items = getBagItemsMap()
+  if type(items) ~= "table" then return false end
+  if items[val] ~= nil then return true end
+  local n = tonumber(s)
+  if n and items[n] ~= nil then return true end
+  for k, item in pairs(items) do
+    if tostring(k) == s or (type(item) == "table" and tostring(item.uuid) == s) then
+      return true
+    end
+  end
+  return false
+end
 
 local function isItemLockedSafe(uuid, itemObj)
   local locked = false
@@ -158,10 +187,7 @@ local function isItemLockedSafe(uuid, itemObj)
       locked = lvm.IsItemLocked(uuid, pkgType) == true
       return
     end
-    if itemObj and itemObj.bindFlag ~= nil then
-      -- Fallback only if item_lock VM absent
-      if itemObj.isLock == true then locked = true end
-    end
+    if itemObj and itemObj.isLock == true then locked = true end
   end)
   return locked
 end
@@ -180,6 +206,318 @@ local function readEquippedModuleSet()
   end)
   return eq
 end
+
+-- ---------------------------------------------------------------------------
+-- Live Native Bag Lock Hook & Template Capture (Supports Single + Batch RPCs!)
+-- ---------------------------------------------------------------------------
+
+local function getNeverCancelToken()
+  local tok = nil
+  pcall(function()
+    if ZUtil and ZUtil.ZCancelSource and ZUtil.ZCancelSource.NeverCancelToken then
+      tok = ZUtil.ZCancelSource.NeverCancelToken
+    end
+  end)
+  return tok
+end
+
+local function deepCopyAndTag(val, meta, depth, parentKey)
+  depth = depth or 0
+  if depth > 5 then return val end
+  local tv = type(val)
+
+  -- Detect cancelToken userdata / object
+  if tv == "userdata" then
+    local s = tostring(val):lower()
+    if s:find("cancel") or s:find("token") then
+      meta.hasToken = true
+      return "__SF_TOKEN__"
+    end
+    if isBagModuleUuid(val) then
+      meta.foundUuid = val
+      return "__SF_UUID__"
+    end
+    return val
+  end
+
+  if tv == "number" or tv == "string" then
+    if isBagModuleUuid(val) then
+      meta.foundUuid = val
+      return "__SF_UUID__"
+    end
+    if parentKey then
+      local lk = tostring(parentKey):lower()
+      if lk:find("lock") or lk:find("state") or lk:find("flag") or lk:find("op") then
+        if val == 0 or val == 1 then
+          meta.lockIntKey = parentKey
+          meta.capturedLockVal = (val == 1)
+          return "__SF_LOCK_INT__"
+        end
+      end
+    end
+    return val
+  end
+
+  if tv == "boolean" then
+    meta.hasBool = true
+    meta.capturedLockVal = val
+    return "__SF_LOCK_BOOL__"
+  end
+
+  if tv == "table" then
+    -- Check if table is an array of UUIDs: { uuid1, uuid2 }
+    if #val > 0 and isBagModuleUuid(val[1]) then
+      meta.foundUuid = val[1]
+      meta.isBatchList = true
+      local lk = tostring(parentKey or ""):lower()
+      if lk:find("unlock") then
+        meta.batchUnlockListKey = parentKey
+        return "__SF_UUID_UNLOCK_LIST__"
+      else
+        meta.batchLockListKey = parentKey
+        return "__SF_UUID_LOCK_LIST__"
+      end
+    end
+
+    -- Check if table is a map keyed by UUID: { [uuid] = true/false }
+    local mapUuidSample = nil
+    local mapValSample = nil
+    for k, v in pairs(val) do
+      if isBagModuleUuid(k) then
+        mapUuidSample = k
+        mapValSample = v
+        break
+      end
+    end
+    if mapUuidSample ~= nil then
+      meta.foundUuid = mapUuidSample
+      meta.isBatchMap = true
+      meta.batchMapValType = type(mapValSample)
+      return "__SF_UUID_MAP__"
+    end
+
+    -- Generic request struct table: recurse on all keys
+    local copy = {}
+    for k, v in pairs(val) do
+      local lk = tostring(k):lower()
+      -- Preserve empty sibling unlock/lock lists in dual-list batch structs!
+      if type(v) == "table" and next(v) == nil and (lk:find("lock") or lk:find("uuid") or lk:find("item")) then
+        if lk:find("unlock") then
+          copy[k] = "__SF_UUID_UNLOCK_LIST__"
+          meta.hasDualBatchLists = true
+        elseif lk:find("lock") then
+          copy[k] = "__SF_UUID_LOCK_LIST__"
+          meta.hasDualBatchLists = true
+        else
+          copy[k] = {}
+        end
+      else
+        copy[k] = deepCopyAndTag(v, meta, depth + 1, k)
+      end
+    end
+    return copy
+  end
+
+  return val
+end
+
+local function materializeTemplate(tpl, uuid, wantLock, tok, batchLockUuids, batchUnlockUuids)
+  if tpl == "__SF_UUID__" then return uuid end
+  if tpl == "__SF_LOCK_BOOL__" then return wantLock == true end
+  if tpl == "__SF_LOCK_INT__" then return wantLock and 1 or 0 end
+  if tpl == "__SF_TOKEN__" then return tok end
+  if tpl == "__SF_UUID_LOCK_LIST__" then
+    if batchLockUuids then return batchLockUuids end
+    return wantLock and { uuid } or {}
+  end
+  if tpl == "__SF_UUID_UNLOCK_LIST__" then
+    if batchUnlockUuids then return batchUnlockUuids end
+    return (not wantLock) and { uuid } or {}
+  end
+  if tpl == "__SF_UUID_MAP__" then
+    local m = {}
+    if batchLockUuids or batchUnlockUuids then
+      for _, u in ipairs(batchLockUuids or {}) do m[u] = true end
+      for _, u in ipairs(batchUnlockUuids or {}) do m[u] = false end
+    else
+      m[uuid] = wantLock == true
+    end
+    return m
+  end
+  if type(tpl) == "table" then
+    local out = {}
+    for k, v in pairs(tpl) do
+      out[k] = materializeTemplate(v, uuid, wantLock, tok, batchLockUuids, batchUnlockUuids)
+    end
+    return out
+  end
+  return tpl
+end
+
+local function isReadOnlyLockFn(name)
+  local low = tostring(name or ""):lower()
+  if low:find("^is") or low:find("^get") or low:find("^check") or low:find("^can")
+    or low:find("^has") or low:find("^open") or low:find("^close") or low:find("^enter")
+    or low:find("^exit") or low:find("^show") or low:find("^hide") or low:find("^clear")
+    or low:find("^init") or low:find("^uninit") then
+    return true
+  end
+  return false
+end
+
+local function recordHookCapture(sourceTag, targetTbl, fnName, origFn, args, argc)
+  local meta = {
+    foundUuid = nil,
+    hasBool = false,
+    hasToken = false,
+    isBatchList = false,
+    isBatchMap = false,
+    hasDualBatchLists = false,
+    capturedLockVal = nil,
+  }
+  local argTemplates = {}
+  local hasSelf = (argc >= 1 and args[1] == targetTbl)
+  local startIdx = hasSelf and 2 or 1
+
+  for i = startIdx, argc do
+    argTemplates[#argTemplates + 1] = deepCopyAndTag(args[i], meta, 0, nil)
+  end
+
+  if meta.foundUuid == nil then return end
+
+  local lowName = tostring(fnName):lower()
+  local fnSpecificDirection = nil
+  if lowName:find("unlock") then
+    fnSpecificDirection = false
+  elseif (not meta.hasBool) and (not meta.lockIntKey) and (not meta.isBatchMap) and (not meta.hasDualBatchLists) then
+    -- Separate Lock vs Unlock functions (e.g. LockItem / UnlockItem)
+    fnSpecificDirection = true
+  end
+
+  local rec = {
+    source = sourceTag,
+    target = targetTbl,
+    fnName = fnName,
+    origFn = origFn,
+    hasSelf = hasSelf,
+    argTemplates = argTemplates,
+    meta = meta,
+    fnSpecificDirection = fnSpecificDirection,
+  }
+
+  if sourceTag == "world_proxy" then
+    if fnSpecificDirection == false then
+      S.capturedProxyUnlock = rec
+    elseif fnSpecificDirection == true then
+      S.capturedProxyLock = rec
+    else
+      S.capturedProxy = rec
+    end
+  else
+    if fnSpecificDirection == false then
+      S.capturedVmUnlock = rec
+    elseif fnSpecificDirection == true then
+      S.capturedVmLock = rec
+    else
+      S.capturedVm = rec
+    end
+  end
+
+  local modeLabel = (meta.hasDualBatchLists or meta.isBatchMap or meta.isBatchList) and "BATCH" or "SINGLE"
+  S.hookStatus = string.format("Bag Hook CAPTURED: %s.%s (%s) — Ready for bulk!", sourceTag, fnName, modeLabel)
+  if api and api.Log then api.Log(S.hookStatus) end
+  if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
+end
+
+local function installHooksOnTable(sourceTag, tbl, filterLockNameOnly, outList)
+  if type(tbl) ~= "table" then return end
+  local names = {}
+  for k, v in pairs(tbl) do
+    if type(k) == "string" and type(v) == "function" then
+      local low = k:lower()
+      local match = (not filterLockNameOnly) or (low:find("lock") ~= nil)
+      if match then
+        names[#names + 1] = k
+        if not isReadOnlyLockFn(k) then
+          local origFn = v
+          tbl[k] = function(...)
+            if not S.replaying then
+              local args = table.pack(...)
+              pcall(recordHookCapture, sourceTag, tbl, k, origFn, args, args.n)
+            end
+            return origFn(...)
+          end
+          S.installedHooks[#S.installedHooks + 1] = { target = tbl, key = k, orig = origFn }
+        end
+      end
+    end
+  end
+  table.sort(names)
+  for _, n in ipairs(names) do outList[#outList + 1] = n end
+end
+
+local function installNativeBagLockHooks()
+  if S.hooksInstalled then return end
+  if api and api.GetConfig and api.GetConfig("hook_bag_lock_process", true) == false then
+    S.hookStatus = "Bag hook disabled in config (using direct VM/proxy calls)."
+    return
+  end
+  S.discoveredVmFns = {}
+  S.discoveredProxyFns = {}
+
+  pcall(function()
+    local lvm = Z and Z.VMMgr and Z.VMMgr.GetVM("item_lock")
+    if type(lvm) == "table" then
+      installHooksOnTable("item_lock", lvm, false, S.discoveredVmFns)
+    end
+  end)
+  pcall(function()
+    local okWp, wp = pcall(require, "zproxy.world_proxy")
+    if okWp and type(wp) == "table" then
+      installHooksOnTable("world_proxy", wp, true, S.discoveredProxyFns)
+    end
+  end)
+
+  S.hooksInstalled = true
+  S.hookStatus = string.format(
+    "Bag Hook ACTIVE (%d item_lock · %d proxy fns) — lock 1 module in bag if auto-call needs capture.",
+    #S.discoveredVmFns, #S.discoveredProxyFns
+  )
+end
+
+local function uninstallNativeBagLockHooks()
+  for i = #S.installedHooks, 1, -1 do
+    local h = S.installedHooks[i]
+    pcall(function()
+      if type(h.target) == "table" and h.orig then
+        h.target[h.key] = h.orig
+      end
+    end)
+  end
+  S.installedHooks = {}
+  S.hooksInstalled = false
+end
+
+local function dumpLockDiagnostics()
+  local lines = {
+    "=== StarForge Module Locker Diagnostics ===",
+    "Hook Status: " .. tostring(S.hookStatus),
+    "item_lock VM functions (" .. tostring(#S.discoveredVmFns) .. "): " .. table.concat(S.discoveredVmFns, ", "),
+    "world_proxy lock functions (" .. tostring(#S.discoveredProxyFns) .. "): " .. table.concat(S.discoveredProxyFns, ", "),
+  }
+  local summary = table.concat(lines, "\n")
+  pcall(function()
+    local f = io.open("Lua/runtime/module_locker_diag.txt", "w")
+    if f then f:write(summary .. "\n"); f:close() end
+  end)
+  if api and api.Log then api.Log(summary) end
+  return string.format("Discovered %d item_lock fns, %d world_proxy lock fns (saved to Lua/runtime/module_locker_diag.txt)",
+    #S.discoveredVmFns, #S.discoveredProxyFns)
+end
+
+-- ---------------------------------------------------------------------------
+-- Live Inventory Reader & Smart Evaluation (Life Wave + DMG Stack + Combos)
+-- ---------------------------------------------------------------------------
 
 local function readModuleParts(item, uuid, modInfosMap)
   local parts = {}
@@ -229,13 +567,11 @@ end
 
 local function readAllModulesFromBag()
   local out = {}
-  local pkgType = getModPackageType()
   local equipped = readEquippedModuleSet()
   local cs = Z and Z.ContainerMgr and Z.ContainerMgr.CharSerialize
   if not cs then return out, "Character inventory not loaded yet." end
 
-  local pkg = cs.itemPackage and cs.itemPackage.packages and cs.itemPackage.packages[pkgType]
-  local items = pkg and pkg.items
+  local items = getBagItemsMap()
   if type(items) ~= "table" then
     return out, "Module bag is empty or unavailable."
   end
@@ -282,7 +618,7 @@ local function readAllModulesFromBag()
           equipped = equipped[tostring(uuid)] == true,
           locked = isItemLockedSafe(uuid, item),
           keep = false,
-          tier = "trash", -- "must" | "combo" | "trash"
+          tier = "trash",
           reason = "",
         }
       end
@@ -292,10 +628,6 @@ local function readAllModulesFromBag()
   return out, nil
 end
 
--- ---------------------------------------------------------------------------
--- Smart Evaluation & Cross-Inventory Combo Synergy Pass
--- ---------------------------------------------------------------------------
-
 local function evaluateModules(list)
   local keepLifeWave = api.GetConfig("always_keep_life_wave", true) ~= false
   local keepDmgStack = api.GetConfig("always_keep_dmg_stack", true) ~= false
@@ -304,8 +636,6 @@ local function evaluateModules(list)
   local minQuality = tonumber(api.GetConfig("min_quality_keep", 4)) or 4
   local protectEquipped = api.GetConfig("protect_equipped", true) ~= false
 
-  -- Pass 1: Cross-bag synergy tracking — for each meta effect ID, find the top 4 highest-Link
-  -- modules in the player's bag that can combine to reach Lv.5/Lv.6 (16+/20+) breakpoints!
   local byEffect = {}
   for _, m in ipairs(list) do
     for _, p in ipairs(m.parts) do
@@ -324,14 +654,12 @@ local function evaluateModules(list)
       if a.metaLink ~= b.metaLink then return a.metaLink > b.metaLink end
       return a.totalLink > b.totalLink
     end)
-    -- Check if the top 4 modules for this effect can reach a real Link breakpoint (>= 16 = Lv.5+)
     local topSum = 0
     local topN = math.min(4, #rows)
     for i = 1, topN do topSum = topSum + rows[i].level end
     if topSum >= 16 then
       local ename = lookupEffectName(eid)
       for i = 1, topN do
-        -- Only mark modules with a strong contribution (>= 4 link or high dual-meta roll)
         if rows[i].level >= 4 or rows[i].metaLink >= 7 then
           local u = rows[i].mod.uuidStr
           if not comboContributors[u] then
@@ -342,7 +670,6 @@ local function evaluateModules(list)
     end
   end
 
-  -- Pass 2: Assign final KEEP / TRASH verdicts
   local stats = { total = #list, keep = 0, trash = 0, must = 0, needLock = 0, needUnlock = 0, equipped = 0 }
 
   for _, m in ipairs(list) do
@@ -421,6 +748,7 @@ local function scanInventory()
     S.status = "Enter the world first."
     return false, S.status
   end
+  if not S.hooksInstalled then installNativeBagLockHooks() end
   local mods, err = readAllModulesFromBag()
   if err then
     S.status = err
@@ -428,7 +756,7 @@ local function scanInventory()
   end
   local st = evaluateModules(mods)
   S.status = string.format(
-    "Scanned %d modules: %d KEEP (%d Life Wave/DMG Stack/Eq, %d need lock) · %d TRASH (%d locked).",
+    "Bag: %d modules · %d KEEP (%d LW/DMG/Eq, %d unlocked) · %d TRASH (%d locked).",
     st.total, st.keep, st.must, st.needLock, st.trash, st.needUnlock
   )
   if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
@@ -436,49 +764,173 @@ local function scanInventory()
 end
 
 -- ---------------------------------------------------------------------------
--- Safe Rate-Limited Lock / Unlock Execution via BPSR item_lock VM
+-- Procedural Bulk Lock Execution (Hook Replay + Direct Native Verified Calls)
 -- ---------------------------------------------------------------------------
 
-local function invokeLockRpc(uuid, wantLock, token)
+local function selectCapturedRecipe(wantLock)
+  if S.capturedProxy then return S.capturedProxy end
+  if wantLock and S.capturedProxyLock then return S.capturedProxyLock end
+  if (not wantLock) and S.capturedProxyUnlock then return S.capturedProxyUnlock end
+  if S.capturedVm then return S.capturedVm end
+  if wantLock and S.capturedVmLock then return S.capturedVmLock end
+  if (not wantLock) and S.capturedVmUnlock then return S.capturedVmUnlock end
+  return nil
+end
+
+local function invokeCapturedRecipe(rec, uuid, wantLock, tok, batchLockUuids, batchUnlockUuids)
+  local callArgs = {}
+  if rec.hasSelf then callArgs[#callArgs + 1] = rec.target end
+  for _, tpl in ipairs(rec.argTemplates) do
+    callArgs[#callArgs + 1] = materializeTemplate(tpl, uuid, wantLock, tok, batchLockUuids, batchUnlockUuids)
+  end
+  S.replaying = true
+  local ok, res = pcall(rec.origFn, table.unpack(callArgs, 1, #callArgs))
+  S.replaying = false
+  return ok, res
+end
+
+local function invokeDirectFallback(uuid, wantLock, tok)
   local pkgType = getModPackageType()
   local lvm = Z and Z.VMMgr and Z.VMMgr.GetVM("item_lock")
-  if lvm then
-    if wantLock then
-      for _, fnName in ipairs({ "AsyncLockItem", "AsyncReqLockItem", "LockItem" }) do
-        if type(lvm[fnName]) == "function" then
-          local ok = pcall(lvm[fnName], uuid, pkgType, token)
-          if ok then return true end
+  S.replaying = true
+  local tried = false
+
+  if type(lvm) == "table" then
+    local specificNames = wantLock
+      and { "AsyncLockItem", "AsyncReqLockItem", "LockItem", "ReqLockItem" }
+      or  { "AsyncUnlockItem", "AsyncUnLockItem", "AsyncReqUnlockItem", "UnlockItem", "ReqUnlockItem" }
+    for _, fnName in ipairs(specificNames) do
+      if type(lvm[fnName]) == "function" then
+        tried = true
+        pcall(lvm[fnName], uuid, pkgType, tok)
+        if isItemLockedSafe(uuid) == wantLock then S.replaying = false; return true end
+        pcall(lvm[fnName], uuid, tok)
+        if isItemLockedSafe(uuid) == wantLock then S.replaying = false; return true end
+      end
+    end
+    for _, fnName in ipairs({ "AsyncSetItemLock", "AsyncChangeItemLock", "SetItemLock", "AsyncLockItems", "AsyncSubmitLock" }) do
+      if type(lvm[fnName]) == "function" then
+        tried = true
+        pcall(lvm[fnName], uuid, pkgType, wantLock, tok)
+        if isItemLockedSafe(uuid) == wantLock then S.replaying = false; return true end
+        pcall(lvm[fnName], uuid, wantLock, tok)
+        if isItemLockedSafe(uuid) == wantLock then S.replaying = false; return true end
+      end
+    end
+  end
+
+  local okWp, wp = pcall(require, "zproxy.world_proxy")
+  if okWp and type(wp) == "table" then
+    local fn = wantLock and (wp.LockItem or wp.SetItemLock) or (wp.UnlockItem or wp.SetItemLock)
+    if type(fn) == "function" then
+      tried = true
+      pcall(fn, { itemUuid = uuid, packageType = pkgType, isLock = wantLock }, tok)
+      if isItemLockedSafe(uuid) == wantLock then S.replaying = false; return true end
+    end
+  end
+
+  S.replaying = false
+  return false, tried
+end
+
+local function executeSingleLockVerified(uuid, wantLock, tok)
+  local rec = selectCapturedRecipe(wantLock)
+  if rec then
+    local ok = invokeCapturedRecipe(rec, uuid, wantLock, tok)
+    if ok then
+      pcall(function() Z.Delay(0.12, tok) end)
+      if isItemLockedSafe(uuid) == wantLock then return true, "hook" end
+      -- Give server one extra beat for dirty-delta sync
+      pcall(function() Z.Delay(0.18, tok) end)
+      return isItemLockedSafe(uuid) == wantLock, "hook"
+    end
+    return false, "hook_err"
+  end
+
+  local ok = invokeDirectFallback(uuid, wantLock, tok)
+  if ok then return true, "direct" end
+  pcall(function() Z.Delay(0.20, tok) end)
+  if isItemLockedSafe(uuid) == wantLock then return true, "direct" end
+  return false, "need_hook_capture"
+end
+
+local function applyLockQueue(queue)
+  if S.busy then return false, "Lock sync already running..." end
+  if #queue == 0 then
+    S.status = "All modules are already in the desired lock state!"
+    if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
+    return true, S.status
+  end
+
+  S.busy = true
+  S.status = string.format("Applying real bag locks to %d module(s)...", #queue)
+  if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
+
+  api.RunCoro(function()
+    local cs = Z and Z.CancelSource and Z.CancelSource.Rent and Z.CancelSource.Rent() or nil
+    local tok = getNeverCancelToken() or (cs and cs:CreateToken()) or nil
+    local done, failed, needCapture = 0, 0, false
+
+    -- Fast path: if the captured native RPC is a BATCH map or dual-list RPC, fire it in 1 chunked pass!
+    local batchRec = S.capturedProxy or S.capturedVm
+    if batchRec and (batchRec.meta.isBatchMap or batchRec.meta.hasDualBatchLists) then
+      local lockList, unlockList = {}, {}
+      for _, job in ipairs(queue) do
+        if job.wantLock then lockList[#lockList + 1] = job.mod.uuid
+        else unlockList[#unlockList + 1] = job.mod.uuid end
+      end
+      local ok = invokeCapturedRecipe(batchRec, queue[1].mod.uuid, true, tok, lockList, unlockList)
+      pcall(function() Z.Delay(0.25, tok) end)
+      for _, job in ipairs(queue) do
+        if ok and isItemLockedSafe(job.mod.uuid) == job.wantLock then
+          job.mod.locked = job.wantLock
+          done = done + 1
+        else
+          failed = failed + 1
         end
       end
     else
-      for _, fnName in ipairs({ "AsyncUnlockItem", "AsyncUnLockItem", "AsyncReqUnlockItem", "UnlockItem" }) do
-        if type(lvm[fnName]) == "function" then
-          local ok = pcall(lvm[fnName], uuid, pkgType, token)
-          if ok then return true end
+      -- Standard paced per-item execution (120ms server-safe pacing + live verification)
+      for i, job in ipairs(queue) do
+        local ok, reason = executeSingleLockVerified(job.mod.uuid, job.wantLock, tok)
+        if ok then
+          job.mod.locked = job.wantLock
+          done = done + 1
+        else
+          failed = failed + 1
+          if reason == "need_hook_capture" and done == 0 then
+            needCapture = true
+            break
+          end
         end
+        if i % 4 == 0 then
+          S.status = string.format("Syncing bag locks... %d / %d", i, #queue)
+          if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
+        end
+        pcall(function() Z.Delay(0.12, tok) end)
       end
     end
-    for _, fnName in ipairs({ "AsyncSetItemLock", "AsyncChangeItemLock", "SetItemLock" }) do
-      if type(lvm[fnName]) == "function" then
-        local ok = pcall(lvm[fnName], uuid, pkgType, wantLock, token)
-        if ok then return true end
-      end
+
+    if cs and cs.Recycle then pcall(function() cs:Recycle() end) end
+    S.busy = false
+    scanInventory()
+
+    if needCapture then
+      S.status = "ACTION NEEDED: Open your Bag -> Lock/Unlock ANY 1 module once so our hook captures your client's exact lock call, then click again!"
+    else
+      S.status = string.format(
+        "Bag lock sync finished: %d updated%s. Open Dismantle to clear unlocked trash!",
+        done, failed > 0 and (", " .. tostring(failed) .. " unchanged") or ""
+      )
     end
-  end
-  -- Fallback via worldProxy if present
-  local okWp, wp = pcall(require, "zproxy.world_proxy")
-  if okWp and type(wp) == "table" then
-    local fn = wantLock and wp.LockItem or wp.UnlockItem
-    if type(fn) == "function" then
-      local ok = pcall(fn, { itemUuid = uuid, packageType = pkgType }, token)
-      if ok then return true end
-    end
-  end
-  return false
+    api.Toast(S.status)
+    if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
+  end)
+
+  return true, S.status
 end
 
 local function applyLocks(doLockKeepers, doUnlockTrash)
-  if S.busy then return false, "Lock sync already running..." end
   if #S.modules == 0 then
     local ok, err = scanInventory()
     if not ok then return false, err end
@@ -495,46 +947,17 @@ local function applyLocks(doLockKeepers, doUnlockTrash)
       end
     end
   end
+  return applyLockQueue(queue)
+end
 
-  if #queue == 0 then
-    S.status = "All modules are already in the desired lock state!"
-    if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
-    return true, S.status
+local function toggleSingleModuleLock(mod)
+  if not mod then return end
+  local wantLock = not mod.locked
+  if (not wantLock) and (mod.equipped or mod.hasLifeWave or mod.hasDmgStack) then
+    api.Toast("Protected module (" .. mod.reason .. ") — unlock manually in bag if you really want to unlock it.")
+    return
   end
-
-  S.busy = true
-  S.status = string.format("Applying lock changes to %d module(s)...", #queue)
-  if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
-
-  api.RunCoro(function()
-    local done, failed = 0, 0
-    local cs = Z.CancelSource.Rent()
-    local tok = cs:CreateToken()
-    for i, job in ipairs(queue) do
-      local ok = invokeLockRpc(job.mod.uuid, job.wantLock, tok)
-      if ok then
-        job.mod.locked = job.wantLock
-        done = done + 1
-      else
-        failed = failed + 1
-      end
-      if i % 5 == 0 then
-        S.status = string.format("Syncing locks... %d / %d", i, #queue)
-        if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
-      end
-      -- Gentle 120ms pacing so the game server never rate-limits lock RPCs
-      pcall(function() Z.Delay(0.12, tok) end)
-    end
-    cs:Recycle()
-    S.busy = false
-    scanInventory()
-    S.status = string.format("Lock sync finished: %d updated%s. Open Dismantle to clear unlocked trash!",
-      done, failed > 0 and (", " .. tostring(failed) .. " failed — check item_lock VM") or "")
-    api.Toast(S.status)
-    if scanWin and scanWin.state and scanWin.state.open then pcall(scanWin.Render) end
-  end)
-
-  return true, S.status
+  applyLockQueue({ { mod = mod, wantLock = wantLock } })
 end
 
 -- ---------------------------------------------------------------------------
@@ -563,26 +986,33 @@ local function paintScannerWindow(W, root, x, y, w, h)
   local C_MUTED  = draw.Color(0.620, 0.665, 0.750, 1.00)
   local C_OK     = draw.Color(0.350, 0.920, 0.680, 1.00)
 
+  local hasCapture = (S.capturedProxy ~= nil or S.capturedProxyLock ~= nil or S.capturedVm ~= nil or S.capturedVmLock ~= nil)
+
+  -- Hook Status Strip
+  draw.Box(root, x, y, w, 24, C_CARD2)
+  draw.Text(root, x + 8, y + 3, w - 16, 18, S.hookStatus, 10, hasCapture and C_OK or C_GOLD, left)
+
   -- Action Bar
-  draw.Button(root, x, y, 126, 30, "Scan Bag", function() scanInventory() end,
+  local ay = y + 30
+  draw.Button(root, x, ay, 114, 30, "Scan Bag", function() scanInventory() end,
     { size = 11, background = C_BLUE, textColor = C_TEXT, disabled = S.busy })
-  draw.Button(root, x + 132, y, 134, 30, "Lock Keepers", function() applyLocks(true, false) end,
+  draw.Button(root, x + 120, ay, 130, 30, "Lock Keepers", function() applyLocks(true, false) end,
     { size = 11, background = C_TEAL, textColor = C_TEXT, disabled = S.busy or S.stats.needLock == 0 })
-  draw.Button(root, x + 272, y, 134, 30, "Unlock Trash", function() applyLocks(false, true) end,
+  draw.Button(root, x + 256, ay, 130, 30, "Unlock Trash", function() applyLocks(false, true) end,
     { size = 11, background = C_RED, textColor = C_TEXT, disabled = S.busy or S.stats.needUnlock == 0 })
-  draw.Button(root, x + 412, y, w - 412, 30, "Auto-Sync All", function() applyLocks(true, true) end,
+  draw.Button(root, x + 392, ay, w - 392, 30, "Auto-Sync All", function() applyLocks(true, true) end,
     { size = 11, background = C_CARD2, textColor = C_TEXT, disabled = S.busy or (S.stats.needLock == 0 and S.stats.needUnlock == 0) })
 
   -- Summary Status Line
-  draw.Text(root, x + 2, y + 36, w - 4, 22, S.status, 11, C_OK, left)
+  draw.Text(root, x + 2, ay + 34, w - 4, 22, S.status, 11, C_TEXT, left)
 
   -- Filter Tabs
-  local ty = y + 62
+  local ty = ay + 60
   local tabs = {
     { id = "all",   label = string.format("All (%d)", S.stats.total) },
-    { id = "must",  label = string.format("Life Wave / DMG (%d)", S.stats.must) },
+    { id = "must",  label = string.format("LW / DMG (%d)", S.stats.must) },
     { id = "keep",  label = string.format("All Keep (%d)", S.stats.keep) },
-    { id = "trash", label = string.format("Dismantle Trash (%d)", S.stats.trash) },
+    { id = "trash", label = string.format("Trash (%d)", S.stats.trash) },
   }
   local tw = math.floor((w - 18) / 4)
   for i, tb in ipairs(tabs) do
@@ -594,7 +1024,6 @@ local function paintScannerWindow(W, root, x, y, w, h)
     end, { size = 10, background = active and C_BLUE or C_CARD2, textColor = C_TEXT })
   end
 
-  -- Filtered List
   local filtered = {}
   for _, m in ipairs(S.modules) do
     if S.tab == "all"
@@ -606,11 +1035,11 @@ local function paintScannerWindow(W, root, x, y, w, h)
   end
 
   local ly = ty + 34
-  local listH = math.max(160, h - (ly - y) - 36)
+  local listH = math.max(160, h - (ly - y) - 34)
   draw.Box(root, x, ly, w, listH, C_BORDER)
   draw.Box(root, x + 1, ly + 1, w - 2, listH - 2, C_CARD)
 
-  local rowH = 48
+  local rowH = 50
   local cap = math.max(1, math.floor((listH - 14) / (rowH + 5)))
   local pages = math.max(1, math.ceil(#filtered / cap))
   S.page = math.max(1, math.min(S.page, pages))
@@ -630,9 +1059,14 @@ local function paintScannerWindow(W, root, x, y, w, h)
 
     local lockTag = m.locked and "[LOCKED]" or "[OPEN]"
     local head = string.format("%s  %s  (Q%d · +%d Link)", lockTag, m.name, m.quality, m.totalLink)
-    draw.Text(root, x + 18, ry + 4, w - 190, 18, head, 11, C_TEXT, left)
-    draw.Text(root, x + 18, ry + 24, w - 190, 18, formatPartsLine(m.parts), 10, C_MUTED, left)
-    draw.Text(root, x + w - 170, ry + 14, 156, 20, m.keep and "KEEP" or "DISMANTLE", 11, accent, left)
+    draw.Text(root, x + 18, ry + 4, w - 220, 18, head, 11, C_TEXT, left)
+    draw.Text(root, x + 18, ry + 24, w - 220, 18, formatPartsLine(m.parts) .. "  —  " .. m.reason, 10, C_MUTED, left)
+
+    local btnW = 78
+    local btnLabel = m.locked and "Unlock" or "Lock"
+    draw.Button(root, x + w - btnW - 14, ry + 11, btnW, 28, btnLabel, function()
+      toggleSingleModuleLock(m)
+    end, { size = 10, background = m.locked and C_CARD or C_TEAL, textColor = C_TEXT, disabled = S.busy })
   end
 
   local fy = y + h - 28
@@ -650,10 +1084,10 @@ local function openScannerWindow()
   end
   if not scanWin or (scanWin.IsDisposed and scanWin.IsDisposed()) then
     scanWin = uiWindow.New("StarForgeModuleScanner", "__STARFORGE_MOD_SCAN_WIN", paintScannerWindow)
-    scanWin.title = "Smart Module Auto-Locker & Combo Scanner"
+    scanWin.title = "Smart Module Auto-Locker & Bag Bulk Hook"
     scanWin.ResumeParentOnClose = false
-    scanWin.Measure = function() return 640, 520 end
-    scanWin.ResizeLimits = { min_width = 540, min_height = 420 }
+    scanWin.Measure = function() return 680, 560 end
+    scanWin.ResizeLimits = { min_width = 560, min_height = 440 }
   end
   scanInventory()
   scanWin.Open()
@@ -662,8 +1096,10 @@ end
 
 function Plugin.OnLoad(a)
   api = a
+  installNativeBagLockHooks()
 
   api.OnCleanup(function()
+    uninstallNativeBagLockHooks()
     if scanWin then
       pcall(scanWin.Destroy)
       scanWin = nil
@@ -676,29 +1112,36 @@ function Plugin.OnLoad(a)
     api.Toast(msg)
     return msg
   end, "mod_locker.scan")
-  api.RegisterAction("Lock All Keepers (Life Wave / DMG / Combos)", function()
+  api.RegisterAction("Lock All Keepers in Bag (Life Wave / DMG / Combos)", function()
     local _, msg = applyLocks(true, false)
     return msg
   end, "mod_locker.lock_keepers")
-  api.RegisterAction("Unlock Pointless Trash (For Dismantle)", function()
+  api.RegisterAction("Unlock Pointless Trash in Bag (For Dismantle)", function()
     local _, msg = applyLocks(false, true)
     return msg
   end, "mod_locker.unlock_trash")
-  api.RegisterAction("Auto-Sync All Module Locks", function()
+  api.RegisterAction("Auto-Sync All Bag Module Locks", function()
     local _, msg = applyLocks(true, true)
     return msg
   end, "mod_locker.sync_all")
+  api.RegisterAction("Dump Discovered Lock API (Diagnostics)", function()
+    local msg = dumpLockDiagnostics()
+    api.Toast(msg)
+    return msg
+  end, "mod_locker.diag")
 
   api.SetStatusProvider(function()
-    if S.stats.total == 0 then return "Not scanned yet — click Open Module Scanner" end
-    return string.format("Bag: %d | Keep: %d (%d LW/DMG) | Trash: %d",
-      S.stats.total, S.stats.keep, S.stats.must, S.stats.trash)
+    local hookTag = (S.capturedProxy or S.capturedVm or S.capturedProxyLock or S.capturedVmLock) and "Hook OK" or "Listening"
+    if S.stats.total == 0 then return hookTag .. " — click Open Module Scanner" end
+    return string.format("%s | Bag: %d | Keep: %d (%d LW/DMG) | Trash: %d",
+      hookTag, S.stats.total, S.stats.keep, S.stats.must, S.stats.trash)
   end)
 
-  api.Log("Smart Module Auto-Locker & Combo Scanner loaded (Life Wave + DMG Stack always protected)")
+  api.Log("Smart Module Auto-Locker v2.0.0 loaded — " .. S.hookStatus)
 end
 
 function Plugin.OnUnload()
+  uninstallNativeBagLockHooks()
   if scanWin then
     pcall(scanWin.Destroy)
     scanWin = nil
