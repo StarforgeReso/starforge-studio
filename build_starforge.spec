@@ -49,6 +49,7 @@ hiddenimports = [
     "custom_studio_engines",
     "game_env",
     "plugin_manager",
+    "cloud_outfits_pack",
     "reshade_manager",
     "stellar_mmd_engine",
 ]

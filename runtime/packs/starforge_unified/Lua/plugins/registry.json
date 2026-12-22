@@ -278,6 +278,21 @@
         "show_ability_score": true,
         "show_coordinates": true
       }
+    },
+    {
+      "id": "starforge_cloud_outfits",
+      "name": "Custom Outfits Pack (Supabase)",
+      "version": "1.0.0",
+      "author": "StarForge",
+      "category": "appearance",
+      "description": "Opt-in Supabase Custom Outfits install pack. Downloads verified additive custom outfits (zero stock replacements) into standalone Wardrobe slots and syncs 10-slot default dyes. Off by default until enabled.",
+      "entrypoint": "main.lua",
+      "enabled": false,
+      "config": {
+        "include_outfits": true,
+        "include_emotes": false,
+        "auto_sync_check": true
+      }
     }
   ]
 }

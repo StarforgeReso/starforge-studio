@@ -65,6 +65,7 @@ import reshade_manager
 import game_env
 import stellar_mmd_engine as stellar_mmd
 import plugin_manager
+import cloud_outfits_pack
 
 # Ensure bundled HUD defaults exist inside SKIN_ASSETS_DIR on startup
 ASSETS_DIR = BASE_DIR / "assets"
@@ -789,6 +790,66 @@ def api_plugin_uninstall(plugin_id: str):
         return plugin_manager.uninstall_user_plugin(plugin_id, game_root=gr)
     except Exception as e:
         raise HTTPException(400, str(e))
+
+
+# ===========================================================================
+# 0B. OPT-IN SUPABASE CUSTOM OUTFITS PACK PLUGIN (`starforge_cloud_outfits`)
+# ===========================================================================
+
+@app.get("/api/cloud-outfits/status")
+def api_cloud_outfits_status():
+    try:
+        st = cloud_outfits_pack.check_remote_catalog()
+        gr = get_game_root()
+        st["game_root_ready"] = bool(gr and (gr / "BPSR_Data").is_dir())
+        st["game_running"] = cloud_outfits_pack.is_bpsr_running()
+        return st
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/api/cloud-outfits/sync")
+def api_cloud_outfits_sync():
+    root = get_game_root()
+    if not root or not (root / "BPSR_Data").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder first.")
+    if cloud_outfits_pack.is_bpsr_running():
+        raise HTTPException(409, "Close BPSR.exe before syncing the Supabase Custom Outfits pack.")
+
+    # Read user's opt-in plugin config (default: outfits ON, emotes OFF)
+    catalog = plugin_manager.list_plugins(include_remote=False)
+    plug = next((p for p in catalog["plugins"] if p["id"] == "starforge_cloud_outfits"), None)
+    cfg = (plug or {}).get("config") or {}
+    include_outfits = bool(cfg.get("include_outfits", True))
+    include_emotes = bool(cfg.get("include_emotes", False))
+
+    def _run(emit):
+        res = cloud_outfits_pack.sync_cloud_pack(
+            game_root=root,
+            include_outfits=include_outfits,
+            include_emotes=include_emotes,
+            progress_cb=emit,
+        )
+        plugin_manager.set_plugin_enabled("starforge_cloud_outfits", True, game_root=root)
+        return res
+
+    return {"job_id": _start_job("Syncing Supabase Custom Outfits Pack", _run)}
+
+
+@app.post("/api/cloud-outfits/restore")
+def api_cloud_outfits_restore():
+    root = get_game_root()
+    if not root or not (root / "BPSR_Data").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder first.")
+    if cloud_outfits_pack.is_bpsr_running():
+        raise HTTPException(409, "Close BPSR.exe before restoring stock Wardrobe & Emotes.")
+
+    def _run(emit):
+        res = cloud_outfits_pack.restore_stock_pack(game_root=root, progress_cb=emit)
+        plugin_manager.set_plugin_enabled("starforge_cloud_outfits", False, game_root=root)
+        return res
+
+    return {"job_id": _start_job("Restoring Stock Wardrobe & Emotes", _run)}
 
 
 # ===========================================================================

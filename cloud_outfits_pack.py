@@ -1,0 +1,1116 @@
+"""StarForge Opt-In Supabase Custom Outfits (& Optional Emotes) Pack Engine.
+
+Self-contained, additive-only installer hooked directly into the StarForge Supabase catalog:
+  - By default (when the `starforge_cloud_outfits` plugin is OFF), ZERO game files are touched.
+  - When the user enables/syncs the plugin:
+      1. Queries Supabase (`get_catalog_manifest` RPC) for published additive outfits (7099001+)
+         and optionally emotes (99001+, OFF by default so dances stay stock unless opted in).
+      2. Downloads ONLY new/changed loose `.bundle` files from Supabase public CDN Storage with
+         strict SHA-256 verification and atomic temp-file replacement.
+      3. Atomically rebuilds additive Patch tables (`630152020.bytes`, `1775301618.bytes`,
+         `2871405756.bytes`, `3425461443.bytes`, `1220401673.bundle`, `1987847729.bundle`,
+         and optional emote tables) from immutable `.orig` backups.
+      4. Packs custom bundles into additive `m356+.pkg` shards & registers them in `meta.pkg`
+         without ever modifying stock `m0..m355.pkg` files.
+      5. Writes the synced outfit metadata into `<game_root>/Lua/features/global/qol/data/custom_outfits.json`
+         so F1 -> Wardrobe & Dyes immediately lists all installed outfits and 10-slot defaults.
+  - When the user disables/restores the plugin:
+      Removes all `9900*` / `9910*` loose bundles & additive `m356+.pkg` shards, restores every
+      `.orig` Patch table & `meta.pkg`, and resets `custom_outfits.json` back to empty (`[]`).
+"""
+from __future__ import annotations
+
+import bisect
+import hashlib
+import json
+import os
+import shutil
+import struct
+import subprocess
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+import bpsr_dance_core as core
+
+
+def _require_unitypy():
+    import UnityPy  # lazy import so status checks & Studio boot never fail if optional deps are missing
+    return UnityPy
+
+# Public read-only Supabase catalog endpoint & publishable key (RLS-enforced: SELECT published only).
+# Overridable via STARFORGE_SUPABASE_URL / STARFORGE_SUPABASE_ANON_KEY environment variables.
+DEFAULT_SUPABASE_URL = "https://ahoppodutvkznenvpqqa.supabase.co"
+DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_k9FD9al79sF79R599gptiw_eEVzOcPm"
+DEFAULT_PACK_ID = "community_default"
+
+PATCH_BACKUP_DIR = core.BACKUP_DIR / "patch_tables"
+STATE_PATH = core.APP_DATA_DIR / "cloud_catalog_state.json"
+
+CUSTOM_BUNDLE_BASE = 990000000
+MODEL_STRING_POOL_BH = 1220401673
+MODEL_EQUIP_COLOR_RT_BH = 1987847729
+MODEL_LOD_CONFIG_BH = 3392914736
+TEX_NAME_PC_CONFIG_BH = 1941973315
+EQUIP_COLOR_CONFIG_BH = 2712351059
+PKG_SHARD_MAX_BYTES = 95 * 1024 * 1024
+
+ICON_ITEM_IDS = {
+    "magic01up02": 7015160,
+    "winter01up02": 7015130,
+    "vampire01up02": 7015150,
+    "flower01up02": 7015136,
+    "school01": 7015126,
+    "flower01": 7015136,
+    "band01": 7015146,
+}
+
+EMOTE_ICONS = {
+    "dance": "ui/atlas/mainui/expression/expression_icon_action_dance02",
+    "dance01": "ui/atlas/mainui/expression/expression_icon_action_dance01",
+    "dance02": "ui/atlas/mainui/expression/expression_icon_action_dance02",
+    "idol": "ui/atlas/mainui/expression/expression_icon_action_dance02",
+    "cheer": "ui/atlas/mainui/expression/expression_icon_action_cheer",
+}
+
+
+def resolve_supabase_config(
+    supabase_url: str | None = None,
+    anon_key: str | None = None,
+    pack_id: str | None = None,
+) -> tuple[str, str, str]:
+    url = (supabase_url or os.environ.get("STARFORGE_SUPABASE_URL") or DEFAULT_SUPABASE_URL).strip().rstrip("/")
+    key = (anon_key or os.environ.get("STARFORGE_SUPABASE_ANON_KEY") or DEFAULT_SUPABASE_ANON_KEY).strip()
+    pid = (pack_id or os.environ.get("STARFORGE_PACK_ID") or DEFAULT_PACK_ID).strip() or DEFAULT_PACK_ID
+    return url, key, pid
+
+
+def is_bpsr_running() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        out = subprocess.check_output(
+            ["tasklist", "/FI", "IMAGENAME eq BPSR.exe", "/NH"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        )
+        return "BPSR.exe" in out
+    except Exception:
+        return False
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def djb2(s: str) -> int:
+    h = 5381
+    for b in s.encode("utf-8"):
+        h = ((h << 5) + h + b) & 0xFFFFFFFF
+    return h
+
+
+def _build_raw_textasset(name: str, payload: bytes) -> bytes:
+    nb = name.encode("utf-8")
+    pad_n = (4 - (len(nb) % 4)) % 4
+    pad_p = (4 - (len(payload) % 4)) % 4
+    return (
+        struct.pack("<I", len(nb))
+        + nb
+        + (b"\x00" * pad_n)
+        + struct.pack("<I", len(payload))
+        + payload
+        + (b"\x00" * pad_p)
+    )
+
+
+def _replace_textasset_raw(raw_obj: bytes, new_name: str, new_payload: bytes) -> bytes:
+    nlen = struct.unpack_from("<I", raw_obj, 0)[0]
+    pad_old = (4 - (nlen & 3)) & 3
+    slen = struct.unpack_from("<I", raw_obj, 4 + nlen + pad_old)[0]
+    pad_val = (4 - (slen & 3)) & 3
+    tail = raw_obj[8 + nlen + pad_old + slen + pad_val :]
+    return _build_raw_textasset(new_name, new_payload) + tail
+
+
+def _extract_textasset_payload(raw_obj: bytes) -> tuple[str, bytes]:
+    nlen = struct.unpack_from("<I", raw_obj, 0)[0]
+    name = raw_obj[4 : 4 + nlen].decode("utf-8", errors="replace")
+    pad = (4 - (nlen & 3)) & 3
+    slen = struct.unpack_from("<I", raw_obj, 4 + nlen + pad)[0]
+    start = 8 + nlen + pad
+    return name, raw_obj[start : start + slen]
+
+
+def _ensure_patch_backup(patch_dir: Path, filename: str) -> Path:
+    PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    bk = PATCH_BACKUP_DIR / f"{filename}.orig"
+    src = patch_dir / filename
+    if not bk.exists():
+        if not src.exists():
+            raise FileNotFoundError(f"Missing Patch file to back up: {src}")
+        shutil.copy2(src, bk)
+    return bk
+
+
+def _ensure_meta_pkg_backup(game_root: Path) -> Path:
+    PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    bk = PATCH_BACKUP_DIR / "meta.pkg.orig"
+    src = core.container_dir(game_root) / "meta.pkg"
+    if not bk.exists():
+        if not src.exists():
+            raise FileNotFoundError(f"Missing meta.pkg to back up: {src}")
+        shutil.copy2(src, bk)
+    return bk
+
+
+def load_local_state() -> dict[str, Any]:
+    if not STATE_PATH.exists():
+        return {"catalog_version": 0, "bundles": {}, "outfits": [], "emotes": [], "installed": False}
+    try:
+        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    return {"catalog_version": 0, "bundles": {}, "outfits": [], "emotes": [], "installed": False}
+
+
+def save_local_state(state: dict[str, Any]) -> None:
+    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    tmp.replace(STATE_PATH)
+
+
+# ---------------------------------------------------------------------------
+# Supabase REST / RPC Helpers
+# ---------------------------------------------------------------------------
+
+def _supabase_headers(anon_key: str) -> dict[str, str]:
+    headers = {
+        "apikey": anon_key,
+        "Accept": "application/json",
+        "User-Agent": "StarForge-Studio/1.4",
+    }
+    if anon_key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {anon_key}"
+    return headers
+
+
+def check_remote_catalog(
+    supabase_url: str | None = None,
+    anon_key: str | None = None,
+    pack_id: str | None = None,
+    timeout: float = 8.0,
+) -> dict[str, Any]:
+    """Lightweight status check against Supabase `catalog_meta` + local install state."""
+    url, key, pid = resolve_supabase_config(supabase_url, anon_key, pack_id)
+    local = load_local_state()
+    local_ver = int(local.get("catalog_version") or 0)
+    installed_outfits = len(local.get("outfits") or [])
+    installed_emotes = len(local.get("emotes") or [])
+    installed = bool(local.get("installed") or installed_outfits > 0 or installed_emotes > 0)
+
+    out: dict[str, Any] = {
+        "connected": False,
+        "supabase_url": url,
+        "pack_id": pid,
+        "installed": installed,
+        "local_version": local_ver,
+        "installed_outfits": installed_outfits,
+        "installed_emotes": installed_emotes,
+        "include_outfits": bool(local.get("include_outfits", True)),
+        "include_emotes": bool(local.get("include_emotes", False)),
+        "remote_version": None,
+        "remote_outfits": 0,
+        "remote_emotes": 0,
+        "update_available": False,
+        "outfits": [
+            {"fashion_id": o.get("fashion_id"), "name": o.get("name"), "dye_slots": o.get("dye_slots", 10)}
+            for o in (local.get("outfits") or [])
+        ],
+        "error": None,
+    }
+    try:
+        req = urllib.request.Request(
+            f"{url}/rest/v1/catalog_meta?select=catalog_version,published_outfits_count,published_emotes_count,updated_at&id=eq.1",
+            headers=_supabase_headers(key),
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+        if isinstance(rows, list) and rows:
+            meta = rows[0]
+            rver = int(meta.get("catalog_version") or 0)
+            out["connected"] = True
+            out["remote_version"] = rver
+            out["remote_outfits"] = int(meta.get("published_outfits_count") or 0)
+            out["remote_emotes"] = int(meta.get("published_emotes_count") or 0)
+            out["updated_at"] = meta.get("updated_at")
+            out["update_available"] = (not installed) or (rver > local_ver)
+    except Exception as exc:
+        out["error"] = str(exc)
+    return out
+
+
+def fetch_catalog_manifest(
+    supabase_url: str,
+    anon_key: str,
+    since_version: int = 0,
+    pack_id: str = DEFAULT_PACK_ID,
+    timeout: float = 20.0,
+) -> dict[str, Any]:
+    """Fetch full published catalog manifest from Supabase via PostgREST RPC `get_catalog_manifest`."""
+    base = supabase_url.rstrip("/")
+    headers = {**_supabase_headers(anon_key), "Content-Type": "application/json"}
+    body = json.dumps({"p_since_version": int(since_version), "p_pack_id": pack_id}).encode("utf-8")
+    req = urllib.request.Request(f"{base}/rest/v1/rpc/get_catalog_manifest", data=body, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, dict):
+            data.setdefault("storage_base_url", f"{base}/storage/v1/object/public")
+            return data
+        raise RuntimeError("Invalid manifest response from Supabase.")
+
+
+def _download_verified(url: str, dest: Path, expected_sha256: str, timeout: float = 60.0) -> int:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists() and expected_sha256 and _sha256_file(dest).lower() == expected_sha256.lower():
+        return 0
+    req = urllib.request.Request(url, headers={"User-Agent": "StarForge-Studio/1.4"})
+    fd, tmp_name = tempfile.mkstemp(prefix="sf_dl_", suffix=".tmp", dir=str(dest.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        h = hashlib.sha256()
+        total = 0
+        with urllib.request.urlopen(req, timeout=timeout) as resp, tmp_path.open("wb") as out:
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+                h.update(chunk)
+                total += len(chunk)
+        got = h.hexdigest().lower()
+        if expected_sha256 and got != expected_sha256.lower():
+            raise RuntimeError(f"SHA-256 mismatch for {dest.name}: expected {expected_sha256[:12]}, got {got[:12]}")
+        tmp_path.replace(dest)
+        return total
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# Additive Binary Patch Table & Custom Shard Rebuilders (100% Reversible)
+# ---------------------------------------------------------------------------
+
+def _parse_ztable(raw: bytes) -> dict[str, Any]:
+    schema_hash = raw[:8]
+    n_rows, ver, fixed_bytes = struct.unpack_from("<III", raw, 8)
+    assert fixed_bytes % n_rows == 0
+    stride = fixed_bytes // n_rows
+    keys = list(struct.unpack_from(f"<{n_rows}q", raw, 20))
+    rows_base = 20 + n_rows * 8
+    rows = [bytearray(raw[rows_base + i * stride : rows_base + (i + 1) * stride]) for i in range(n_rows)]
+    p = rows_base + fixed_bytes
+    pools: list[tuple[int, bytearray]] = []
+    while p + 8 <= len(raw):
+        pid, plen = struct.unpack_from("<II", raw, p)
+        pools.append((pid, bytearray(raw[p + 8 : p + 8 + plen])))
+        p += 8 + plen
+    assert p == len(raw), f"ZTable parse mismatch: {p} != {len(raw)}"
+    return {"schema_hash": schema_hash, "ver": ver, "stride": stride, "keys": keys, "rows": rows, "pools": pools}
+
+
+def _serialize_ztable(zt: dict[str, Any]) -> bytes:
+    n_rows = len(zt["keys"])
+    stride = zt["stride"]
+    out = bytearray()
+    out += zt["schema_hash"]
+    out += struct.pack("<III", n_rows, zt["ver"], n_rows * stride)
+    out += struct.pack(f"<{n_rows}q", *zt["keys"])
+    for r in zt["rows"]:
+        out += r
+    for pid, pbuf in zt["pools"]:
+        out += struct.pack("<II", pid, len(pbuf))
+        out += pbuf
+    return bytes(out)
+
+
+def _append_ztable_string(zt: dict[str, Any], text: str) -> int:
+    for pid, pbuf in zt["pools"]:
+        if pid == 6:
+            off = len(pbuf)
+            tb = text.encode("utf-8")
+            pbuf += struct.pack("<H", len(tb)) + tb
+            return off
+    raise RuntimeError("Pool 6 (string pool) not found in ZTable")
+
+
+def _append_ztable_pool1_u32_list(zt: dict[str, Any], values: list[int]) -> int:
+    for pid, pbuf in zt["pools"]:
+        if pid == 1:
+            off = len(pbuf)
+            pbuf += struct.pack(f"<H{len(values)}I", len(values), *values)
+            return off
+    raise RuntimeError("Pool 1 not found in ZTable")
+
+
+def _extract_bundle_container_addrs(bundle_path: Path, bundle_hash: int) -> list[tuple[int, int]]:
+    UnityPy = _require_unitypy()
+    env = UnityPy.load(bundle_path.read_bytes())
+    out: list[tuple[int, int]] = []
+    for obj in env.objects:
+        if obj.type.name == "AssetBundle":
+            tt = obj.read_typetree()
+            for k, _ in tt.get("m_Container", []):
+                ks = str(k).strip()
+                if ks.isdigit():
+                    out.append((int(ks), int(bundle_hash)))
+            break
+    return out
+
+
+def _repack_stock_patch_bundle(env) -> bytes:
+    items = list(env.file.files.items())
+    cab_name, cab_file = items[0]
+    cab_bytes = cab_file.save()
+    extra = []
+    for fn, fo in items[1:]:
+        eb = fo.save() if hasattr(fo, "save") else bytes(fo.bytes)
+        extra.append((fn, eb, 0))
+    repacked, _, _ = core.pack_unityfs_exact(
+        cab_name=cab_name,
+        cab_bytes=cab_bytes,
+        target_size=None,
+        engine_version="2022.3.59f1",
+        extra_files=extra or None,
+    )
+    return repacked
+
+
+def _patch_resource_catalog(patch_dir: Path, new_addrs: list[tuple[int, int]], new_bhs: list[int]) -> dict[str, int]:
+    bk = _ensure_patch_backup(patch_dir, "630152020.bytes")
+    b = bk.read_bytes()
+    n0 = struct.unpack_from("<I", b, 0)[0]
+    sec0_end = 4 + n0 * 8
+    sec0_body = b[4:sec0_end]
+    existing_addrs = {struct.unpack_from("<I", b, 4 + i * 8)[0] for i in range(n0)}
+    deduped = []
+    seen = set()
+    for ah, bh in new_addrs:
+        iah = int(ah)
+        if iah in existing_addrs or iah in seen:
+            continue
+        seen.add(iah)
+        deduped.append((iah, int(bh)))
+
+    p = sec0_end
+    n1 = struct.unpack_from("<I", b, p)[0]
+    p += 4
+    for _ in range(n1):
+        p += 1 + b[p] + 4
+    sec1_bytes = b[sec0_end:p]
+
+    sec2_start = p
+    n2 = struct.unpack_from("<I", b, p)[0]
+    p += 4
+    for _ in range(n2):
+        _, nd = struct.unpack_from("<II", b, p)
+        p += 8 + nd * 4
+    sec2_body = b[sec2_start + 4 : p]
+    tail_bytes = b[p:]
+
+    add_sec0 = b"".join(struct.pack("<II", ah, bh) for ah, bh in deduped)
+    add_sec2 = b"".join(struct.pack("<II", bh, 0) for bh in new_bhs)
+    out = (
+        struct.pack("<I", n0 + len(deduped))
+        + sec0_body
+        + add_sec0
+        + sec1_bytes
+        + struct.pack("<I", n2 + len(new_bhs))
+        + sec2_body
+        + add_sec2
+        + tail_bytes
+    )
+    (patch_dir / "630152020.bytes").write_bytes(out)
+    return {"orig_addrs": n0, "added_addrs": len(deduped), "added_bundles": len(new_bhs)}
+
+
+def _patch_english_text_table(patch_dir: Path, text_entries: list[tuple[int, str]]) -> dict[str, int]:
+    bk = _ensure_patch_backup(patch_dir, "1775301618.bytes")
+    d = bk.read_bytes()
+    cnt = struct.unpack_from("<I", d, 0)[0]
+    p = 4
+    last_k = 0
+    for _ in range(cnt):
+        k, sl = struct.unpack_from("<IH", d, p)
+        last_k = k
+        p += 6 + sl
+    assert p == len(d), "Unexpected trailing bytes in 1775301618.bytes"
+    sorted_new = sorted(dict(text_entries).items(), key=lambda x: x[0])
+    assert sorted_new[0][0] > last_k, f"Text IDs must exceed max stock key {last_k}"
+    extra = bytearray()
+    for k, txt in sorted_new:
+        tb = txt.encode("utf-8")
+        extra += struct.pack("<IH", k, len(tb)) + tb
+    out = struct.pack("<I", cnt + len(sorted_new)) + d[4:] + bytes(extra)
+    (patch_dir / "1775301618.bytes").write_bytes(out)
+    return {"orig_count": cnt, "added": len(sorted_new)}
+
+
+def _patch_fashion_table(patch_dir: Path, outfits: list[dict[str, Any]]) -> dict[str, Any]:
+    bk = _ensure_patch_backup(patch_dir, "2871405756.bytes")
+    zt = _parse_ztable(bk.read_bytes())
+    keys = zt["keys"]
+    is_sorted = keys == sorted(keys)
+    tpl_10 = bytes(zt["rows"][keys.index(701516002)])
+    tpl_4 = bytes(zt["rows"][keys.index(7015146)])
+    for spec in outfits:
+        fid = int(spec["fashion_id"])
+        if fid in zt["keys"]:
+            continue
+        str_off = _append_ztable_string(zt, str(spec["prefix"]))
+        row = bytearray(tpl_10 if int(spec["dye_slots"]) == 10 else tpl_4)
+        struct.pack_into("<I", row, 0, fid)
+        struct.pack_into("<I", row, 4, 701)
+        struct.pack_into("<I", row, 12, int(spec["sort_id"]))
+        struct.pack_into("<I", row, 16, str_off)
+        struct.pack_into("<I", row, 20, 0)
+        struct.pack_into("<I", row, 24, 0)
+        if is_sorted:
+            pos = bisect.bisect_left(zt["keys"], fid)
+            zt["keys"].insert(pos, fid)
+            zt["rows"].insert(pos, row)
+        else:
+            zt["keys"].append(fid)
+            zt["rows"].append(row)
+    out = _serialize_ztable(zt)
+    assert len(_parse_ztable(out)["keys"]) == len(zt["keys"])
+    (patch_dir / "2871405756.bytes").write_bytes(out)
+    return {"total_rows": len(zt["keys"]), "added": len(outfits)}
+
+
+def _patch_item_table(patch_dir: Path, outfits: list[dict[str, Any]]) -> dict[str, Any]:
+    bk = _ensure_patch_backup(patch_dir, "3425461443.bytes")
+    zt = _parse_ztable(bk.read_bytes())
+    keys = zt["keys"]
+    is_sorted = keys == sorted(keys)
+    for spec in outfits:
+        fid = int(spec["fashion_id"])
+        if fid in zt["keys"]:
+            continue
+        icon_tpl_id = ICON_ITEM_IDS.get(str(spec["template_slot"]), 7015160)
+        row = bytearray(zt["rows"][keys.index(icon_tpl_id)])
+        struct.pack_into("<I", row, 0, fid)
+        struct.pack_into("<I", row, 4, int(spec["text_id"]))
+        slot_num = int(spec["slot_num"])
+        icon_bh_256 = CUSTOM_BUNDLE_BASE + slot_num * 1000 + 40
+        icon_addr = spec.get("icon_addr") or f"simplesuit_icon_f_sf{slot_num:02d}"
+        if (patch_dir / f"{icon_bh_256}.bundle").exists():
+            icon_off = _append_ztable_string(zt, icon_addr)
+            struct.pack_into("<I", row, 8, icon_off)
+        struct.pack_into("<I", row, 16, 701)
+        struct.pack_into("<I", row, 28, fid)
+        struct.pack_into("<I", row, 40, 2)
+        struct.pack_into("<I", row, 60, fid)
+        if is_sorted:
+            pos = bisect.bisect_left(zt["keys"], fid)
+            zt["keys"].insert(pos, fid)
+            zt["rows"].insert(pos, row)
+        else:
+            zt["keys"].append(fid)
+            zt["rows"].append(row)
+    out = _serialize_ztable(zt)
+    assert len(_parse_ztable(out)["keys"]) == len(zt["keys"])
+    (patch_dir / "3425461443.bytes").write_bytes(out)
+    return {"total_rows": len(zt["keys"]), "added": len(outfits)}
+
+
+def _parse_model_string_pool(payload: bytes):
+    out = []
+    j = 0
+    for extra in (5, 1):
+        start = j
+        count = struct.unpack_from("<I", payload, j)[0]
+        j += 4
+        indexes: dict[int, tuple[int, int]] = {}
+        for _ in range(count):
+            key, off = struct.unpack_from("<II", payload, j)
+            indexes[key] = (off, j)
+            j += 8
+        words = struct.unpack_from("<I", payload, j)[0]
+        j += 4
+        records = {}
+        end = 0
+        for key, (off, _) in sorted(indexes.items(), key=lambda it: it[1][0]):
+            rec_cnt = struct.unpack_from("<I", payload, j + off * 4)[0]
+            n = 2 * rec_cnt + extra
+            assert end == off
+            records[key] = struct.unpack_from(f"<{n}I", payload, j + off * 4)
+            end += n
+        assert end == words
+        out.append((start, indexes, j, words, records))
+        j += words * 4
+    assert j + 4 == len(payload) and struct.unpack_from("<I", payload, j)[0] == 0
+    return out
+
+
+def _patch_model_config_bundles(patch_dir: Path, outfits: list[dict[str, Any]]) -> dict[str, Any]:
+    UnityPy = _require_unitypy()
+    for legacy_bh in (MODEL_LOD_CONFIG_BH, TEX_NAME_PC_CONFIG_BH, EQUIP_COLOR_CONFIG_BH):
+        lbk = PATCH_BACKUP_DIR / f"{legacy_bh}.bundle.orig"
+        if lbk.exists():
+            shutil.copy2(lbk, patch_dir / f"{legacy_bh}.bundle")
+
+    # 1. bin/model/modelstringpool (1220401673.bundle)
+    bk_pool = _ensure_patch_backup(patch_dir, f"{MODEL_STRING_POOL_BH}.bundle")
+    env_pool = UnityPy.load(bk_pool.read_bytes())
+    ta_pool = next(o for o in env_pool.objects if o.type.name == "TextAsset")
+    ta_name, orig_payload = _extract_textasset_payload(ta_pool.get_raw_data())
+    parsed = _parse_model_string_pool(orig_payload)
+
+    new_chunks: list[bytes] = []
+    added_models = 0
+    for group_idx, (start, indexes, data_pos, words, _) in enumerate(parsed):
+        new_pairs = bytearray()
+        new_data = bytearray()
+        existing_keys = set(indexes.keys())
+        group_added = 0
+        for spec in outfits:
+            pref = str(spec["prefix"])
+            k_hash = djb2(pref)
+            if k_hash in existing_keys:
+                continue
+            existing_keys.add(k_hash)
+            group_added += 1
+            is_10 = int(spec.get("dye_slots", 10)) == 10
+            if group_idx == 0:
+                row = [5]
+                for lod in (0, 1, 2, 3, 3):
+                    row.append(djb2(f"{pref}_lod{lod}"))
+                    row.append(djb2(f"{pref}_lod{lod}_bones"))
+                row.extend([djb2(f"{pref}_mat"), djb2(f"{pref}_a"), djb2(f"{pref}_b"), djb2(f"{pref}_c")])
+            else:
+                row = [
+                    4,
+                    djb2(f"{pref}_pc1024_d"),
+                    djb2(f"{pref}_pc2048_di"),
+                    djb2(f"{pref}_pc1024_id"),
+                    djb2(f"{pref}_pc1024_exid") if is_10 else 0,
+                    djb2(f"{pref}_pc2048_d"),
+                    djb2(f"{pref}_pc4096_di"),
+                    djb2(f"{pref}_pc2048_id"),
+                    djb2(f"{pref}_pc2048_exid") if is_10 else 0,
+                ]
+            new_pairs += struct.pack("<II", k_hash, words + len(new_data) // 4)
+            new_data += struct.pack(f"<{len(row)}I", *row)
+        if group_idx == 0:
+            added_models = group_added
+        new_chunks.extend([
+            struct.pack("<I", len(indexes) + group_added),
+            orig_payload[start + 4 : data_pos - 4],
+            bytes(new_pairs),
+            struct.pack("<I", words + len(new_data) // 4),
+            orig_payload[data_pos : data_pos + words * 4],
+            bytes(new_data),
+        ])
+
+    new_payload = b"".join(new_chunks) + orig_payload[-4:]
+    _parse_model_string_pool(new_payload)
+    ta_pool.set_raw_data(_build_raw_textasset(ta_name, new_payload))
+    pool_bundle = _repack_stock_patch_bundle(env_pool)
+    (patch_dir / f"{MODEL_STRING_POOL_BH}.bundle").write_bytes(pool_bundle)
+
+    # 2. bin/model/modelequipcolorconfig (1987847729.bundle)
+    bk_col = _ensure_patch_backup(patch_dir, f"{MODEL_EQUIP_COLOR_RT_BH}.bundle")
+    env_col = UnityPy.load(bk_col.read_bytes())
+    ta_col = next(o for o in env_col.objects if o.type.name == "TextAsset")
+    col_name, col_payload = _extract_textasset_payload(ta_col.get_raw_data())
+    entry_count = struct.unpack_from("<I", col_payload, 0)[0]
+    p = 4
+    col_map: dict[str, tuple[int, int, int, int]] = {}
+    for _ in range(entry_count):
+        nl = col_payload[p]
+        p += 1
+        nm = col_payload[p : p + nl].decode("utf-8", errors="replace")
+        p += nl
+        idxs = struct.unpack_from("<4i", col_payload, p)
+        p += 16
+        col_map[nm] = idxs
+    vec_tail = col_payload[p:]
+
+    added_colors = 0
+    extra_col = bytearray()
+    for spec in outfits:
+        pref = str(spec["prefix"])
+        if pref in col_map:
+            continue
+        tpl_slot = spec.get("template_slot") or ("magic01up02" if int(spec.get("dye_slots", 10)) == 10 else "band01")
+        idxs = col_map.get(f"ch_f_simplesuit_{tpl_slot}", col_map.get("ch_f_simplesuit_magic01up02", (0, 0, 0, 0)))
+        nb = pref.encode("utf-8")
+        extra_col += bytes([len(nb)]) + nb + struct.pack("<4i", *idxs)
+        col_map[pref] = idxs
+        added_colors += 1
+
+    new_col_payload = struct.pack("<I", entry_count + added_colors) + col_payload[4:p] + bytes(extra_col) + vec_tail
+    ta_col.set_raw_data(_build_raw_textasset(col_name, new_col_payload))
+    (patch_dir / f"{MODEL_EQUIP_COLOR_RT_BH}.bundle").write_bytes(_repack_stock_patch_bundle(env_col))
+    return {"added_models": added_models, "added_colors": added_colors}
+
+
+def _patch_action_table(patch_dir: Path, emotes: list[dict[str, Any]]) -> dict[str, int]:
+    bk = _ensure_patch_backup(patch_dir, "3413812338.bytes")
+    zt = _parse_ztable(bk.read_bytes())
+    keys = zt["keys"]
+    is_sorted = keys == sorted(keys)
+    tpl_row = bytes(zt["rows"][keys.index(9020)])
+    for spec in emotes:
+        aid = int(spec["action_id"])
+        if aid in zt["keys"]:
+            continue
+        anim_off = _append_ztable_string(zt, str(spec["anim_name"]))
+        row = bytearray(tpl_row)
+        struct.pack_into("<i", row, 0, aid)
+        struct.pack_into("<I", row, 4, anim_off)
+        struct.pack_into("<f", row, 14, float(spec.get("fade_in", 0.30)))
+        struct.pack_into("<i", row, 18, 0)
+        struct.pack_into("<H", row, 26, 1 if spec.get("is_loop", True) else 0)
+        struct.pack_into("<I", row, 28, 6)
+        if is_sorted:
+            pos = bisect.bisect_left(zt["keys"], aid)
+            zt["keys"].insert(pos, aid)
+            zt["rows"].insert(pos, row)
+        else:
+            zt["keys"].append(aid)
+            zt["rows"].append(row)
+    (patch_dir / "3413812338.bytes").write_bytes(_serialize_ztable(zt))
+    return {"added": len(emotes)}
+
+
+def _patch_emote_table(patch_dir: Path, emotes: list[dict[str, Any]]) -> dict[str, int]:
+    bk = _ensure_patch_backup(patch_dir, "1218259662.bytes")
+    zt = _parse_ztable(bk.read_bytes())
+    keys = zt["keys"]
+    is_sorted = keys == sorted(keys)
+    tpl_row = bytes(zt["rows"][keys.index(9020)])
+    for idx, spec in enumerate(emotes, start=1):
+        aid = int(spec["action_id"])
+        if aid in zt["keys"]:
+            continue
+        icon_path = EMOTE_ICONS.get(str(spec.get("icon", "dance")), EMOTE_ICONS["dance"])
+        icon_off = _append_ztable_string(zt, icon_path)
+        anim_str_off = _append_ztable_string(zt, str(spec["anim_name"]))
+        anim_arr_off = _append_ztable_pool1_u32_list(zt, [anim_str_off])
+        row = bytearray(tpl_row)
+        struct.pack_into("<i", row, 0, aid)
+        struct.pack_into("<i", row, 8, int(spec["text_id"]))
+        struct.pack_into("<i", row, 12, 2)
+        struct.pack_into("<I", row, 37, icon_off)
+        struct.pack_into("<i", row, 55, int(spec.get("sort_id", 900 + idx)))
+        struct.pack_into("<I", row, 59, anim_arr_off)
+        if is_sorted:
+            pos = bisect.bisect_left(zt["keys"], aid)
+            zt["keys"].insert(pos, aid)
+            zt["rows"].insert(pos, row)
+        else:
+            zt["keys"].append(aid)
+            zt["rows"].append(row)
+    (patch_dir / "1218259662.bytes").write_bytes(_serialize_ztable(zt))
+    return {"added": len(emotes)}
+
+
+def _patch_animinfo_bundle(game_root: Path, emotes: list[dict[str, Any]]) -> dict[str, int]:
+    UnityPy = _require_unitypy()
+    orig_backup = core.ensure_bundle_backup(game_root, core.ANIMINFO_BUNDLE_HASH)
+    env = UnityPy.load(orig_backup.read_bytes())
+    ta_obj = next((o for o in env.objects if o.type.name == "TextAsset"), None)
+    if ta_obj is None:
+        raise RuntimeError("bin/animinfo TextAsset not found")
+    raw_obj = ta_obj.get_raw_data()
+    ta_name, orig_bytes = _extract_textasset_payload(raw_obj)
+    payload = bytearray(orig_bytes)
+    orig_count = struct.unpack_from("<I", payload, 0)[0]
+    existing_hashes = {bytes(payload[4 + i * 21 : 4 + i * 21 + 16]) for i in range(orig_count)}
+    added = 0
+    for spec in emotes:
+        hbytes = bytes.fromhex(str(spec["clip_hash_hex"]))
+        if len(hbytes) != 16 or hbytes in existing_hashes:
+            continue
+        payload += hbytes + struct.pack("<Bf", 1 if spec.get("is_loop", True) else 0, float(spec["duration"]))
+        existing_hashes.add(hbytes)
+        added += 1
+    struct.pack_into("<I", payload, 0, orig_count + added)
+    ta_obj.set_raw_data(_replace_textasset_raw(raw_obj, ta_name, bytes(payload)))
+    out_path = core.container_dir(game_root) / "Patch" / f"{core.ANIMINFO_BUNDLE_HASH}.bundle"
+    out_path.write_bytes(env.file.save(packer="lz4"))
+    return {"added": added}
+
+
+def _pack_custom_bundles_into_pkg(game_root: Path, bundle_hashes: list[int]) -> dict[str, Any]:
+    cont_dir = core.container_dir(game_root)
+    patch_dir = cont_dir / "Patch"
+    bk = _ensure_meta_pkg_backup(game_root)
+    orig = bk.read_bytes()
+
+    header_24 = orig[:24]
+    ver0, ver1, build_num = struct.unpack_from("<III", orig, 0)
+    magic = struct.unpack_from("<I", orig, 20)[0]
+    assert magic == 0xE24C39D5, f"Unexpected meta.pkg magic: 0x{magic:08x}"
+
+    orig_n_pkgs = struct.unpack_from("<H", orig, 24)[0]
+    md5_end = 26 + orig_n_pkgs * 16
+    orig_md5s = orig[26:md5_end]
+    orig_t0_count = struct.unpack_from("<I", orig, md5_end)[0]
+    t0_start = md5_end + 4
+    t0_end = t0_start + orig_t0_count * 15
+    tables_1_to_5 = orig[t0_end:]
+
+    for f in sorted(cont_dir.glob("m*.pkg")):
+        stem = f.stem
+        if stem.startswith("m") and stem[1:].isdigit() and int(stem[1:]) >= orig_n_pkgs:
+            f.unlink()
+
+    unique_bhs = sorted({int(bh) for bh in bundle_hashes if (patch_dir / f"{int(bh)}.bundle").exists()})
+    if not unique_bhs:
+        shutil.copy2(bk, cont_dir / "meta.pkg")
+        return {"custom_pkgs": [], "packed_bundles": 0}
+
+    orig_t0_entries = [struct.unpack_from("<IBHii", orig, t0_start + i * 15) for i in range(orig_t0_count)]
+    stock_bhs = {e[0] for e in orig_t0_entries}
+    for bh in unique_bhs:
+        assert bh not in stock_bhs, f"Custom bundle hash {bh} collides with stock meta.pkg"
+
+    shards: list[list[tuple[int, bytes]]] = []
+    cur_shard: list[tuple[int, bytes]] = []
+    cur_size = 32
+    for bh in unique_bhs:
+        raw = (patch_dir / f"{bh}.bundle").read_bytes()
+        assert raw.startswith(b"UnityFS\x00"), f"Custom bundle {bh} is not a valid UnityFS archive"
+        if cur_shard and cur_size + len(raw) > PKG_SHARD_MAX_BYTES:
+            shards.append(cur_shard)
+            cur_shard = []
+            cur_size = 32
+        cur_shard.append((bh, raw))
+        cur_size += len(raw)
+    if cur_shard:
+        shards.append(cur_shard)
+
+    new_md5s = bytearray()
+    new_t0_entries: list[tuple[int, int, int, int, int]] = []
+    shard_names: list[str] = []
+    for s_idx, shard in enumerate(shards):
+        pkg_idx = orig_n_pkgs + s_idx
+        buf = bytearray()
+        buf += struct.pack("<IHHIIII", 0xE24C39D5, pkg_idx, 0x0200, ver0, ver1, build_num, len(shard))
+        for bh, raw in shard:
+            off = len(buf)
+            buf += raw
+            new_t0_entries.append((bh, 0, pkg_idx, off, len(raw)))
+        total_size = len(buf) + 8
+        buf += struct.pack("<Q", total_size)
+        pkg_bytes = bytes(buf)
+        pkg_path = cont_dir / f"m{pkg_idx}.pkg"
+        pkg_path.write_bytes(pkg_bytes)
+        new_md5s += hashlib.md5(pkg_bytes).digest()
+        shard_names.append(pkg_path.name)
+
+    merged_t0 = sorted(orig_t0_entries + new_t0_entries, key=lambda e: e[0])
+    out = bytearray()
+    out += header_24
+    out += struct.pack("<H", orig_n_pkgs + len(shards))
+    out += orig_md5s
+    out += new_md5s
+    out += struct.pack("<I", len(merged_t0))
+    for e in merged_t0:
+        out += struct.pack("<IBHii", *e)
+    out += tables_1_to_5
+    (cont_dir / "meta.pkg").write_bytes(bytes(out))
+    return {"custom_pkgs": shard_names, "packed_bundles": len(new_t0_entries)}
+
+
+def _write_lua_outfits_manifest(game_root: Path, outfits: list[dict[str, Any]]) -> None:
+    """Write installed custom outfit metadata into `<game_root>/Lua/features/global/qol/data/custom_outfits.json`."""
+    lua_dir = game_root / "Lua"
+    if not lua_dir.exists():
+        return
+    dst = lua_dir / "features" / "global" / "qol" / "data" / "custom_outfits.json"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "schema_version": 1,
+        "outfits": [
+            {
+                "fashionId": int(o["fashion_id"]),
+                "prefix": str(o["prefix"]),
+                "name": str(o["name"]),
+                "dyeSlots": int(o.get("dye_slots", 10)),
+                "sortId": int(o.get("sort_id", 100)),
+                "defaultMat": o.get("default_mat") or None,
+            }
+            for o in outfits
+        ],
+    }
+    dst.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# High-Level Public API (Sync / Restore)
+# ---------------------------------------------------------------------------
+
+def sync_cloud_pack(
+    game_root: Path,
+    include_outfits: bool = True,
+    include_emotes: bool = False,
+    supabase_url: str | None = None,
+    anon_key: str | None = None,
+    pack_id: str | None = None,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Download verified additive outfits (and optional emotes) from Supabase and register them."""
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    if is_bpsr_running():
+        raise RuntimeError("Close BPSR.exe before installing or updating the Supabase Custom Outfits pack.")
+
+    patch_dir = core.container_dir(game_root) / "Patch"
+    if not patch_dir.exists():
+        raise FileNotFoundError(f"Game Patch directory not found: {patch_dir}")
+
+    url, key, pid = resolve_supabase_config(supabase_url, anon_key, pack_id)
+    emit("Fetching published catalog manifest from Supabase…")
+    manifest = fetch_catalog_manifest(url, key, since_version=0, pack_id=pid)
+
+    remote_ver = int(manifest.get("catalog_version") or 0)
+    storage_base = str(manifest.get("storage_base_url") or f"{url}/storage/v1/object/public").rstrip("/")
+    cloud_outfits = list(manifest.get("outfits") or []) if include_outfits else []
+    cloud_emotes = list(manifest.get("emotes") or []) if include_emotes else []
+
+    if not cloud_outfits and not cloud_emotes:
+        return restore_stock_pack(game_root, progress_cb=progress_cb)
+
+    # Count total bundles for progress reporting
+    total_bundles = sum(len(o.get("bundle_manifest") or []) for o in cloud_outfits) + len(cloud_emotes)
+    done_bundles = 0
+    downloaded_bundles = 0
+    downloaded_bytes = 0
+    active_bundles: dict[str, str] = {}
+
+    all_addrs: list[tuple[int, int]] = []
+    all_bhs: list[int] = []
+    all_texts: list[tuple[int, str]] = []
+
+    # 1. Download verified outfit bundles
+    for outfit in cloud_outfits:
+        oname = str(outfit.get("name") or outfit.get("prefix"))
+        for b in outfit.get("bundle_manifest") or []:
+            bh = int(b["bundle_hash"])
+            sha = str(b.get("sha256") or "")
+            spath = str(b["storage_path"]).lstrip("/")
+            dl_url = f"{storage_base}/outfit-bundles/{spath}"
+            dest = patch_dir / f"{bh}.bundle"
+            nbytes = _download_verified(dl_url, dest, sha)
+            done_bundles += 1
+            if nbytes > 0:
+                downloaded_bundles += 1
+                downloaded_bytes += nbytes
+            if done_bundles == 1 or done_bundles == total_bundles or done_bundles % 5 == 0:
+                emit(f"Syncing bundles ({done_bundles}/{total_bundles}) · {oname}")
+            active_bundles[str(bh)] = sha
+            all_bhs.append(bh)
+            if b.get("addr_entries"):
+                for pair in b["addr_entries"]:
+                    all_addrs.append((int(pair[0]), int(pair[1])))
+            else:
+                all_addrs.extend(_extract_bundle_container_addrs(dest, bh))
+        all_texts.append((int(outfit["text_id"]), oname))
+
+    # 2. Optionally download verified standalone emote bundles (opt-in only!)
+    for emote in cloud_emotes:
+        ename = str(emote.get("name") or emote.get("anim_name"))
+        bh = int(emote["bundle_hash"])
+        sha = str(emote.get("sha256") or "")
+        spath = str(emote["storage_path"]).lstrip("/")
+        dl_url = f"{storage_base}/emote-bundles/{spath}"
+        dest = patch_dir / f"{bh}.bundle"
+        nbytes = _download_verified(dl_url, dest, sha)
+        done_bundles += 1
+        if nbytes > 0:
+            downloaded_bundles += 1
+            downloaded_bytes += nbytes
+        if done_bundles == total_bundles or done_bundles % 5 == 0:
+            emit(f"Syncing emote bundles ({done_bundles}/{total_bundles}) · {ename}")
+        active_bundles[str(bh)] = sha
+        all_bhs.append(bh)
+        if emote.get("addr_entries"):
+            for pair in emote["addr_entries"]:
+                all_addrs.append((int(pair[0]), int(pair[1])))
+        else:
+            anim = str(emote["anim_name"])
+            all_addrs.append((djb2(f"bin/ecs/anim/as_f_base_{anim}"), bh))
+            all_addrs.append((djb2(f"bin/ecs/anim/as_m_base_{anim}"), bh))
+        all_texts.append((int(emote["text_id"]), ename))
+
+    # 3. Prune obsolete cloud bundles no longer in the active selection
+    prev = load_local_state()
+    for old_bh in set((prev.get("bundles") or {}).keys()) - set(active_bundles.keys()):
+        old_p = patch_dir / f"{old_bh}.bundle"
+        if old_p.exists():
+            old_p.unlink()
+
+    all_bhs_sorted = sorted(set(all_bhs))
+
+    # 4. Rebuild additive Patch tables atomically from immutable .orig backups
+    emit("Rebuilding additive Patch catalog & Wardrobe tables from stock backups…")
+    _patch_resource_catalog(patch_dir, all_addrs, all_bhs_sorted)
+    _patch_english_text_table(patch_dir, all_texts)
+
+    if cloud_outfits:
+        _patch_fashion_table(patch_dir, cloud_outfits)
+        _patch_item_table(patch_dir, cloud_outfits)
+        _patch_model_config_bundles(patch_dir, cloud_outfits)
+
+    if cloud_emotes:
+        _patch_action_table(patch_dir, cloud_emotes)
+        _patch_emote_table(patch_dir, cloud_emotes)
+        _patch_animinfo_bundle(game_root, cloud_emotes)
+    else:
+        for fn in ("3413812338.bytes", "1218259662.bytes"):
+            bk = PATCH_BACKUP_DIR / f"{fn}.orig"
+            if bk.exists():
+                shutil.copy2(bk, patch_dir / fn)
+        orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
+        if orig_ai.exists():
+            shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+
+    # 5. Pack custom bundles into additive m356+.pkg shards + meta.pkg
+    emit("Packing additive outfit shards into meta.pkg (stock m0..m355.pkg untouched)…")
+    pkg_res = _pack_custom_bundles_into_pkg(game_root, all_bhs_sorted)
+
+    # 6. Sync Lua Wardrobe manifest so F1 -> Wardrobe & Dyes lists them immediately
+    _write_lua_outfits_manifest(game_root, cloud_outfits)
+
+    new_state = {
+        "installed": True,
+        "catalog_version": remote_ver,
+        "pack_id": pid,
+        "include_outfits": bool(include_outfits),
+        "include_emotes": bool(include_emotes),
+        "bundles": active_bundles,
+        "outfits": [
+            {
+                "fashion_id": int(o["fashion_id"]),
+                "prefix": str(o["prefix"]),
+                "name": str(o["name"]),
+                "dye_slots": int(o.get("dye_slots", 10)),
+            }
+            for o in cloud_outfits
+        ],
+        "emotes": [
+            {"action_id": int(e["action_id"]), "name": str(e["name"])}
+            for e in cloud_emotes
+        ],
+    }
+    save_local_state(new_state)
+    emit(f"Synced {len(cloud_outfits)} custom outfits" + (f" + {len(cloud_emotes)} emotes" if cloud_emotes else "") + f" (catalog v{remote_ver}).")
+    return {
+        "ok": True,
+        "catalog_version": remote_ver,
+        "outfits_count": len(cloud_outfits),
+        "emotes_count": len(cloud_emotes),
+        "downloaded_bundles": downloaded_bundles,
+        "downloaded_mb": round(downloaded_bytes / (1024 * 1024), 2),
+        "custom_pkgs": pkg_res.get("custom_pkgs", []),
+    }
+
+
+def restore_stock_pack(
+    game_root: Path,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Remove all Supabase custom outfit/emote bundles & restore stock Patch tables + meta.pkg."""
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    if is_bpsr_running():
+        raise RuntimeError("Close BPSR.exe before uninstalling the Supabase Custom Outfits pack.")
+
+    cont_dir = core.container_dir(game_root)
+    patch_dir = cont_dir / "Patch"
+    emit("Removing custom outfit & emote bundles…")
+
+    removed_bundles = 0
+    if patch_dir.exists():
+        for pat in ("9900*.bundle", "9910*.bundle"):
+            for f in patch_dir.glob(pat):
+                f.unlink()
+                removed_bundles += 1
+
+    emit("Restoring stock Patch tables & meta.pkg from immutable .orig backups…")
+    restored_tables: list[str] = []
+    for fn in (
+        "630152020.bytes",
+        "1775301618.bytes",
+        "2871405756.bytes",
+        "3425461443.bytes",
+        "3413812338.bytes",
+        "1218259662.bytes",
+        f"{MODEL_STRING_POOL_BH}.bundle",
+        f"{MODEL_EQUIP_COLOR_RT_BH}.bundle",
+        f"{MODEL_LOD_CONFIG_BH}.bundle",
+        f"{TEX_NAME_PC_CONFIG_BH}.bundle",
+        f"{EQUIP_COLOR_CONFIG_BH}.bundle",
+    ):
+        bk = PATCH_BACKUP_DIR / f"{fn}.orig"
+        if bk.exists() and patch_dir.exists():
+            shutil.copy2(bk, patch_dir / fn)
+            restored_tables.append(fn)
+
+    orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
+    if orig_ai.exists() and patch_dir.exists():
+        shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+        restored_tables.append(f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+
+    removed_pkgs: list[str] = []
+    meta_bk = PATCH_BACKUP_DIR / "meta.pkg.orig"
+    if meta_bk.exists():
+        orig = meta_bk.read_bytes()
+        orig_n_pkgs = struct.unpack_from("<H", orig, 24)[0]
+        for f in sorted(cont_dir.glob("m*.pkg")):
+            stem = f.stem
+            if stem.startswith("m") and stem[1:].isdigit() and int(stem[1:]) >= orig_n_pkgs:
+                f.unlink()
+                removed_pkgs.append(f.name)
+        shutil.copy2(meta_bk, cont_dir / "meta.pkg")
+
+    _write_lua_outfits_manifest(game_root, [])
+    save_local_state({
+        "installed": False,
+        "catalog_version": 0,
+        "bundles": {},
+        "outfits": [],
+        "emotes": [],
+    })
+    emit("Restored 100% stock Wardrobe & Emotes.")
+    return {
+        "ok": True,
+        "removed_bundles": removed_bundles,
+        "removed_pkgs": removed_pkgs,
+        "restored_tables": restored_tables,
+    }

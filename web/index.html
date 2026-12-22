@@ -2911,6 +2911,7 @@ async function loadPlugins(forceRefresh, attempt = 0) {
   }
   try {
     const resp = await fetch("/api/plugins" + (forceRefresh ? "?refresh=true" : ""), { cache: "no-store" });
+    if (typeof loadCloudOutfitsStatus === "function") loadCloudOutfitsStatus();
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status}`);
     }
@@ -2953,6 +2954,7 @@ function setPluginCategory(cat, el) {
 }
 
 const pluginCopy = {
+  starforge_cloud_outfits: ["Custom outfits pack (Supabase)", "Opt-in additive custom outfits from Supabase. Zero stock replacements."],
   stellar_wardrobe_loadout: ["Wardrobe", "Switch outfits, dyes and weapon skins."],
   stellar_dungeon_hub: ["Dungeon hub", "Dungeon shortcuts and ready checks."],
   stellar_multitool: ["Utilities", "Invites, wardrobe tabs and instrument mute."],
@@ -3027,6 +3029,22 @@ function renderPlugins() {
          </label>`
       : `<button class="btn btn-sm btn-primary" onclick="installHubPlugin('${p.id}')"><i class="fa-solid fa-download"></i> Install</button>`;
 
+    let cloudPackBar = "";
+    if (p.id === "starforge_cloud_outfits") {
+      const cs = window.CLOUD_OUTFITS_STATUS || {};
+      const statusTxt = cs.installed
+        ? `Installed v${cs.local_version || 0} · ${cs.installed_outfits || 0} outfits` + (cs.installed_emotes ? ` + ${cs.installed_emotes} emotes` : "") + (cs.update_available ? ` · Update v${cs.remote_version} ready` : " · Up to date")
+        : (cs.connected ? `Supabase ready · ${cs.remote_outfits || 0} outfits available (v${cs.remote_version || 0})` : "Opt-in · Click Sync to download from Supabase");
+      cloudPackBar = `
+        <div class="plugin-cfg-drawer" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <span style="font-size:11.5px; color:var(--text-muted);"><i class="fa-solid fa-cloud" style="margin-right:5px; color:var(--accent);"></i>${escapeHtml(statusTxt)}</span>
+          <div class="btn-row" style="gap:6px;">
+            <button class="btn btn-sm btn-primary" onclick="syncCloudOutfitsPack()"><i class="fa-solid fa-cloud-arrow-down"></i> Sync Pack</button>
+            ${cs.installed ? `<button class="btn btn-sm btn-danger" onclick="restoreCloudOutfitsPack()"><i class="fa-solid fa-rotate-left"></i> Restore Stock</button>` : ""}
+          </div>
+        </div>`;
+    }
+
     return `
       <div class="plugin-card ${p.enabled ? "enabled" : ""}">
         <div class="plugin-card-top">
@@ -3047,6 +3065,7 @@ function renderPlugins() {
             ${p.source === "user" ? `<button class="btn btn-sm btn-danger" onclick="uninstallPlugin('${p.id}')"><i class="fa-solid fa-trash"></i></button>` : ""}
           </div>
         </div>
+        ${cloudPackBar}
         ${cfgHtml}
       </div>
     `;
@@ -3136,7 +3155,61 @@ async function submitPluginToHub() {
   }
 }
 
+async function loadCloudOutfitsStatus() {
+  try {
+    const resp = await fetch("/api/cloud-outfits/status", { cache: "no-store" });
+    if (resp.ok) {
+      window.CLOUD_OUTFITS_STATUS = await resp.json();
+      renderPlugins();
+    }
+  } catch {}
+}
+
+async function syncCloudOutfitsPack() {
+  try {
+    const resp = await fetch("/api/cloud-outfits/sync", { method: "POST" });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      showQuickToast("Sync Blocked", data.detail || "Close BPSR.exe and select a valid game folder first.");
+      renderPlugins();
+      return;
+    }
+    trackJob(data.job_id, "Syncing Supabase Custom Outfits", () => {
+      loadCloudOutfitsStatus();
+      loadPlugins(false);
+    });
+  } catch (e) {
+    showQuickToast("Sync Error", String(e));
+    renderPlugins();
+  }
+}
+
+async function restoreCloudOutfitsPack() {
+  try {
+    const resp = await fetch("/api/cloud-outfits/restore", { method: "POST" });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      showQuickToast("Restore Blocked", data.detail || "Close BPSR.exe first.");
+      renderPlugins();
+      return;
+    }
+    trackJob(data.job_id, "Restoring Stock Wardrobe", () => {
+      loadCloudOutfitsStatus();
+      loadPlugins(false);
+    });
+  } catch (e) {
+    showQuickToast("Restore Error", String(e));
+    renderPlugins();
+  }
+}
+
 async function togglePlugin(id, enabled) {
+  if (id === "starforge_cloud_outfits") {
+    if (enabled) {
+      return syncCloudOutfitsPack();
+    }
+    return restoreCloudOutfitsPack();
+  }
   const res = await fetch(`/api/plugins/${id}/toggle`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ enabled }),
