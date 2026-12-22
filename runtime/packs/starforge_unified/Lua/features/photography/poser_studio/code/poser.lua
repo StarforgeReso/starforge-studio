@@ -5491,7 +5491,7 @@ end
 -- took a key is opened again.
 function Poser:PoserKeyDown()
   if self:UiTyping() then return nil end
-  local alt = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  local alt = keyboard.GetKey(KeyCode.LeftAlt) or keyboard.GetKey(KeyCode.RightAlt)
   local altOnly = {
     toggleWeapon = true, toggleGizmo = true, toggleFx = true, toggleFurniture = true,
     toggleTimeline = true, togglePoses = true, toggleChars = true,
