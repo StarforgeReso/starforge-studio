@@ -84,7 +84,7 @@ function M.Render(ctx)
       local link = WORKSPACE_LINKS[current.id]
       local pinned = prefs and prefs.IsPluginPinned(current.id)
 
-      button(root, x, top, 114, "‹ All Plugins", function()
+      button(x, top, 114, "‹ All Plugins", function()
         reset()
         state.pluginWorkspaceOpen = false
         redraw()
@@ -95,7 +95,7 @@ function M.Render(ctx)
         "v" .. tostring(current.version or "1.0.0") .. (link and link.overlap and ("   ·   " .. link.overlap) or ""),
         12, link and link.overlap and "accent" or "secondary")
 
-      button(root, x + w - 278, top, 102, pinned and "Pinned" or "Pin to Home", function()
+      button(x + w - 278, top, 102, pinned and "Pinned" or "Pin to Home", function()
         if prefs then
           local nowPinned = prefs.TogglePinPlugin(current.id)
           ctx.show(nowPinned and ("Pinned " .. current.name .. " to Home") or ("Unpinned " .. current.name))
@@ -103,11 +103,11 @@ function M.Render(ctx)
         end
       end, { size = 12, selected = pinned })
 
-      button(root, x + w - 168, top, 82, current.enabled and "Disable" or "Enable", function()
+      button(x + w - 168, top, 82, current.enabled and "Disable" or "Enable", function()
         toggle(current)
       end, { size = 12, selected = not current.enabled, background = current.enabled and ink("border") or nil })
 
-      button(root, x + w - 78, top, 78, "Reload", function()
+      button(x + w - 78, top, 78, "Reload", function()
         reset()
         local ok, why = host.ReloadPlugin(current.id)
         result(ok, why or "Plugin reloaded")
@@ -137,7 +137,7 @@ function M.Render(ctx)
       local linkW = link and 190 or 0
       local readout = label(x + 68, body + 8, w - 84 - linkW, 50, detail, 13, role)
       if link then
-        button(root, x + w - linkW - 10, body + 17, linkW, link.label, function()
+        button(x + w - linkW - 10, body + 17, linkW, link.label, function()
           if link.page == "local_sandbox" and current.id == "stellar_wardrobe_loadout" then
             state.localSandboxTab = "loadouts"
           end
@@ -160,7 +160,7 @@ function M.Render(ctx)
       if not current.enabled then
         box(root, x, actTop + 26, w, 68, ink("card"))
         label(x + 18, actTop + 44, w - 160, 28, "This plugin is currently disabled. Enable it to use its workspace actions.", 13, "secondary")
-        button(root, x + w - 124, actTop + 44, 108, "Enable Now", function() toggle(current) end, { selected = true })
+        button(x + w - 124, actTop + 44, 108, "Enable Now", function() toggle(current) end, { selected = true })
         return
       end
 
@@ -190,7 +190,7 @@ function M.Render(ctx)
         local bx = x + col * (half + 10)
         local by = gridY + row * rowH
         local bindW = action.bindable and 108 or 0
-        button(root, bx, by, half - (bindW > 0 and bindW + 6 or 0), action.label, function()
+        button(bx, by, half - (bindW > 0 and bindW + 6 or 0), action.label, function()
           result(host.RunAction(current.id, action.id))
         end, { size = 13, background = ink("card"), align = ctx.left })
 
@@ -198,7 +198,7 @@ function M.Render(ctx)
           local binding = host.GetBinding(current.id, action.id)
           local capturing = state.pluginKeyCapture and state.bindingAction == action.id
           local title = capturing and "Listening…" or (binding and ("Ctrl+Shift+" .. binding) or "Bind")
-          button(root, bx + half - bindW, by, bindW, title, function()
+          button(bx + half - bindW, by, bindW, title, function()
             state.bindingAction = action.id
             state.pluginKeyCapture = function()
               local verb, key = host.CaptureBindingKey()
@@ -228,13 +228,13 @@ function M.Render(ctx)
   label(x, top, w - 340, 26, "Plugins", 21)
   label(x, top + 28, w - 340, 20, ("%d active  ·  %d installed"):format(active, #installed), 13, "secondary")
 
-  button(root, x + w - 324, top + 6, 146, "Installed (" .. tostring(#installed) .. ")", function()
+  button(x + w - 324, top + 6, 146, "Installed (" .. tostring(#installed) .. ")", function()
     reset()
     state.pluginsMode = "installed"
     redraw()
   end, { selected = mode == "installed", size = 13 })
 
-  button(root, x + w - 170, top + 6, 170, "Download & Packs", function()
+  button(x + w - 170, top + 6, 170, "Download & Packs", function()
     reset()
     state.pluginsMode = "store"
     if store and store.GetState().fetchedAt == 0 and not store.GetState().fetching then
@@ -267,14 +267,14 @@ function M.Render(ctx)
     local tx = x
     for _, t in ipairs(tabs) do
       local tw = t.id == "stellar" and 172 or 158
-      button(root, tx, body, tw, t.label, function()
+      button(tx, body, tw, t.label, function()
         state.storeTab = t.id
         state.storePage = 1
         redraw()
       end, { selected = subTab == t.id, size = 12 })
       tx = tx + tw + 8
     end
-    button(root, x + w - 118, body, 118, st.fetching and "Fetching…" or "Refresh List", function()
+    button(x + w - 118, body, 118, st.fetching and "Fetching…" or "Refresh List", function()
       store.RefreshCatalog(function(ok, msg)
         ctx.show(tostring(msg or (ok and "Catalog updated" or "Fetch failed")))
         redraw()
@@ -320,17 +320,17 @@ function M.Render(ctx)
         label(x + 14, by + 30, w - 230, 20, tostring(entry.description or ""), 12, "secondary")
 
         if loc and not isUpdate then
-          button(root, x + w - 196, by + 12, 92, "Re-Download", function()
+          button(x + w - 196, by + 12, 92, "Re-Download", function()
             store.InstallPlugin(entry, function(ok, msg) ctx.show(tostring(msg)); redraw() end)
             redraw()
           end, { size = 11, disabled = st.downloading ~= nil, background = ink("border") })
-          button(root, x + w - 98, by + 12, 86, "Open ›", function()
+          button(x + w - 98, by + 12, 86, "Open ›", function()
             state.selectedPluginId = entry.id
             state.pluginWorkspaceOpen = true
             redraw()
           end, { size = 12, selected = true })
         else
-          button(root, x + w - 134, by + 12, 122, isBusy and "Downloading…" or (isUpdate and "Update Live" or "Download Live"), function()
+          button(x + w - 134, by + 12, 122, isBusy and "Downloading…" or (isUpdate and "Update Live" or "Download Live"), function()
             store.InstallPlugin(entry, function(ok, msg)
               ctx.show(tostring(msg))
               if ok then
@@ -364,11 +364,11 @@ function M.Render(ctx)
         label(x + 16, py + 54, w - 260, 20, tostring(pack.description or ""), 11, "secondary")
 
         if pack.kind == "stage_dances" then
-          button(root, x + w - 238, py + 24, 114, "Input Folder", function()
+          button(x + w - 238, py + 24, 114, "Input Folder", function()
             local _, msg = store.OpenDanceInputFolder()
             ctx.show(msg)
           end, { size = 12, background = ink("border") })
-          button(root, x + w - 118, py + 24, 106, pst.installed and "Open Dance ›" or "Open Studio", function()
+          button(x + w - 118, py + 24, 106, pst.installed and "Open Dance ›" or "Open Studio", function()
             if pst.installed then
               ctx.navigatePage("dance")
             else
@@ -377,11 +377,11 @@ function M.Render(ctx)
             end
           end, { size = 12, selected = true })
         else
-          button(root, x + w - 244, py + 24, 122, "Sync in Studio", function()
+          button(x + w - 244, py + 24, 122, "Sync in Studio", function()
             local _, msg = store.OpenStudioOrUrl(pack.repo_url)
             ctx.show(msg .. " (Enable Custom Outfits Pack in Studio -> Plugins)")
           end, { size = 12, selected = not pst.installed, background = pst.installed and ink("border") or nil })
-          button(root, x + w - 116, py + 24, 104, pst.installed and "Open Wardrobe" or "GitHub ›", function()
+          button(x + w - 116, py + 24, 104, pst.installed and "Open Wardrobe" or "GitHub ›", function()
             if pst.installed then
               state.localSandboxTab = pack.kind == "supabase_emotes" and "emotes" or "outfits"
               ctx.navigatePage("local_sandbox")
@@ -423,13 +423,13 @@ function M.Render(ctx)
       label(x + 14, by + 29, w - 240, 20, tostring(item.desc or ""), 12, "secondary")
 
       if installedPort then
-        button(root, x + w - 146, by + 11, 134, "Open Workspace ›", function()
+        button(x + w - 146, by + 11, 134, "Open Workspace ›", function()
           state.selectedPluginId = portId
           state.pluginWorkspaceOpen = true
           redraw()
         end, { size = 12, selected = true })
       elseif portId then
-        button(root, x + w - 146, by + 11, 134, "Download Port", function()
+        button(x + w - 146, by + 11, 134, "Download Port", function()
           local foundEntry = nil
           for _, pe in ipairs(cat.plugins or {}) do
             if pe.id == portId then foundEntry = pe; break end
@@ -442,7 +442,7 @@ function M.Render(ctx)
           redraw()
         end, { size = 12, selected = true })
       else
-        button(root, x + w - 122, by + 11, 110, "GitHub ›", function()
+        button(x + w - 122, by + 11, 110, "GitHub ›", function()
           pcall(function() UnityEngine.Application.OpenURL(item.repo_url) end)
           ctx.show("Opened " .. tostring(item.name) .. " (StellarProtocol C# repo)")
         end, { size = 12, background = ink("border") })
@@ -521,14 +521,14 @@ function M.Render(ctx)
     local sub = (link and link.overlap) or (p.active and (tostring(#(p.actions or {})) .. " actions · Open workspace") or "Disabled")
     label(bx + 12, by + 33, colW - 166, 20, tag .. "  ·  " .. sub, 11, link and link.overlap and "accent" or tone)
 
-    button(root, bx + colW - 142, by + 16, 68, "Open ›", function()
+    button(bx + colW - 142, by + 16, 68, "Open ›", function()
       reset()
       state.selectedPluginId = p.id
       state.pluginWorkspaceOpen = true
       redraw()
     end, { size = 12, background = ink("border") })
 
-    button(root, bx + colW - 68, by + 16, 60, p.enabled and "Off" or "On", function()
+    button(bx + colW - 68, by + 16, 60, p.enabled and "Off" or "On", function()
       toggle(p)
     end, { size = 12, textColor = p.enabled and ink("text") or ink("active") })
   end
