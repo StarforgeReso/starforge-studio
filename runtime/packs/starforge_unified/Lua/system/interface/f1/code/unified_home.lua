@@ -23,6 +23,14 @@ local function baseCards(ctx)
   local counts = ctx.header
   local poser = package.loaded["ext.camera.poser"]
   local dance = ctx.pageAvailable("dance")
+  local installedDances = 0
+  local cast = package.loaded["ext.dances.dance_cast"]
+  if type(cast) == "table" and type(cast.Presets) == "function" then
+    local okP, list = pcall(cast.Presets, false)
+    if okP and type(list) == "table" then
+      for _, p in ipairs(list) do if not p.unavailable then installedDances = installedDances + 1 end end
+    end
+  end
   local emotes = status and status.catalogCount
   local okSuite, enabled, total = pcall(function() return require("ext.ui.global_suite_panel").Count() end)
 
@@ -33,17 +41,21 @@ local function baseCards(ctx)
     if okT and lbl and lbl ~= "" then tierLbl = tostring(lbl) end
   end
 
+  local danceSub = installedDances > 0
+    and ("%d dance pack%s installed"):format(installedDances, installedDances == 1 and "" or "s")
+    or (emotes and ("%d emotes · Get packs in Plugins"):format(emotes) or "Get dance packs in Plugins")
+
   return {
     { id = "graphics", icon = "graphics", title = "Graphics & FPS", page = "graphics",
       sub = "Preset  ·  " .. tierLbl .. " (opt-in)" },
-    { id = "plugins", icon = "plugins", title = "Plugins", page = "plugins_hub",
-      sub = counts.active and ("%d active  ·  %d installed"):format(counts.active, counts.installed) or "Open plugin workspaces" },
+    { id = "plugins", icon = "plugins", title = "Plugins & Packs", page = "plugins_hub",
+      sub = counts.active and ("%d active  ·  Download & Packs"):format(counts.active) or "Workspaces & downloads" },
     { id = "wardrobe", icon = "wardrobe", title = "Wardrobe & Dyes", page = "local_sandbox",
       sub = suit and suit.name or "Outfits, dyes & loadouts" },
     { id = "capture", icon = "capture", title = "Poser & Photo", page = "reflection_studio",
       sub = type(poser) == "table" and (poser.enabled and "Poser active  ·  F6" or "Poser ready  ·  F6") or "Poser & lighting · F6" },
-    { id = "appearance", icon = "appearance", title = "Dances & Emotes", page = dance and "dance" or "local_sandbox",
-      sub = emotes and ("%d emotes in library"):format(emotes) or (dance and "Dance menu  ·  Photo mode" or "Browse local emotes") },
+    { id = "appearance", icon = "appearance", title = "Dances & Emotes", page = (installedDances > 0 and dance) and "dance" or "local_sandbox",
+      sub = danceSub },
     { id = "tools", icon = "tools", title = "Gameplay & HUD", page = "global_suite",
       sub = okSuite and ("%d of %d modules on"):format(enabled, total) or "View modules" },
   }

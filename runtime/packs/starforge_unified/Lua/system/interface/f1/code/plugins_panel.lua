@@ -1,6 +1,8 @@
--- StarForge F1 Panel: Plugins & Dedicated Plugin Workspaces (`ext.ui.plugins_panel`)
--- Clicking any plugin (or "Open ›") opens a full-width dedicated Workspace for that
--- plugin with spacious action buttons, keybinds, Pin-to-Home, and overlap jump links.
+-- StarForge F1 Panel: Plugins, Dedicated Workspaces & In-Client Store (`ext.ui.plugins_panel`)
+-- Two clean top-level views:
+--   1. Installed — 2-column directory; clicking any plugin opens its full-width Workspace.
+--   2. Download & Packs — live in-client catalog for StarForge Lua plugins, opt-in Content
+--      Packs (Supabase Outfits/Emotes & Stage Dances), and StellarProtocol interop.
 local M = {}
 
 local WORKSPACE_LINKS = {
@@ -15,6 +17,11 @@ local function getPrefs()
   return ok and p or nil
 end
 
+local function getStore()
+  local ok, s = pcall(require, "ext.ui.plugin_store")
+  return ok and s or nil
+end
+
 local function badge(plugin)
   if not plugin.enabled then return "OFF", "secondary" end
   if not plugin.active or plugin.lastError then return "ERR", "danger" end
@@ -27,7 +34,14 @@ function M.Render(ctx)
   local ink, box = ctx.ink, ctx.box
   local host = require("ext.plugins.host")
   local installed = host.List()
+  local byId = {}
+  local active = 0
+  for _, p in ipairs(installed) do
+    byId[p.id] = p
+    if p.active then active = active + 1 end
+  end
   local prefs = getPrefs()
+  local store = getStore()
 
   local function label(lx, ly, lw, lh, value, size, role, align)
     return ctx.text(root, lx, ly, lw, lh, value, size or 13, ink(role or "text"), align or ctx.left)
@@ -62,10 +76,7 @@ function M.Render(ctx)
   -- MODE A: FULL-WIDTH DEDICATED PLUGIN WORKSPACE
   -- =========================================================================
   if state.pluginWorkspaceOpen and state.selectedPluginId then
-    local current = nil
-    for _, p in ipairs(installed) do
-      if p.id == state.selectedPluginId then current = p; break end
-    end
+    local current = byId[state.selectedPluginId]
     if not current then
       state.pluginWorkspaceOpen = false
     else
@@ -73,7 +84,6 @@ function M.Render(ctx)
       local link = WORKSPACE_LINKS[current.id]
       local pinned = prefs and prefs.IsPluginPinned(current.id)
 
-      -- Breadcrumb & Header Controls
       button(root, x, top, 114, "‹ All Plugins", function()
         reset()
         state.pluginWorkspaceOpen = false
@@ -103,7 +113,6 @@ function M.Render(ctx)
         result(ok, why or "Plugin reloaded")
       end, { size = 12, disabled = not current.enabled })
 
-      -- Live Status Card
       local body = top + 54
       local bottom = ctx.contentBottom
       box(root, x, body, w, 66, ink("border"))
@@ -144,7 +153,6 @@ function M.Render(ctx)
         end
       end
 
-      -- Spacious Full-Width Actions Grid
       local actTop = body + 82
       local actions = current.actions or {}
       label(x, actTop, w, 18, "WORKSPACE ACTIONS (" .. tostring(#actions) .. ")", 11, "secondary")
@@ -214,50 +222,277 @@ function M.Render(ctx)
   end
 
   -- =========================================================================
-  -- MODE B: CLEAN PLUGIN DIRECTORY (CLICK ANY PLUGIN TO OPEN ITS WORKSPACE)
+  -- SHARED TOP HEADER: INSTALLED vs DOWNLOAD & PACKS
+  -- =========================================================================
+  local mode = state.pluginsMode or "installed"
+  label(x, top, w - 340, 26, "Plugins", 21)
+  label(x, top + 28, w - 340, 20, ("%d active  ·  %d installed"):format(active, #installed), 13, "secondary")
+
+  button(root, x + w - 324, top + 6, 146, "Installed (" .. tostring(#installed) .. ")", function()
+    reset()
+    state.pluginsMode = "installed"
+    redraw()
+  end, { selected = mode == "installed", size = 13 })
+
+  button(root, x + w - 170, top + 6, 170, "Download & Packs", function()
+    reset()
+    state.pluginsMode = "store"
+    if store and store.GetState().fetchedAt == 0 and not store.GetState().fetching then
+      store.RefreshCatalog(function() redraw() end)
+    end
+    redraw()
+  end, { selected = mode == "store", size = 13 })
+
+  local body, bottom = top + 58, ctx.contentBottom
+
+  -- =========================================================================
+  -- MODE B: IN-CLIENT DOWNLOAD & PACKS STORE (STARFORGE + PACKS + STELLAR)
+  -- =========================================================================
+  if mode == "store" then
+    if not store then
+      box(root, x, body, w, 72, ink("card"))
+      label(x + 18, body + 22, w - 36, 28, "Plugin Store module unavailable. Press F4 to reload.", 13, "danger")
+      return
+    end
+    local subTab = state.storeTab or "lua"
+    local st = store.GetState()
+    local cat = store.GetCatalog()
+
+    -- Sub-tab bar
+    local tabs = {
+      { id = "lua",     label = "StarForge Lua (" .. tostring(#(cat.plugins or {})) .. ")" },
+      { id = "packs",   label = "Content Packs (" .. tostring(#(cat.packs or {})) .. ")" },
+      { id = "stellar", label = "Stellar Ecosystem (" .. tostring(#(cat.stellar_ecosystem or {})) .. ")" },
+    }
+    local tx = x
+    for _, t in ipairs(tabs) do
+      local tw = t.id == "stellar" and 172 or 158
+      button(root, tx, body, tw, t.label, function()
+        state.storeTab = t.id
+        state.storePage = 1
+        redraw()
+      end, { selected = subTab == t.id, size = 12 })
+      tx = tx + tw + 8
+    end
+    button(root, x + w - 118, body, 118, st.fetching and "Fetching…" or "Refresh List", function()
+      store.RefreshCatalog(function(ok, msg)
+        ctx.show(tostring(msg or (ok and "Catalog updated" or "Fetch failed")))
+        redraw()
+      end)
+      redraw()
+    end, { size = 12, disabled = st.fetching })
+
+    -- Status line
+    local infoY = body + 40
+    label(x, infoY, w, 20, st.lastError or st.statusText or "Live catalog: StarforgeReso/StarForgePlugins", 12,
+      st.lastError and "danger" or "secondary")
+    local listY = infoY + 26
+
+    -- SUB-TAB 1: STARFORGE LUA PLUGINS (DIRECT LIVE DOWNLOAD + AUDIT)
+    if subTab == "lua" then
+      local items = cat.plugins or {}
+      if #items == 0 then
+        box(root, x, listY, w, 82, ink("card"))
+        label(x + 18, listY + 14, w - 36, 24, st.fetching and "Loading StarForgePlugins catalog from GitHub…" or "No catalog entries loaded yet.", 14)
+        label(x + 18, listY + 42, w - 36, 22, "Click Refresh List to fetch the latest plugins from StarforgeReso/StarForgePlugins.", 12, "secondary")
+        return
+      end
+
+      local rowH = 56
+      local cap = math.max(2, math.floor((bottom - 38 - listY) / (rowH + 6)))
+      local pages = math.max(1, math.ceil(#items / cap))
+      local page = math.max(1, math.min(pages, state.storePage or 1))
+      state.storePage = page
+      local first = (page - 1) * cap + 1
+
+      for i = first, math.min(#items, first + cap - 1) do
+        local entry = items[i]
+        local by = listY + (i - first) * (rowH + 6)
+        local loc = byId[entry.id]
+        local isUpdate = loc and tostring(loc.version or "") ~= tostring(entry.version or "")
+        local isBusy = st.downloading == entry.id
+
+        box(root, x, by, w, rowH, ink("border"))
+        box(root, x + 1, by + 1, w - 2, rowH - 2, ink("card"))
+        box(root, x + 1, by + 1, 3, rowH - 2, loc and ink("active") or ink("accent"))
+
+        label(x + 14, by + 6, w - 230, 22, tostring(entry.name) .. "   v" .. tostring(entry.version or "1.0.0"), 14)
+        label(x + 14, by + 30, w - 230, 20, tostring(entry.description or ""), 12, "secondary")
+
+        if loc and not isUpdate then
+          button(root, x + w - 196, by + 12, 92, "Re-Download", function()
+            store.InstallPlugin(entry, function(ok, msg) ctx.show(tostring(msg)); redraw() end)
+            redraw()
+          end, { size = 11, disabled = st.downloading ~= nil, background = ink("border") })
+          button(root, x + w - 98, by + 12, 86, "Open ›", function()
+            state.selectedPluginId = entry.id
+            state.pluginWorkspaceOpen = true
+            redraw()
+          end, { size = 12, selected = true })
+        else
+          button(root, x + w - 134, by + 12, 122, isBusy and "Downloading…" or (isUpdate and "Update Live" or "Download Live"), function()
+            store.InstallPlugin(entry, function(ok, msg)
+              ctx.show(tostring(msg))
+              if ok then
+                state.selectedPluginId = entry.id
+                state.pluginWorkspaceOpen = true
+              end
+              redraw()
+            end)
+            redraw()
+          end, { size = 12, selected = true, disabled = st.downloading ~= nil })
+        end
+      end
+
+      pager(x, bottom - 34, w, page, pages, function(n) state.storePage = n; redraw() end)
+      return
+    end
+
+    -- SUB-TAB 2: OPT-IN CONTENT PACKS (OUTFITS, EMOTES, STAGE DANCES)
+    if subTab == "packs" then
+      local packs = cat.packs or {}
+      local py = listY
+      for _, pack in ipairs(packs) do
+        local pst = store.GetPackStatus(pack)
+        local cardH = 82
+        box(root, x, py, w, cardH, ink("border"))
+        box(root, x + 1, py + 1, w - 2, cardH - 2, ink("card"))
+        box(root, x + 1, py + 1, 3, cardH - 2, pst.installed and ink("active") or ink("accent"))
+
+        label(x + 16, py + 8, w - 260, 22, tostring(pack.name), 15)
+        label(x + 16, py + 32, w - 260, 20, pst.label, 12, pst.installed and "active" or "accent")
+        label(x + 16, py + 54, w - 260, 20, tostring(pack.description or ""), 11, "secondary")
+
+        if pack.kind == "stage_dances" then
+          button(root, x + w - 238, py + 24, 114, "Input Folder", function()
+            local _, msg = store.OpenDanceInputFolder()
+            ctx.show(msg)
+          end, { size = 12, background = ink("border") })
+          button(root, x + w - 118, py + 24, 106, pst.installed and "Open Dance ›" or "Open Studio", function()
+            if pst.installed then
+              ctx.navigatePage("dance")
+            else
+              local _, msg = store.OpenStudioOrUrl(pack.repo_url)
+              ctx.show(msg)
+            end
+          end, { size = 12, selected = true })
+        else
+          button(root, x + w - 244, py + 24, 122, "Sync in Studio", function()
+            local _, msg = store.OpenStudioOrUrl(pack.repo_url)
+            ctx.show(msg .. " (Enable Custom Outfits Pack in Studio -> Plugins)")
+          end, { size = 12, selected = not pst.installed, background = pst.installed and ink("border") or nil })
+          button(root, x + w - 116, py + 24, 104, pst.installed and "Open Wardrobe" or "GitHub ›", function()
+            if pst.installed then
+              state.localSandboxTab = pack.kind == "supabase_emotes" and "emotes" or "outfits"
+              ctx.navigatePage("local_sandbox")
+            else
+              local _, msg = store.OpenStudioOrUrl(pack.repo_url)
+              ctx.show(msg)
+            end
+          end, { size = 12, selected = pst.installed })
+        end
+        py = py + cardH + 10
+      end
+      label(x, py + 4, w, 34,
+        "Note: Uninstalled outfit, emote, and stage dance packs stay completely hidden in Wardrobe & Dance until downloaded here or via StarForge Studio.",
+        12, "secondary")
+      return
+    end
+
+    -- SUB-TAB 3: STELLARPROTOCOL / STELLARRESONANCE ECOSYSTEM INTEROP
+    local stellar = cat.stellar_ecosystem or {}
+    local rowH = 54
+    local cap = math.max(2, math.floor((bottom - 38 - listY) / (rowH + 6)))
+    local pages = math.max(1, math.ceil(#stellar / cap))
+    local page = math.max(1, math.min(pages, state.storePage or 1))
+    state.storePage = page
+    local first = (page - 1) * cap + 1
+
+    for i = first, math.min(#stellar, first + cap - 1) do
+      local item = stellar[i]
+      local by = listY + (i - first) * (rowH + 6)
+      local portId = item.starforge_port_id
+      local installedPort = portId and byId[portId]
+
+      box(root, x, by, w, rowH, ink("border"))
+      box(root, x + 1, by + 1, w - 2, rowH - 2, ink("card"))
+      box(root, x + 1, by + 1, 3, rowH - 2, portId and ink("active") or ink("secondary"))
+
+      local tagTxt = portId and "StarForge Lua Port" or "Stellar C# (JP/SEA)"
+      label(x + 14, by + 6, w - 240, 22, tostring(item.name) .. "   ·   " .. tagTxt, 14, portId and "text" or "secondary")
+      label(x + 14, by + 29, w - 240, 20, tostring(item.desc or ""), 12, "secondary")
+
+      if installedPort then
+        button(root, x + w - 146, by + 11, 134, "Open Workspace ›", function()
+          state.selectedPluginId = portId
+          state.pluginWorkspaceOpen = true
+          redraw()
+        end, { size = 12, selected = true })
+      elseif portId then
+        button(root, x + w - 146, by + 11, 134, "Download Port", function()
+          local foundEntry = nil
+          for _, pe in ipairs(cat.plugins or {}) do
+            if pe.id == portId then foundEntry = pe; break end
+          end
+          if foundEntry then
+            store.InstallPlugin(foundEntry, function(ok, msg) ctx.show(tostring(msg)); redraw() end)
+          else
+            ctx.show("Click Refresh List first to load download info")
+          end
+          redraw()
+        end, { size = 12, selected = true })
+      else
+        button(root, x + w - 122, by + 11, 110, "GitHub ›", function()
+          pcall(function() UnityEngine.Application.OpenURL(item.repo_url) end)
+          ctx.show("Opened " .. tostring(item.name) .. " (StellarProtocol C# repo)")
+        end, { size = 12, background = ink("border") })
+      end
+    end
+
+    pager(x, bottom - 34, w, page, pages, function(n) state.storePage = n; redraw() end)
+    return
+  end
+
+  -- =========================================================================
+  -- MODE C: INSTALLED PLUGINS DIRECTORY (CLICK ANY PLUGIN TO OPEN WORKSPACE)
   -- =========================================================================
   local filter = state.pluginsFilter or "All"
-  local active, filtered = 0, {}
+  local filtered = {}
   for _, p in ipairs(installed) do
-    if p.active then active = active + 1 end
     if filter == "All" or (filter == "Active" and p.active) or (filter == "Disabled" and not p.enabled) then
       filtered[#filtered + 1] = p
     end
   end
 
-  label(x, top, w - 396, 26, "Plugins", 21)
-  label(x, top + 28, w - 396, 20, ("%d active  ·  %d installed  ·  Click a plugin to open its workspace"):format(active, #installed), 13, "secondary")
-
-  local offset = x + w - 390
+  local offset = x
   for i, name in ipairs({ "All", "Active", "Disabled" }) do
-    button(offset, top + 8, i == 1 and 48 or 74, name, function()
+    button(offset, body, i == 1 and 52 or 76, name, function()
       reset()
       state.pluginsPage, state.pluginsFilter = nil, name
       redraw()
     end, { selected = filter == name, size = 12 })
-    offset = offset + (i == 1 and 54 or 80)
+    offset = offset + (i == 1 and 58 or 82)
   end
-  button(x + w - 166, top + 8, 76, "Refresh", function() reset(); redraw() end, { size = 12 })
-  button(x + w - 84, top + 8, 84, "Reload All", function()
+  button(x + w - 168, body, 76, "Refresh", function() reset(); redraw() end, { size = 12 })
+  button(x + w - 84, body, 84, "Reload All", function()
     reset()
     local called, ok, why = pcall(function() host.Shutdown(); return host.Init() end)
     if not called then result(false, ok) else result(ok, why or "Plugins reloaded") end
   end, { size = 12 })
 
+  local gridTop = body + 42
   local issue = host.RegistryError()
-  local body, bottom = top + 64, ctx.contentBottom
   if issue or #filtered == 0 then
-    box(root, x, body, w, 88, ink("card"))
-    local msg = issue or (#installed == 0 and "Sync plugins from Studio to get started."
+    box(root, x, gridTop, w, 88, ink("card"))
+    local msg = issue or (#installed == 0 and "Open Download & Packs to install StarForge plugins."
       or "No " .. filter:lower() .. " plugins. Choose All to see the full list.")
-    label(x + 18, body + 12, w - 36, 64, msg, 14, issue and "danger" or "secondary")
+    label(x + 18, gridTop + 12, w - 36, 64, msg, 14, issue and "danger" or "secondary")
     return
   end
 
-  -- 2-Column Workspace Cards Grid
-  local cardH = 66
+  local cardH = 64
   local gap = 8
-  local rowsPerPage = math.max(2, math.floor((bottom - 40 - body) / (cardH + gap)))
+  local rowsPerPage = math.max(2, math.floor((bottom - 40 - gridTop) / (cardH + gap)))
   local perPage = rowsPerPage * 2
   local pages = math.max(1, math.ceil(#filtered / perPage))
   local page = math.max(1, math.min(pages, state.pluginsPage or 1))
@@ -269,7 +504,7 @@ function M.Render(ctx)
     local p = filtered[i]
     local slot = i - first
     local bx = x + (slot % 2) * (colW + 10)
-    local by = body + math.floor(slot / 2) * (cardH + gap)
+    local by = gridTop + math.floor(slot / 2) * (cardH + gap)
     local tag, tone = badge(p)
     local link = WORKSPACE_LINKS[p.id]
 
@@ -284,16 +519,16 @@ function M.Render(ctx)
 
     label(bx + 12, by + 8, colW - 166, 22, p.name, 14, "text")
     local sub = (link and link.overlap) or (p.active and (tostring(#(p.actions or {})) .. " actions · Open workspace") or "Disabled")
-    label(bx + 12, by + 34, colW - 166, 20, tag .. "  ·  " .. sub, 11, link and link.overlap and "accent" or tone)
+    label(bx + 12, by + 33, colW - 166, 20, tag .. "  ·  " .. sub, 11, link and link.overlap and "accent" or tone)
 
-    button(root, bx + colW - 142, by + 17, 68, "Open ›", function()
+    button(root, bx + colW - 142, by + 16, 68, "Open ›", function()
       reset()
       state.selectedPluginId = p.id
       state.pluginWorkspaceOpen = true
       redraw()
     end, { size = 12, background = ink("border") })
 
-    button(root, bx + colW - 68, by + 17, 60, p.enabled and "Off" or "On", function()
+    button(root, bx + colW - 68, by + 16, 60, p.enabled and "Off" or "On", function()
       toggle(p)
     end, { size = 12, textColor = p.enabled and ink("text") or ink("active") })
   end

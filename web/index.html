@@ -626,7 +626,7 @@
               <button class="seg-btn" onclick="setPluginCategory('appearance', this)">Appearance</button>
               <button class="seg-btn" onclick="setPluginCategory('visuals', this)">Visuals</button>
             </div>
-            <div class="inline"><select id="pluginScope" aria-label="Plugin source" style="width:124px" onchange="renderPlugins()"><option value="all">All sources</option><option value="installed">Installed</option><option value="catalog">Catalog</option></select>
+            <div class="inline"><select id="pluginScope" aria-label="Plugin source" style="width:154px" onchange="renderPlugins()"><option value="all">All plugins</option><option value="installed">Installed</option><option value="catalog">Download Catalog</option><option value="packs">Content Packs</option><option value="stellar">Stellar Ecosystem</option></select>
             <input type="text" id="pluginSearchInput" placeholder="Search plugins" oninput="renderPlugins()" /></div>
           </div>
 
@@ -2917,6 +2917,8 @@ async function loadPlugins(forceRefresh, attempt = 0) {
     }
     const res = await resp.json();
     PLUGINS_STATE.list = res.plugins || [];
+    PLUGINS_STATE.packs = res.packs || [];
+    PLUGINS_STATE.stellar = res.stellar_ecosystem || [];
     PLUGINS_STATE.hubConnected = !!res.hub_connected;
     PLUGINS_STATE.deployed = !!res.deployed;
     const statusEl = document.getElementById("pluginsStatusHeadline");
@@ -2974,6 +2976,73 @@ function renderPlugins() {
   if (!grid) return;
   const q = (document.getElementById("pluginSearchInput")?.value || "").trim().toLowerCase();
   const scope = byId("pluginScope").value;
+
+  if (scope === "packs") {
+    const packs = (PLUGINS_STATE.packs || []).filter(pk => !q || `${pk.name} ${pk.description} ${pk.kind}`.toLowerCase().includes(q));
+    const cs = window.CLOUD_OUTFITS_STATUS || {};
+    if (!packs.length) {
+      grid.innerHTML = '<div style="color:var(--text-muted); padding:14px;">No packs match your filter.</div>';
+      return;
+    }
+    grid.innerHTML = packs.map(pk => {
+      const isSupabase = pk.kind === "supabase_outfits" || pk.kind === "supabase_emotes";
+      const statusText = pk.kind === "supabase_outfits"
+        ? (cs.installed ? `Installed v${cs.local_version || 0} · ${cs.installed_outfits || 0} outfits` : `Opt-in · ${cs.remote_outfits || 8} outfits on Supabase`)
+        : (pk.kind === "supabase_emotes"
+          ? (cs.installed_emotes ? `${cs.installed_emotes} emotes installed` : `Opt-in · ${cs.remote_emotes || 38} emotes on Supabase`)
+          : "Drop stage dance .zip packs in Dances -> Import");
+      const actions = isSupabase
+        ? `<button class="btn btn-sm btn-primary" onclick="syncCloudOutfitsPack()"><i class="fa-solid fa-cloud-arrow-down"></i> Sync Pack</button>
+           ${cs.installed ? `<button class="btn btn-sm btn-danger" onclick="restoreCloudOutfitsPack()"><i class="fa-solid fa-rotate-left"></i> Restore Stock</button>` : ""}`
+        : `<button class="btn btn-sm btn-primary" onclick="switchTab('emotes')"><i class="fa-solid fa-music"></i> Open Dances Import</button>`;
+      return `
+        <div class="plugin-card ${isSupabase && cs.installed ? "enabled" : ""}">
+          <div class="plugin-card-top">
+            <div class="plugin-icon"><i class="fa-solid ${pk.kind === "stage_dances" ? "fa-music" : "fa-cloud-arrow-down"}"></i></div>
+            <div class="plugin-meta">
+              <div class="plugin-title-row"><span class="plugin-name">${escapeHtml(pk.name)}</span></div>
+              <div class="plugin-desc">${escapeHtml(pk.description || "")}</div>
+            </div>
+          </div>
+          <div class="plugin-card-foot">
+            <span class="plugin-cat">${escapeHtml(statusText)}</span>
+            <div class="btn-row" style="gap:6px;">${actions}</div>
+          </div>
+        </div>`;
+    }).join("");
+    return;
+  }
+
+  if (scope === "stellar") {
+    const byId = Object.fromEntries((PLUGINS_STATE.list || []).map(p => [p.id, p]));
+    const rows = (PLUGINS_STATE.stellar || []).filter(s => !q || `${s.name} ${s.desc} ${s.id}`.toLowerCase().includes(q));
+    if (!rows.length) {
+      grid.innerHTML = '<div style="color:var(--text-muted); padding:14px;">Click Refresh to load StellarProtocol ecosystem entries.</div>';
+      return;
+    }
+    grid.innerHTML = rows.map(s => {
+      const port = s.starforge_port_id ? byId[s.starforge_port_id] : null;
+      const badge = s.starforge_port_id ? "StarForge Lua Port" : "Stellar C# (JP/SEA)";
+      const action = port
+        ? `<label class="switch" title="Enable / Disable StarForge Lua Port"><input type="checkbox" ${port.enabled ? "checked" : ""} onchange="togglePlugin('${port.id}', this.checked)" /></label>`
+        : (s.starforge_port_id
+          ? `<button class="btn btn-sm btn-primary" onclick="installHubPlugin('${s.starforge_port_id}')"><i class="fa-solid fa-download"></i> Install Port</button>`
+          : `<a class="btn btn-sm" href="${escapeHtml(s.repo_url)}" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>`);
+      return `
+        <div class="plugin-card ${port && port.enabled ? "enabled" : ""}">
+          <div class="plugin-card-top">
+            <div class="plugin-icon"><i class="fa-solid ${s.starforge_port_id ? "fa-code-branch" : "fa-cube"}"></i></div>
+            <div class="plugin-meta">
+              <div class="plugin-title-row"><span class="plugin-name">${escapeHtml(s.name)}</span><span class="plugin-ver">${escapeHtml(badge)}</span></div>
+              <div class="plugin-desc">${escapeHtml(s.desc || "")}</div>
+            </div>
+            ${action}
+          </div>
+        </div>`;
+    }).join("");
+    return;
+  }
+
   const list = PLUGINS_STATE.list.filter(p => {
     if (scope === "installed" && !p.installed || scope === "catalog" && p.installed) return false;
     const category = {utilities:"qol", social:"qol", photography:"visuals"}[p.category] || p.category;

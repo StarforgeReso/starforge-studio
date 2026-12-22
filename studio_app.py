@@ -670,7 +670,7 @@ def api_ui_shutdown():
 @app.get("/api/plugins")
 def api_plugins_list(refresh: bool = False):
     try:
-        data = plugin_manager.list_plugins(include_remote=True)
+        data = plugin_manager.list_plugins(include_remote=True, force_refresh=refresh)
         gr = get_game_root()
         data["deployed"] = bool((gr / "Lua" / "plugins" / "registry.json").exists()) if gr else False
         return data
@@ -2359,6 +2359,16 @@ def main():
 
     if not headless:
         threading.Thread(target=_watchdog, daemon=True).start()
+
+    # Publish Studio's live localhost URL for the in-game F1 Plugin Store handoff
+    try:
+        gr = get_game_root()
+        if gr and (gr / "BPSR_Data").is_dir():
+            url_file = gr / "data" / "system" / "services" / "state" / "studio_url.txt"
+            url_file.parent.mkdir(parents=True, exist_ok=True)
+            url_file.write_text(url, encoding="utf-8")
+    except Exception:
+        pass
 
     print(f"BPSR StarForge Studio running at {url}")
     uvicorn.run(app, host="127.0.0.1", port=port, log_config=None, access_log=False)

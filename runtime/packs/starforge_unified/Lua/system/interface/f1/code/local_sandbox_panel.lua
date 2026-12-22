@@ -200,7 +200,20 @@ function M.Render(ctx)
     local stride=60
     local capacity=math.max(1,math.floor((bottom-40-grid+6)/stride))
     local first,last=paginate("outfitPage",#items,capacity,"8 base colors   ·   2 attachment colors")
-    if #items==0 then label(x,grid,w,44,"No custom outfits installed.",14,"secondary") end
+    if #items==0 then
+      box(root,x,grid,w,92,ink("border"))
+      box(root,x+1,grid+1,w-2,90,ink("card"))
+      box(root,x+1,grid+1,3,90,ink("accent"))
+      label(x+16,grid+12,w-240,24,"No custom outfit packs installed",15)
+      label(x+16,grid+40,w-240,36,"Your Wardrobe is 100% stock. Download the opt-in Supabase Custom Outfits Pack in Plugins -> Download & Packs.",12,"secondary")
+      button(right-214,grid+28,200,"Get Outfits Pack ›",function()
+        state.pluginsMode="store"
+        state.storeTab="packs"
+        state.pluginWorkspaceOpen=false
+        ctx.navigatePage("plugins_hub")
+      end,{selected=true,size=12})
+      return
+    end
     for i=first,last do
       local item=items[i]
       local fid=item.fashionId

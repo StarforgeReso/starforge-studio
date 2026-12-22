@@ -26,11 +26,16 @@ from pathlib import Path
 from typing import Any
 
 # ---------------------------------------------------------------------------
-# Optional Remote Plugin Hub Configuration (Environment Variables Only)
-# Set STARFORGE_HUB_ENDPOINT and STARFORGE_HUB_TOKEN to connect a custom hub.
-# When unset, StarForge operates 100% offline using local plugins.
+# Public GitHub Catalog (`StarforgeReso/StarForgePlugins`) + Optional Custom Hub
+# Works out-of-the-box via GitHub raw catalog with full static Lua security audit.
+# Set STARFORGE_HUB_ENDPOINT and STARFORGE_HUB_TOKEN to additionally connect a custom REST hub.
 # ---------------------------------------------------------------------------
 _CACHED_ENDPOINT: tuple[str, str] | None = None
+GITHUB_CATALOG_URL = os.environ.get(
+    "STARFORGE_PLUGINS_CATALOG_URL",
+    "https://raw.githubusercontent.com/StarforgeReso/StarForgePlugins/main/plugins.json",
+).strip()
+_GITHUB_CATALOG_CACHE: dict[str, Any] | None = None
 
 UNIFIED_PLUGINS_REL = Path("runtime") / "packs" / "starforge_unified" / "Lua" / "plugins"
 MAX_PLUGIN_ZIP_BYTES = 1_572_864  # 1.5 MB hard cap for community plugins
@@ -300,19 +305,46 @@ def validate_plugin_zip(zip_path: Path) -> tuple[dict[str, Any], bytes, str]:
     return manifest, raw_bytes, sha256_hex
 
 
-def fetch_hub_catalog(timeout: float = 4.5) -> tuple[list[dict[str, Any]], str | None]:
-    """Fetch approved official & community plugins from the StarForge Plugin Hub."""
-    path = (
-        "/rest/v1/plugins?select=id,name,version,author,category,description,tags,"
-        "runtime_type,entrypoint,source_repo,download_url,icon,is_official,"
-        "enabled_by_default,install_count,config_schema,sha256&order=category.asc,name.asc"
+def fetch_github_catalog(force: bool = False, timeout: float = 6.0) -> tuple[dict[str, Any] | None, str | None]:
+    """Fetch unified StarForge + Packs + StellarResonance catalog from StarforgeReso/StarForgePlugins."""
+    global _GITHUB_CATALOG_CACHE
+    if _GITHUB_CATALOG_CACHE is not None and not force:
+        return _GITHUB_CATALOG_CACHE, None
+    if not GITHUB_CATALOG_URL:
+        return None, "GitHub catalog disabled"
+    req = urllib.request.Request(
+        GITHUB_CATALOG_URL,
+        headers={"Accept": "application/json", "User-Agent": "StarForge-Studio/1.4"},
+        method="GET",
     )
-    rows, err = _hub_request(path, method="GET", timeout=timeout)
-    if err:
-        return [], err
-    if isinstance(rows, list):
-        return rows, None
-    return [], "Invalid catalog response"
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_tls_context()) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("plugins"), list):
+                _GITHUB_CATALOG_CACHE = data
+                return data, None
+            return None, "Invalid GitHub catalog JSON"
+    except Exception as exc:
+        return None, str(exc)
+
+
+def fetch_hub_catalog(timeout: float = 4.5, force: bool = False) -> tuple[list[dict[str, Any]], str | None]:
+    """Fetch approved official & community plugins from StarforgeReso/StarForgePlugins + optional Hub."""
+    ep, tk = _unseal_hub_config()
+    if ep and tk:
+        path = (
+            "/rest/v1/plugins?select=id,name,version,author,category,description,tags,"
+            "runtime_type,entrypoint,source_repo,download_url,icon,is_official,"
+            "enabled_by_default,install_count,config_schema,sha256&order=category.asc,name.asc"
+        )
+        rows, err = _hub_request(path, method="GET", timeout=timeout)
+        if not err and isinstance(rows, list):
+            return rows, None
+
+    gh_cat, gh_err = fetch_github_catalog(force=force, timeout=timeout)
+    if gh_cat and isinstance(gh_cat.get("plugins"), list):
+        return gh_cat["plugins"], None
+    return [], gh_err or "Catalog unavailable"
 
 
 def _bump_hub_install(plugin_id: str) -> None:
@@ -328,8 +360,8 @@ def _bump_hub_install(plugin_id: str) -> None:
         pass
 
 
-def list_plugins(include_remote: bool = True) -> dict[str, Any]:
-    """Return merged local + Hub plugin catalog with live enabled state & configs."""
+def list_plugins(include_remote: bool = True, force_refresh: bool = False) -> dict[str, Any]:
+    """Return merged local + GitHub/Hub plugin catalog, downloadable Packs & Stellar interop."""
     state = _load_state()
     enabled_map: dict[str, bool] = state.get("enabled", {})
     configs_map: dict[str, dict[str, Any]] = state.get("configs", {})
@@ -340,8 +372,10 @@ def list_plugins(include_remote: bool = True) -> dict[str, Any]:
 
     remote_rows: list[dict[str, Any]] = []
     remote_err: str | None = None
+    gh_cat: dict[str, Any] | None = None
     if include_remote:
-        remote_rows, remote_err = fetch_hub_catalog()
+        remote_rows, remote_err = fetch_hub_catalog(force=force_refresh)
+        gh_cat, _ = fetch_github_catalog(force=False)
 
     remote_by_id = {r["id"]: r for r in remote_rows if isinstance(r, dict) and r.get("id")}
     all_ids = list(dict.fromkeys([*local_all.keys(), *remote_by_id.keys()]))
@@ -355,8 +389,8 @@ def list_plugins(include_remote: bool = True) -> dict[str, Any]:
             base.update({k: v for k, v in loc.items() if not k.startswith("_")})
             if rem and rem.get("install_count") is not None:
                 base["install_count"] = rem["install_count"]
-            if rem and rem.get("source_repo") and not base.get("source_repo"):
-                base["source_repo"] = rem["source_repo"]
+            if rem and (rem.get("source_repo") or rem.get("repo_url")) and not base.get("source_repo"):
+                base["source_repo"] = rem.get("source_repo") or rem.get("repo_url")
 
         schema = base.get("config_schema") or {}
         defaults = _default_config_from_schema(schema)
@@ -379,13 +413,15 @@ def list_plugins(include_remote: bool = True) -> dict[str, Any]:
             "description": base.get("description", ""),
             "tags": base.get("tags", []),
             "icon": base.get("icon", "fa-puzzle-piece"),
-            "source_repo": base.get("source_repo"),
+            "source_repo": base.get("source_repo") or base.get("repo_url"),
             "source": loc["_source"] if loc else "hub",
             "installed": installed,
             "enabled": is_enabled,
             "is_official": bool(base.get("is_official", loc is not None and loc.get("_source") == "bundled")),
             "install_count": int(base.get("install_count") or 0),
-            "can_download": (not installed) and bool(rem and rem.get("sha256")),
+            "can_download": (not installed) and bool(rem and (rem.get("sha256") or rem.get("raw_base_url"))),
+            "has_update": installed and bool(rem and rem.get("version") and str(rem.get("version")) != str(base.get("version"))),
+            "stellar_equivalent": rem.get("stellar_equivalent") if rem else None,
             "config_schema": schema,
             "config": merged_cfg,
         })
@@ -393,6 +429,8 @@ def list_plugins(include_remote: bool = True) -> dict[str, Any]:
     plugins.sort(key=lambda p: (not p["installed"], not p["enabled"], p["category"], p["name"].lower()))
     return {
         "plugins": plugins,
+        "packs": (gh_cat or {}).get("packs", []),
+        "stellar_ecosystem": (gh_cat or {}).get("stellar_ecosystem", []),
         "hub_connected": remote_err is None and include_remote,
         "enabled_count": sum(1 for p in plugins if p["installed"] and p["enabled"]),
         "installed_count": sum(1 for p in plugins if p["installed"]),
@@ -605,29 +643,56 @@ def list_my_submissions() -> list[dict[str, Any]]:
 
 
 def install_hub_plugin(plugin_id: str, game_root: Path | None = None) -> dict[str, Any]:
-    """Download, verify SHA-256 + Lua security audit, and install an approved Hub plugin."""
-    res, err = _hub_request(
-        "/rest/v1/rpc/get_approved_plugin_package",
-        method="POST",
-        body_obj={"p_plugin_id": plugin_id},
-        timeout=15.0,
-    )
-    if err or not isinstance(res, dict) or not res.get("ok"):
-        raise RuntimeError(err or "Plugin package is not available on the Hub.")
+    """Download, verify SHA-256 + Lua security audit, and install an approved Hub or GitHub catalog plugin."""
+    ep, tk = _unseal_hub_config()
+    if ep and tk:
+        res, err = _hub_request(
+            "/rest/v1/rpc/get_approved_plugin_package",
+            method="POST",
+            body_obj={"p_plugin_id": plugin_id},
+            timeout=15.0,
+        )
+        if not err and isinstance(res, dict) and res.get("ok"):
+            raw = base64.b64decode(res["package_b64"])
+            expected_sha = str(res.get("sha256") or "").lower()
+            actual_sha = hashlib.sha256(raw).hexdigest().lower()
+            if expected_sha and actual_sha != expected_sha:
+                raise RuntimeError("Integrity check failed: package checksum mismatch.")
+            with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
+                tf.write(raw)
+                tmp_zip = Path(tf.name)
+            try:
+                out = import_plugin_zip(tmp_zip, game_root=game_root)
+                _bump_hub_install(plugin_id)
+                return out
+            finally:
+                tmp_zip.unlink(missing_ok=True)
 
-    raw = base64.b64decode(res["package_b64"])
-    expected_sha = str(res.get("sha256") or "").lower()
-    actual_sha = hashlib.sha256(raw).hexdigest().lower()
-    if expected_sha and actual_sha != expected_sha:
-        raise RuntimeError("Integrity check failed: package checksum mismatch.")
-
+    # Fallback / Default: download directly from StarforgeReso/StarForgePlugins GitHub catalog & run full ZIP security audit!
+    gh_cat, gh_err = fetch_github_catalog(force=False)
+    if not gh_cat:
+        raise RuntimeError(gh_err or "Plugin catalog is unavailable.")
+    entry = next((p for p in gh_cat.get("plugins", []) if p.get("id") == plugin_id), None)
+    if not entry or not entry.get("raw_base_url"):
+        raise RuntimeError(f"Plugin '{plugin_id}' has no downloadable package in the catalog.")
+    base_url = str(entry["raw_base_url"]).rstrip("/")
+    if not base_url.startswith("https://raw.githubusercontent.com/"):
+        raise RuntimeError("Blocked non-GitHub raw download URL.")
+    files = entry.get("files") or ["plugin.json", "main.lua"]
     with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tf:
-        tf.write(raw)
         tmp_zip = Path(tf.name)
     try:
-        out = import_plugin_zip(tmp_zip, game_root=game_root)
-        _bump_hub_install(plugin_id)
-        return out
+        with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            for fname in files:
+                if "/" in fname or "\\" in fname or ".." in fname:
+                    raise ValueError(f"Blocked unsafe filename: {fname}")
+                req = urllib.request.Request(
+                    f"{base_url}/{fname}",
+                    headers={"User-Agent": "StarForge-Studio/1.4"},
+                )
+                with urllib.request.urlopen(req, timeout=15.0, context=_tls_context()) as resp:
+                    zf.writestr(f"{plugin_id}/{fname}", resp.read())
+        return import_plugin_zip(tmp_zip, game_root=game_root)
     finally:
         tmp_zip.unlink(missing_ok=True)
 
