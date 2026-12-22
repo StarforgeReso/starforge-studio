@@ -356,23 +356,37 @@ function M.Render(ctx)
       -- 1) Live Supabase Stage Dance Packs (1-click in-client download & remove!)
       for _, sp in ipairs(stagePacks) do
         local isInst = store.IsStageDanceInstalled(sp)
+        local isEnabled = isInst and (type(store.IsStageDanceEnabled) ~= "function" or store.IsStageDanceEnabled(sp))
         local isBusy = st.downloading == sp.id
         local sizeMb = math.floor(((tonumber(sp.total_size_bytes) or 0) / 1048576) * 10 + 0.5) / 10
         local cardH = 74
         box(root, x, py, w, cardH, ink("border"))
         box(root, x + 1, py + 1, w - 2, cardH - 2, ink("card"))
-        box(root, x + 1, py + 1, 3, cardH - 2, isInst and ink("active") or ink("accent"))
+        box(root, x + 1, py + 1, 3, cardH - 2, isEnabled and ink("active") or ink("accent"))
 
         label(x + 16, py + 6, w - 260, 22, tostring(sp.name) .. "  ·  " .. tostring(sp.people or 1) .. " dancers  (" .. tostring(sizeMb) .. " MB)", 14)
         label(x + 16, py + 28, w - 260, 18,
           isBusy and (st.statusText or "Downloading from Supabase…")
-          or (isInst and "Installed · Ready in Looks & Dance -> Dance" or "Supabase Stage Dance Pack · Opt-in download"),
-          12, isInst and "active" or "accent")
+          or (isEnabled and "Installed & Active · Ready in Looks & Dance -> Dance"
+            or (isInst and "Downloaded · Click Activate in Dance to enable"
+            or "Supabase Stage Dance Pack · Opt-in download")),
+          12, isEnabled and "active" or "accent")
         label(x + 16, py + 48, w - 260, 18, tostring(sp.description or ""), 11, "secondary")
 
         if isInst then
-          button(x + w - 224, py + 20, 108, "Open Dance ›", function()
-            ctx.navigatePage("dance")
+          button(x + w - 236, py + 20, 120, isEnabled and "Open Dance ›" or "Activate in Dance", function()
+            if not isEnabled and type(store.EnsureStageDanceActive) == "function" then
+              local okAct, msg = store.EnsureStageDanceActive(sp)
+              ctx.show(tostring(msg or (okAct and "Activating dance pack…" or "Activation failed")))
+              redraw()
+            else
+              local reg = package.loaded["ext.dances.registry"]
+              if type(reg) == "table" then
+                if type(reg.Rediscover) == "function" then pcall(reg.Rediscover)
+                elseif type(reg.Discover) == "function" then pcall(reg.Discover) end
+              end
+              ctx.navigatePage("dance")
+            end
           end, { size = 12, selected = true })
           button(x + w - 108, py + 20, 96, "Remove", function()
             local _, msg = store.RemoveStageDance(sp)

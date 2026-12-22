@@ -291,7 +291,7 @@ function M.GetStageDances()
       version = "1.0.0",
       total_size_bytes = 192661368,
       description = "9-dancer Love Live! Snow halation stage choreography with synced music bank & stage lighting.",
-      required_modules = { "ext.dances.dance_cast", "ext.dances.snow" },
+      required_modules = { "ext.dances.snow", "ext.camera_hooks.dance_cast" },
       storage_bucket = "stage-dance-packs",
       chunks = {},
     },
@@ -321,26 +321,89 @@ function M.RefreshStageDances(onDone)
   end, { headers = { apikey = SUPABASE_KEY, Accept = "application/json" } })
 end
 
-local function toggleDanceModules(addList, removeList)
+local function scheduleHotReload(nextSnap)
+  local beat = UpdateBeat
+  if not beat then
+    pcall(function() require("ext.loader"):ReloadFiles(nextSnap, true) end)
+    return
+  end
+  local listener
+  listener = beat:CreateListener(function()
+    pcall(beat.RemoveListener, beat, listener)
+    pcall(function() require("ext.loader"):ReloadFiles(nextSnap, true) end)
+  end, nil)
+  beat:AddListener(listener)
+end
+
+local function toggleDanceModules(addList, removeList, doReload)
   local okSel, selection = pcall(require, "ext.activation.selection")
-  if not (okSel and type(selection) == "table") then return false end
+  if not (okSel and type(selection) == "table") then return false, "selection module unavailable" end
+  local okCat, catalog = pcall(require, "config.default.lua_catalog")
+  local entries = (okCat and type(catalog) == "table" and type(catalog.entries) == "table") and catalog.entries or nil
+
   local snap = selection.Applied()
   local cur = {}
-  for _, m in ipairs(snap.explicit or {}) do cur[m] = true end
-  for _, m in ipairs(addList or {}) do cur[tostring(m)] = true end
-  for _, m in ipairs(removeList or {}) do cur[tostring(m)] = nil end
+  for _, m in ipairs(snap.explicit or {}) do
+    local e = entries and entries[m]
+    if not entries or (e and e.selectable == true and not e.retired) then
+      cur[m] = true
+    end
+  end
+  for _, m in ipairs(addList or {}) do
+    local id = tostring(m)
+    local e = entries and entries[id]
+    if not entries or (e and e.selectable == true and not e.retired) then
+      cur[id] = true
+    end
+  end
+  for _, m in ipairs(removeList or {}) do
+    cur[tostring(m)] = nil
+  end
   local list = {}
   for m in pairs(cur) do list[#list + 1] = m end
   table.sort(list)
-  local nextSnap = selection.Resolve(list, snap.options)
-  if nextSnap then
-    selection.Persist(nextSnap)
-    selection.Commit(nextSnap)
-    local preload = rawget(_G, "__EXT_MANAGED_BOOTSTRAP") or rawget(_G, "__EXT_PRELOAD")
-    if type(preload) == "table" then preload.i18n_reload = true end
-    return true
+  local nextSnap, err = selection.Resolve(list, snap.options)
+  if not nextSnap then
+    return false, tostring(err or "selection.Resolve failed")
   end
-  return false
+  selection.Persist(nextSnap)
+  selection.Commit(nextSnap)
+  -- Immediately rediscover dance bundles in memory if registry is already running
+  local reg = package.loaded["ext.dances.registry"]
+  if type(reg) == "table" then
+    if type(reg.Rediscover) == "function" then pcall(reg.Rediscover)
+    elseif type(reg.Discover) == "function" then pcall(reg.Discover) end
+  end
+  -- Hot-reload Lua modules on the next tick so song controller/stage scripts bind cleanly
+  if doReload ~= false then
+    scheduleHotReload(nextSnap)
+  end
+  return true
+end
+
+function M.IsStageDanceEnabled(pack)
+  local okSel, selection = pcall(require, "ext.activation.selection")
+  if not (okSel and type(selection) == "table") then return false end
+  local songId = pack and tostring(pack.song_id or "") or ""
+  if songId == "" then return false end
+  return selection.IsEffective("ext.dances." .. songId) == true
+end
+
+function M.EnsureStageDanceActive(pack)
+  if not pack then return false, "Missing stage dance pack" end
+  local songId = tostring(pack.song_id or "")
+  local mods = {}
+  for _, m in ipairs(pack.required_modules or {}) do mods[#mods + 1] = m end
+  if songId ~= "" then mods[#mods + 1] = "ext.dances." .. songId end
+  mods[#mods + 1] = "ext.camera_hooks.dance_cast"
+  mods[#mods + 1] = "ext.camera_hooks.local_dances"
+  local ok, err = toggleDanceModules(mods, nil, true)
+  if not ok then
+    store.lastError = "Enable failed: " .. tostring(err)
+    return false, store.lastError
+  end
+  store.statusText = "Activated " .. tostring(pack.name or songId) .. " in Dance"
+  return true, store.statusText
 end
 
 -- Live In-Client Stage Dance Downloader from Supabase Storage CDN (chunked + ZipFile extraction!)
@@ -447,7 +510,18 @@ function M.DownloadStageDance(pack, onProgress, onDone)
       return
     end
 
-    toggleDanceModules(pack.required_modules or { "ext.dances.dance_cast", "ext.dances." .. tostring(pack.song_id) }, nil)
+    local mods = {}
+    for _, m in ipairs(pack.required_modules or {}) do mods[#mods + 1] = m end
+    mods[#mods + 1] = "ext.dances." .. tostring(pack.song_id)
+    mods[#mods + 1] = "ext.camera_hooks.dance_cast"
+    mods[#mods + 1] = "ext.camera_hooks.local_dances"
+    local tok, terr = toggleDanceModules(mods, nil, true)
+    if not tok then
+      store.lastError = "Installed files, but module activation failed: " .. tostring(terr)
+      store.statusText = store.lastError
+      if onDone then pcall(onDone, false, store.lastError) end
+      return
+    end
     store.statusText = "Installed " .. tostring(pack.name) .. "! Reloading Dance…"
     if onDone then pcall(onDone, true, store.statusText) end
   end
@@ -707,6 +781,8 @@ function M.GetPackStatus(pack)
     return { installed = n > 0, count = n, label = n > 0 and (n .. " custom emotes installed") or "Not installed (Dances stay stock)" }
   elseif kind == "stage_dances" then
     local n = 0
+    local reg = package.loaded["ext.dances.registry"]
+    if type(reg) == "table" and type(reg.Discover) == "function" then pcall(reg.Discover) end
     local cast = package.loaded["ext.dances.dance_cast"]
     if type(cast) == "table" and type(cast.Presets) == "function" then
       local ok, presets = pcall(cast.Presets, false)

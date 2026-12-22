@@ -1129,13 +1129,17 @@ def _update_lua_enabled_modules(game_root: Path, add_modules: list[str] | None =
     p = _lua_enabled_path(game_root)
     if not p.exists():
         return
+    # Never write non-selectable internal dependency modules into `explicit` (causes selection.Resolve to fail).
+    non_selectable = {"ext.dances.dance_cast", "ext.dances.registry", "ext.dances.backend"}
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return
-        exp = set(data.get("explicit") or [])
+        exp = {str(m) for m in (data.get("explicit") or []) if str(m) not in non_selectable}
         for m in (add_modules or []):
-            exp.add(str(m))
+            sm = str(m)
+            if sm and sm not in non_selectable:
+                exp.add(sm)
         for m in (remove_modules or []):
             exp.discard(str(m))
         data["explicit"] = sorted(exp)
