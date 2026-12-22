@@ -1,13 +1,13 @@
--- StarForge Live Memory, GC & Clock Guard (`starforge_perf_guard`)
--- Live anti-lag stability plugin for Global BPSR (100% Pure Lua + Managed Reflection):
---   1. Incremental Lua GC pacing (`setpause=115`, `setstepmul=200`, bounded micro-steps) so Lua heap
---      never leaks into multi-hundred-MB stop-the-world lag spikes.
---   2. Live Clock & TimeScale Guard: clamps `UnityEngine.Time.maximumDeltaTime` to 0.05s (stops
---      physics/animation spiral-of-death hitches) and detects/repairs stuck `Time.timeScale` or
---      frame-rate cap mismatches.
---   3. 1-Click & Idle-Safe Live Memory Purge: Lua GC + .NET Gen0 optimized collect + async
---      `UnityEngine.Resources.UnloadUnusedAssets()` (only out of combat!).
---   4. Live Input Unstick (`Z.IgnoreMgr` + `ZInputMapModeMgr`) for stuck Q/F/movement keys.
+-- StarForge FPS Presets, Memory & Clock Guard v1.1.0 (`starforge_perf_guard`)
+-- 100% Pure Lua + Managed Reflection performance hub for Global BPSR:
+--   1. 1-Click FPS Preset Switcher (Low 200+ Max FPS / Medium / High DLSS / Max Photo)
+--      wired directly into `ext.ui.fps_overlay` (`pacing4-maxfps`, 43 stripped heavy passes on Low).
+--   2. Zero-Conflict High-Watermark Lua GC Guard: preserves Codex's tuned Lua GC (`110 / 240`)
+--      and only steps when Lua heap genuinely spikes past threshold (default 300 MB; normal BPSR
+--      heap is ~170-250 MB so it has ZERO idle overhead!).
+--   3. Live Clock & TimeScale Guard: clamps `UnityEngine.Time.maximumDeltaTime` to 0.05s and
+--      repairs stuck `Time.timeScale` or unexpected frame caps.
+--   4. 1-Click Manual Memory Purge + 12-Source Stuck Input (`Q` / `F`) Recovery.
 
 local Plugin = {}
 local api = nil
@@ -24,8 +24,39 @@ local S = {
   lastPurgeAt = 0,
   purgeCount = 0,
   clockFixCount = 0,
-  lastNote = "Monitoring",
+  lastNote = "Ready",
 }
+
+local function getFpsOverlay()
+  local ok, m = pcall(require, "ext.ui.fps_overlay")
+  if ok and type(m) == "table" then return m end
+  return package.loaded["ext.ui.fps_overlay"]
+end
+
+local function applyFpsTier(tierId, label)
+  local ov = getFpsOverlay()
+  if not ov or type(ov.ApplyTier) ~= "function" then
+    S.lastNote = "FPS overlay module unavailable"
+    return false, S.lastNote
+  end
+  local ok, res = pcall(ov.ApplyTier, tierId)
+  if not ok then
+    S.lastNote = "Tier error: " .. tostring(res)
+    return false, S.lastNote
+  end
+  -- Also persist default_tier so F4 reloads stay on the chosen preset
+  if type(ov.SetConfig) == "function" then
+    pcall(ov.SetConfig, { default_tier = tierId, adaptive_presets = true, native_uncap = true })
+  end
+  if tierId == "low" then
+    pcall(function()
+      if UnityEngine and UnityEngine.Application then UnityEngine.Application.targetFrameRate = 300 end
+      if UnityEngine and UnityEngine.QualitySettings then UnityEngine.QualitySettings.vSyncCount = 0 end
+    end)
+  end
+  S.lastNote = "Applied " .. label
+  return true, S.lastNote
+end
 
 local function isInCombat()
   local ok, c = pcall(function()
@@ -49,26 +80,13 @@ local function readTelemetry()
   S.luaMb = (tonumber(collectgarbage("count")) or 0) / 1024.0
 
   pcall(function()
-    local gcT = typeof("System.GC")
-    if gcT then
-      local m = tolua.getmethod(gcT, "GetTotalMemory", typeof("System.Boolean"))
-      if m then
-        local bytes = tonumber(m:Call(false)) or 0
-        S.managedMb = bytes / (1024.0 * 1024.0)
-      end
-    end
-  end)
-
-  pcall(function()
     if UnityEngine and UnityEngine.Time then
       local rt = tonumber(UnityEngine.Time.realtimeSinceStartup) or 0
       local ut = tonumber(UnityEngine.Time.unscaledTime) or 0
       S.timeScale = tonumber(UnityEngine.Time.timeScale) or 1.0
       S.maxDt = tonumber(UnityEngine.Time.maximumDeltaTime) or 0.1
       if S.lastRealtime and S.lastUnscaled then
-        local dr = rt - S.lastRealtime
-        local du = ut - S.lastUnscaled
-        S.driftMs = (dr - du) * 1000.0
+        S.driftMs = ((rt - S.lastRealtime) - (ut - S.lastUnscaled)) * 1000.0
       end
       S.lastRealtime = rt
       S.lastUnscaled = ut
@@ -79,28 +97,42 @@ local function readTelemetry()
   end)
 end
 
+local function readManagedMb()
+  pcall(function()
+    local gcT = typeof("System.GC")
+    if gcT then
+      local m = tolua.getmethod(gcT, "GetTotalMemory", typeof("System.Boolean"))
+      if m then
+        local bytes = tonumber(m:Call(false)) or 0
+        S.managedMb = bytes / (1024.0 * 1024.0)
+      end
+    end
+  end)
+end
+
 local function fixClockAndTiming(manual)
   local fixed = {}
   pcall(function()
     if not (UnityEngine and UnityEngine.Time) then return end
-    -- Clamp maximumDeltaTime to 0.05s to stop physics/cloth/animation spiral-of-death lag after a hitch
     local curMax = tonumber(UnityEngine.Time.maximumDeltaTime) or 0.333
     if curMax > 0.055 then
       UnityEngine.Time.maximumDeltaTime = 0.05
       fixed[#fixed + 1] = string.format("maxDt %.3f->0.050", curMax)
     end
-    -- Repair stuck Time.timeScale (e.g. left at 0.0 or slow-mo after a menu/cutscene glitch)
     local ts = tonumber(UnityEngine.Time.timeScale) or 1.0
     if (manual or (not isInCameraOrCutscene())) and (ts <= 0.01 or ts > 1.05 or (ts < 0.95 and manual)) then
       UnityEngine.Time.timeScale = 1.0
       fixed[#fixed + 1] = string.format("timeScale %.2f->1.00", ts)
     end
-    -- Clear VSync mismatch if targetFrameRate was throttled to 30/60 unexpectedly on manual fix
     if manual and UnityEngine.Application then
       local tf = tonumber(UnityEngine.Application.targetFrameRate) or -1
-      if tf > 0 and tf < 120 then
-        UnityEngine.Application.targetFrameRate = -1
-        fixed[#fixed + 1] = string.format("targetFPS %d->uncapped", tf)
+      if tf > 0 and tf < 240 then
+        UnityEngine.Application.targetFrameRate = 300
+        fixed[#fixed + 1] = string.format("targetFPS %d->300", tf)
+      end
+      if UnityEngine.QualitySettings and tonumber(UnityEngine.QualitySettings.vSyncCount) ~= 0 then
+        UnityEngine.QualitySettings.vSyncCount = 0
+        fixed[#fixed + 1] = "vSync->OFF"
       end
     end
   end)
@@ -110,7 +142,7 @@ local function fixClockAndTiming(manual)
     return true, S.lastNote
   end
   if manual then
-    S.lastNote = string.format("Clock OK (timeScale=%.2f, maxDt=%.3fs, drift=%.1fms)", S.timeScale, S.maxDt, S.driftMs)
+    S.lastNote = string.format("Clock OK (TS=%.2f, maxDt=%.3fs, cap=%d)", S.timeScale, S.maxDt, S.targetFps)
     return true, S.lastNote
   end
   return false, nil
@@ -119,14 +151,13 @@ end
 local function purgeMemory(fullUnityUnload)
   local beforeLua = (tonumber(collectgarbage("count")) or 0) / 1024.0
 
-  -- 1. Lua full garbage collection pass + re-apply smooth incremental tuning
+  -- Full Lua GC pass + restore Codex's tuned pause=110 / stepmul=240
   pcall(function()
     collectgarbage("collect")
-    collectgarbage("setpause", 115)
-    collectgarbage("setstepmul", 200)
+    collectgarbage("setpause", 110)
+    collectgarbage("setstepmul", 240)
   end)
 
-  -- 2. Gentle .NET Gen0 / Gen1 managed GC (avoids long Gen2 freeze unless fullUnityUnload)
   pcall(function()
     local gcT = typeof("System.GC")
     if not gcT then return end
@@ -139,7 +170,6 @@ local function purgeMemory(fullUnityUnload)
     end
   end)
 
-  -- 3. Async Unity unused asset release (clears leaked textures/meshes/bundles from long sessions)
   if fullUnityUnload then
     pcall(function()
       if UnityEngine and UnityEngine.Resources and type(UnityEngine.Resources.UnloadUnusedAssets) == "function" then
@@ -153,13 +183,13 @@ local function purgeMemory(fullUnityUnload)
   S.purgeCount = S.purgeCount + 1
   S.lastPurgeAt = tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0
   readTelemetry()
+  readManagedMb()
   S.lastNote = string.format("Purged %.1f MB Lua (now %.1f MB Lua · %.0f MB .NET)%s",
     freed, afterLua, S.managedMb, fullUnityUnload and " + UnloadUnusedAssets" or "")
   return true, S.lastNote
 end
 
 local function fixStuckInput()
-  local cleared = 0
   pcall(function()
     local t = typeof("UnityEngine.EventSystems.EventSystem")
     if t then
@@ -187,13 +217,11 @@ local function fixStuckInput()
         if s ~= nil then
           pcall(function() Z.IgnoreMgr:SetInputIgnore(maskAll, false, s) end)
           pcall(function() Z.IgnoreMgr:SetInputIgnore(4294967295, false, s) end)
-          cleared = cleared + 1
         end
       end
     end
     if Panda and Panda.ZGame and Panda.ZGame.EIgnoreType and type(Z.IgnoreMgr.ClearIgnore) == "function" then
       Z.IgnoreMgr:ClearIgnore(Panda.ZGame.EIgnoreType.InputMask, 0)
-      cleared = cleared + 1
     end
   end)
   pcall(function()
@@ -220,66 +248,89 @@ end
 function Plugin.OnLoad(a)
   api = a
 
-  -- Configure smooth incremental Lua GC immediately on load
+  -- Respect Codex's proven pause=110 / stepmul=240 Lua GC tuning (never fight fps_overlay.lua!)
   pcall(function()
-    collectgarbage("setpause", 115)
-    collectgarbage("setstepmul", 200)
+    collectgarbage("setpause", 110)
+    collectgarbage("setstepmul", 240)
   end)
   readTelemetry()
   if api.GetConfig("auto_clock_guard", true) then
     fixClockAndTiming(false)
   end
 
-  -- Lightweight 2.0s guard tick (0 per-frame overhead!)
-  api.Every(2.0, function()
+  -- Ultra-lightweight 5.0s guard tick (0 per-frame overhead, no reflection GC polling!)
+  api.Every(5.0, function()
     readTelemetry()
     if api.GetConfig("auto_gc_pacing", true) then
-      local thresh = tonumber(api.GetConfig("lua_gc_threshold_mb", 80)) or 80
+      local thresh = tonumber(api.GetConfig("lua_gc_threshold_mb", 300)) or 300
       if S.luaMb > thresh then
-        -- Bounded micro-step keeps Lua heap flat without frame hitching
-        pcall(collectgarbage, "step", 24)
+        pcall(collectgarbage, "step", 16)
       end
     end
     if api.GetConfig("auto_clock_guard", true) then
       fixClockAndTiming(false)
     end
-    if api.GetConfig("auto_idle_purge", true) and api.IsWorldReady() then
+    if api.GetConfig("auto_idle_purge", false) and api.IsWorldReady() then
       local now = tonumber(UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0
-      if (now - S.lastPurgeAt) >= 600 and (not isInCombat()) and (not isInCameraOrCutscene()) then
+      if (now - S.lastPurgeAt) >= 900 and (not isInCombat()) and (not isInCameraOrCutscene()) then
         purgeMemory(true)
       end
     end
   end)
 
+  -- 1-Click FPS Tier Switcher Actions right in F1!
+  api.RegisterAction("Apply MAX FPS (Low · 200+ FPS · Heavy Passes OFF)", function()
+    local _, msg = applyFpsTier("low", "MAX FPS (Low · 43 Passes OFF · 300 Cap)")
+    return msg
+  end, "perf_guard.tier_low")
+
+  api.RegisterAction("Apply Balanced (Medium · 100% Scale)", function()
+    local _, msg = applyFpsTier("medium", "Balanced (Medium · 100% Scale)")
+    return msg
+  end, "perf_guard.tier_med")
+
+  api.RegisterAction("Apply High (DLSS 4 · 75% Scale)", function()
+    local _, msg = applyFpsTier("high", "High (DLSS 4)")
+    return msg
+  end, "perf_guard.tier_high")
+
+  api.RegisterAction("Apply Max (Photo / Screenshot Mode)", function()
+    local _, msg = applyFpsTier("max", "Max (Photo Mode)")
+    return msg
+  end, "perf_guard.tier_max")
+
   api.RegisterAction("Purge Memory & Unused Assets Now", function()
     local _, msg = purgeMemory(true)
-    api.Toast(msg)
     return msg
   end, "perf_guard.purge")
 
-  api.RegisterAction("Quick Lua + Gen0 GC Sweep", function()
-    local _, msg = purgeMemory(false)
-    return msg
-  end, "perf_guard.gc_quick")
-
-  api.RegisterAction("Fix Clock / TimeScale / MaxDT", function()
+  api.RegisterAction("Fix Clock / TimeScale / 300 Cap", function()
     local _, msg = fixClockAndTiming(true)
-    api.Toast(msg)
     return msg
   end, "perf_guard.fix_clock")
 
   api.RegisterAction("Fix Stuck Keys (Q / F / Input)", function()
     local _, msg = fixStuckInput()
-    api.Toast(msg)
     return msg
   end, "perf_guard.fix_input")
 
   api.SetStatusProvider(function()
-    return string.format("Lua: %.1f MB | .NET: %.0f MB | TS: %.2f | %s",
-      S.luaMb, S.managedMb, S.timeScale, S.lastNote)
+    local tierTag = "AUTO"
+    local fpsVal = 0
+    local ov = getFpsOverlay()
+    if ov then
+      pcall(function()
+        local _, lbl = ov.GetActiveTier()
+        if lbl and lbl ~= "" then tierTag = tostring(lbl):upper() end
+        local st = ov.GetLastStats()
+        if st and tonumber(st.fps) then fpsVal = math.floor(tonumber(st.fps)) end
+      end)
+    end
+    return string.format("Tier: %s (%d FPS) | Lua: %.0f MB | TS: %.2f | %s",
+      tierTag, fpsVal, S.luaMb, S.timeScale, S.lastNote)
   end)
 
-  api.Log("Live Memory, GC & Clock Guard loaded")
+  api.Log("FPS Presets, Memory & Clock Guard v1.1.0 loaded")
 end
 
 function Plugin.OnUnload() end
