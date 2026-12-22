@@ -852,6 +852,38 @@ def api_cloud_outfits_restore():
     return {"job_id": _start_job("Restoring Stock Wardrobe & Emotes", _run)}
 
 
+@app.get("/api/stage-dances")
+def api_stage_dances_list():
+    try:
+        return cloud_outfits_pack.list_stage_dance_packs(game_root=get_game_root())
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/api/stage-dances/{pack_id}/install")
+def api_stage_dance_install(pack_id: str):
+    root = get_game_root()
+    if not root or not (root / "Lua").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder with Unified Lua deployed first.")
+
+    def _run(emit):
+        return cloud_outfits_pack.install_stage_dance_pack(game_root=root, pack_id=pack_id, progress_cb=emit)
+
+    return {"job_id": _start_job(f"Downloading Stage Dance Pack ({pack_id})", _run)}
+
+
+@app.post("/api/stage-dances/{pack_id}/uninstall")
+def api_stage_dance_uninstall(pack_id: str):
+    root = get_game_root()
+    if not root or not (root / "Lua").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder first.")
+
+    def _run(emit):
+        return cloud_outfits_pack.uninstall_stage_dance_pack(game_root=root, pack_id=pack_id, progress_cb=emit)
+
+    return {"job_id": _start_job(f"Removing Stage Dance Pack ({pack_id})", _run)}
+
+
 # ===========================================================================
 # 1. FPS UNCAP & PERFORMANCE ENDPOINTS
 # ===========================================================================

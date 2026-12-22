@@ -348,40 +348,67 @@ function M.Render(ctx)
       return
     end
 
-    -- SUB-TAB 2: OPT-IN CONTENT PACKS (OUTFITS, EMOTES, STAGE DANCES)
+    -- SUB-TAB 2: OPT-IN CONTENT PACKS (SUPABASE STAGE DANCES, OUTFITS & EMOTES)
     if subTab == "packs" then
-      local packs = cat.packs or {}
+      local stagePacks = store.GetStageDances()
       local py = listY
-      for _, pack in ipairs(packs) do
-        local pst = store.GetPackStatus(pack)
-        local cardH = 82
+
+      -- 1) Live Supabase Stage Dance Packs (1-click in-client download & remove!)
+      for _, sp in ipairs(stagePacks) do
+        local isInst = store.IsStageDanceInstalled(sp)
+        local isBusy = st.downloading == sp.id
+        local sizeMb = math.floor(((tonumber(sp.total_size_bytes) or 0) / 1048576) * 10 + 0.5) / 10
+        local cardH = 74
         box(root, x, py, w, cardH, ink("border"))
         box(root, x + 1, py + 1, w - 2, cardH - 2, ink("card"))
-        box(root, x + 1, py + 1, 3, cardH - 2, pst.installed and ink("active") or ink("accent"))
+        box(root, x + 1, py + 1, 3, cardH - 2, isInst and ink("active") or ink("accent"))
 
-        label(x + 16, py + 8, w - 260, 22, tostring(pack.name), 15)
-        label(x + 16, py + 32, w - 260, 20, pst.label, 12, pst.installed and "active" or "accent")
-        label(x + 16, py + 54, w - 260, 20, tostring(pack.description or ""), 11, "secondary")
+        label(x + 16, py + 6, w - 260, 22, tostring(sp.name) .. "  ·  " .. tostring(sp.people or 1) .. " dancers  (" .. tostring(sizeMb) .. " MB)", 14)
+        label(x + 16, py + 28, w - 260, 18,
+          isBusy and (st.statusText or "Downloading from Supabase…")
+          or (isInst and "Installed · Ready in Looks & Dance -> Dance" or "Supabase Stage Dance Pack · Opt-in download"),
+          12, isInst and "active" or "accent")
+        label(x + 16, py + 48, w - 260, 18, tostring(sp.description or ""), 11, "secondary")
 
-        if pack.kind == "stage_dances" then
-          button(x + w - 238, py + 24, 114, "Input Folder", function()
-            local _, msg = store.OpenDanceInputFolder()
-            ctx.show(msg)
-          end, { size = 12, background = ink("border") })
-          button(x + w - 118, py + 24, 106, pst.installed and "Open Dance ›" or "Open Studio", function()
-            if pst.installed then
-              ctx.navigatePage("dance")
-            else
-              local _, msg = store.OpenStudioOrUrl(pack.repo_url)
-              ctx.show(msg)
-            end
+        if isInst then
+          button(x + w - 224, py + 20, 108, "Open Dance ›", function()
+            ctx.navigatePage("dance")
           end, { size = 12, selected = true })
+          button(x + w - 108, py + 20, 96, "Remove", function()
+            local _, msg = store.RemoveStageDance(sp)
+            ctx.show(tostring(msg))
+            redraw()
+          end, { size = 12, textColor = ink("danger") })
         else
-          button(x + w - 244, py + 24, 122, "Sync in Studio", function()
+          button(x + w - 156, py + 20, 144, isBusy and "Downloading…" or "Download Live", function()
+            store.DownloadStageDance(sp, function() redraw() end, function(ok, msg)
+              ctx.show(tostring(msg))
+              redraw()
+            end)
+            redraw()
+          end, { size = 12, selected = true, disabled = st.downloading ~= nil })
+        end
+        py = py + cardH + 8
+      end
+
+      -- 2) Supabase Custom Outfits & Emotes Packs
+      for _, pack in ipairs(cat.packs or {}) do
+        if pack.kind ~= "stage_dances" and py + 72 <= bottom then
+          local pst = store.GetPackStatus(pack)
+          local cardH = 70
+          box(root, x, py, w, cardH, ink("border"))
+          box(root, x + 1, py + 1, w - 2, cardH - 2, ink("card"))
+          box(root, x + 1, py + 1, 3, cardH - 2, pst.installed and ink("active") or ink("accent"))
+
+          label(x + 16, py + 6, w - 260, 22, tostring(pack.name), 14)
+          label(x + 16, py + 28, w - 260, 18, pst.label, 12, pst.installed and "active" or "accent")
+          label(x + 16, py + 47, w - 260, 18, tostring(pack.description or ""), 11, "secondary")
+
+          button(x + w - 244, py + 19, 122, "Sync in Studio", function()
             local _, msg = store.OpenStudioOrUrl(pack.repo_url)
             ctx.show(msg .. " (Enable Custom Outfits Pack in Studio -> Plugins)")
           end, { size = 12, selected = not pst.installed, background = pst.installed and ink("border") or nil })
-          button(x + w - 116, py + 24, 104, pst.installed and "Open Wardrobe" or "GitHub ›", function()
+          button(x + w - 116, py + 19, 104, pst.installed and "Open Wardrobe" or "GitHub ›", function()
             if pst.installed then
               state.localSandboxTab = pack.kind == "supabase_emotes" and "emotes" or "outfits"
               ctx.navigatePage("local_sandbox")
@@ -390,12 +417,13 @@ function M.Render(ctx)
               ctx.show(msg)
             end
           end, { size = 12, selected = pst.installed })
+          py = py + cardH + 8
         end
-        py = py + cardH + 10
       end
-      label(x, py + 4, w, 34,
-        "Note: Uninstalled outfit, emote, and stage dance packs stay completely hidden in Wardrobe & Dance until downloaded here or via StarForge Studio.",
-        12, "secondary")
+
+      label(x, py + 2, w, 30,
+        "Uninstalled stage dances & outfits stay hidden in Dance and Wardrobe until downloaded here or in StarForge Studio.",
+        11, "secondary")
       return
     end
 

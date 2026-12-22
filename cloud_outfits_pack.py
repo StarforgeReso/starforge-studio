@@ -1114,3 +1114,259 @@ def restore_stock_pack(
         "removed_pkgs": removed_pkgs,
         "restored_tables": restored_tables,
     }
+
+
+# ---------------------------------------------------------------------------
+# Stage Dance Packs (Supabase Chunked Storage CDN -> Pure Lua Extraction)
+# Works even while BPSR.exe is running (zero .pkg edits — just press F4!).
+# ---------------------------------------------------------------------------
+
+def _lua_enabled_path(game_root: Path) -> Path:
+    return game_root / "data" / "system" / "services" / "state" / "settings" / "lua_enabled.json"
+
+
+def _update_lua_enabled_modules(game_root: Path, add_modules: list[str] | None = None, remove_modules: list[str] | None = None) -> None:
+    p = _lua_enabled_path(game_root)
+    if not p.exists():
+        return
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return
+        exp = set(data.get("explicit") or [])
+        for m in (add_modules or []):
+            exp.add(str(m))
+        for m in (remove_modules or []):
+            exp.discard(str(m))
+        data["explicit"] = sorted(exp)
+        p.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _is_stage_dance_installed(game_root: Path | None, pack: dict[str, Any]) -> bool:
+    if not game_root:
+        return False
+    lua_dir = game_root / "Lua"
+    song_id = str(pack.get("song_id") or "")
+    pack_id = str(pack.get("id") or "")
+    if not song_id:
+        return False
+    song_dir = lua_dir / "features" / "dance" / "playback" / "data" / "library" / "local_multi" / song_id
+    meta_file = lua_dir / "features" / "dance" / "playback" / "data" / "library" / "package_metadata" / f"{pack_id}.json"
+    if not (song_dir.is_dir() and any(song_dir.rglob("*"))):
+        return False
+    if meta_file.exists():
+        return True
+    return any(f.is_file() and f.stat().st_size > 1024 * 1024 for f in song_dir.rglob("*"))
+
+
+def _check_chunk_uploaded(url: str, timeout: float = 5.0) -> bool:
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "StarForge-Studio/1.4"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def list_stage_dance_packs(
+    game_root: Path | None = None,
+    supabase_url: str | None = None,
+    anon_key: str | None = None,
+    timeout: float = 10.0,
+) -> dict[str, Any]:
+    """Fetch published Stage Dance Packs from Supabase `stage_dance_packs` with live install status."""
+    url, key, _ = resolve_supabase_config(supabase_url, anon_key)
+    storage_base = f"{url}/storage/v1/object/public"
+    try:
+        req = urllib.request.Request(
+            f"{url}/rest/v1/stage_dance_packs?select=*&status=eq.published&order=name.asc",
+            headers=_supabase_headers(key),
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            rows = json.loads(resp.read().decode("utf-8"))
+        packs = []
+        for r in (rows if isinstance(rows, list) else []):
+            bucket = str(r.get("storage_bucket") or "stage-dance-packs")
+            chunks = r.get("chunks") or []
+            cdn_ready = bool(r.get("direct_url"))
+            if not cdn_ready and chunks:
+                first_path = str(chunks[0].get("storage_path") or "").lstrip("/")
+                if first_path:
+                    cdn_ready = _check_chunk_uploaded(f"{storage_base}/{bucket}/{first_path}")
+            packs.append({
+                "id": r["id"],
+                "song_id": r["song_id"],
+                "name": r["name"],
+                "description": r.get("description") or "",
+                "people": int(r.get("people") or 1),
+                "version": str(r.get("version") or "1.0.0"),
+                "required_modules": r.get("required_modules") or [],
+                "total_size_bytes": int(r.get("total_size_bytes") or 0),
+                "size_mb": round(int(r.get("total_size_bytes") or 0) / (1024 * 1024), 1),
+                "zip_sha256": r.get("zip_sha256") or "",
+                "storage_bucket": bucket,
+                "chunks": chunks,
+                "direct_url": r.get("direct_url"),
+                "installed": _is_stage_dance_installed(game_root, r),
+                "cdn_ready": cdn_ready,
+            })
+        return {"ok": True, "connected": True, "packs": packs, "storage_base_url": storage_base}
+    except Exception as exc:
+        return {"ok": False, "connected": False, "packs": [], "error": str(exc)}
+
+
+def install_stage_dance_pack(
+    game_root: Path,
+    pack_id: str,
+    supabase_url: str | None = None,
+    anon_key: str | None = None,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Download a chunked Stage Dance Pack from Supabase Storage CDN, verify SHA-256, extract into Lua/ & enable modules."""
+    import concurrent.futures
+    import zipfile
+
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    lua_dir = game_root / "Lua"
+    if not lua_dir.exists():
+        raise RuntimeError("Deploy the StarForge Unified Lua pack first before installing Stage Dance Packs.")
+
+    emit(f"Fetching '{pack_id}' manifest from Supabase…")
+    listing = list_stage_dance_packs(game_root=game_root, supabase_url=supabase_url, anon_key=anon_key)
+    pack = next((p for p in listing.get("packs", []) if p["id"] == pack_id), None)
+    if not pack:
+        raise FileNotFoundError(f"Stage dance pack '{pack_id}' not found on Supabase.")
+
+    storage_base = listing["storage_base_url"]
+    bucket = pack["storage_bucket"]
+    chunks = sorted(pack.get("chunks") or [], key=lambda c: int(c.get("index", 0)))
+    direct_url = pack.get("direct_url")
+    expected_zip_sha = str(pack.get("zip_sha256") or "").lower()
+    cache_dir = core.APP_DATA_DIR / "stage_dance_cache" / pack_id
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = cache_dir / f"{pack_id}.zip"
+
+    if not (zip_path.exists() and expected_zip_sha and _sha256_file(zip_path).lower() == expected_zip_sha):
+        if chunks:
+            total_chunks = len(chunks)
+            chunk_files: list[Path] = [cache_dir / f"part{int(c['index']):02d}.bin" for c in chunks]
+            done_cnt = 0
+
+            def _dl_one(i: int, ch: dict[str, Any]) -> None:
+                spath = str(ch["storage_path"]).lstrip("/")
+                url = f"{storage_base}/{bucket}/{spath}"
+                _download_verified(url, chunk_files[i], str(ch.get("sha256") or ""), timeout=120.0)
+
+            emit(f"Downloading {pack['name']} from Supabase CDN (0/{total_chunks} chunks · {pack['size_mb']} MB)…")
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                futs = {pool.submit(_dl_one, i, c): i for i, c in enumerate(chunks)}
+                for fut in concurrent.futures.as_completed(futs):
+                    fut.result()
+                    done_cnt += 1
+                    emit(f"Downloading {pack['name']} ({done_cnt}/{total_chunks} chunks verified)…")
+
+            emit("Assembling & verifying full ZIP SHA-256…")
+            h = hashlib.sha256()
+            tmp_zip = zip_path.with_suffix(".tmp")
+            with tmp_zip.open("wb") as out_f:
+                for cf in chunk_files:
+                    data = cf.read_bytes()
+                    out_f.write(data)
+                    h.update(data)
+            got_sha = h.hexdigest().lower()
+            if expected_zip_sha and got_sha != expected_zip_sha:
+                tmp_zip.unlink(missing_ok=True)
+                raise RuntimeError(f"ZIP SHA-256 mismatch: expected {expected_zip_sha[:12]}, got {got_sha[:12]}")
+            tmp_zip.replace(zip_path)
+            for cf in chunk_files:
+                cf.unlink(missing_ok=True)
+        elif direct_url:
+            emit(f"Downloading {pack['name']} ({pack['size_mb']} MB)…")
+            _download_verified(str(direct_url), zip_path, expected_zip_sha, timeout=300.0)
+        else:
+            raise RuntimeError(f"Pack '{pack_id}' has no downloadable chunks or direct_url configured.")
+
+    emit(f"Extracting {pack['name']} into Lua/…")
+    extracted = 0
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            norm = info.filename.replace("\\", "/").lstrip("/")
+            if ".." in norm.split("/"):
+                raise ValueError(f"Blocked unsafe zip path: {info.filename}")
+            if norm.lower().startswith("lua/"):
+                rel = norm[4:]
+                dest = (lua_dir / rel).resolve()
+                if not str(dest).startswith(str(lua_dir.resolve())):
+                    raise ValueError(f"Blocked path escape: {info.filename}")
+            elif norm.startswith("dance-pack-") and norm.endswith(".json"):
+                dest = (lua_dir / "features" / "dance" / "playback" / "data" / "library" / norm).resolve()
+            else:
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src_f, dest.open("wb") as dst_f:
+                shutil.copyfileobj(src_f, dst_f)
+            extracted += 1
+
+    # Enable required dance Lua modules so pressing F4 makes the song immediately playable!
+    req_mods = [str(m) for m in (pack.get("required_modules") or []) if m]
+    if req_mods:
+        _update_lua_enabled_modules(game_root, add_modules=req_mods)
+
+    emit(f"Installed {pack['name']} ({extracted} files). Press F4 in-game to see it in Dance!")
+    return {
+        "ok": True,
+        "id": pack_id,
+        "name": pack["name"],
+        "extracted_files": extracted,
+        "enabled_modules": req_mods,
+    }
+
+
+def uninstall_stage_dance_pack(
+    game_root: Path,
+    pack_id: str,
+    song_id: str | None = None,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Remove an installed Stage Dance Pack so it cleanly disappears from F1 -> Dance."""
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    lua_dir = game_root / "Lua"
+    if not song_id:
+        listing = list_stage_dance_packs(game_root=game_root)
+        pack = next((p for p in listing.get("packs", []) if p["id"] == pack_id), None)
+        song_id = pack["song_id"] if pack else pack_id.replace("dance-", "")
+
+    removed: list[str] = []
+    song_dir = lua_dir / "features" / "dance" / "playback" / "data" / "library" / "local_multi" / str(song_id)
+    if song_dir.exists():
+        shutil.rmtree(song_dir, ignore_errors=True)
+        removed.append(str(song_dir.relative_to(lua_dir)))
+
+    meta_file = lua_dir / "features" / "dance" / "playback" / "data" / "library" / "package_metadata" / f"{pack_id}.json"
+    if meta_file.exists():
+        meta_file.unlink()
+        removed.append(str(meta_file.relative_to(lua_dir)))
+
+    for p in (lua_dir / "features" / "dance" / "playback" / "data" / "library").glob("dance-pack-*.json"):
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+            if d.get("pack_id") == pack_id:
+                p.unlink()
+                removed.append(str(p.relative_to(lua_dir)))
+        except Exception:
+            pass
+
+    _update_lua_enabled_modules(game_root, remove_modules=[f"ext.dances.{song_id}"])
+    emit(f"Removed {pack_id}. Press F4 in-game to refresh Dance.")
+    return {"ok": True, "id": pack_id, "song_id": song_id, "removed": removed}
