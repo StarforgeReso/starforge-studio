@@ -722,6 +722,111 @@ local function writeComboReportFile(list, stats, topCombos)
     lines[#lines + 1] = string.format("Combo Breakdown: 6/6/6/6 pieces=%d | 6/6/6/5 pieces=%d | 6/6/6 pieces=%d | Best=%s",
       stats.c6666, stats.c6665, stats.c666, S.bestComboSummary ~= "" and S.bestComboSummary or "None")
     lines[#lines + 1] = ""
+
+    -- Empirical Roll Breakdown by Module ConfigId / Name (ALL modules in bag, including Premium!)
+    local byCfg = {}
+    local cfgOrder = {}
+    for _, m in ipairs(list) do
+      local cid = m.configId or 0
+      local g = byCfg[cid]
+      if not g then
+        g = {
+          configId = cid, name = m.name, quality = m.quality, modType = m.modType,
+          count = 0, lw = 0, ds = 0, tl = 0, lw10 = 0, ds10 = 0,
+          sumTot = 0, minTot = 999, maxTot = 0, hist = {},
+        }
+        byCfg[cid] = g
+        cfgOrder[#cfgOrder + 1] = cid
+      end
+      g.count = g.count + 1
+      if m.lwLv > 0 then g.lw = g.lw + 1 end
+      if m.dsLv > 0 then g.ds = g.ds + 1 end
+      if m.tlLv > 0 then g.tl = g.tl + 1 end
+      if m.lwLv >= 10 then g.lw10 = g.lw10 + 1 end
+      if m.dsLv >= 10 then g.ds10 = g.ds10 + 1 end
+      local tl = m.totalLink or 0
+      g.sumTot = g.sumTot + tl
+      if tl < g.minTot then g.minTot = tl end
+      if tl > g.maxTot then g.maxTot = tl end
+      g.hist[tl] = (g.hist[tl] or 0) + 1
+    end
+    table.sort(cfgOrder, function(a, b) return byCfg[a].count > byCfg[b].count end)
+
+    lines[#lines + 1] = "--- Module Roll Distribution by ConfigId (All Bag Modules) ---"
+    for _, cid in ipairs(cfgOrder) do
+      local g = byCfg[cid]
+      local avg = g.count > 0 and (g.sumTot / g.count) or 0
+      local hKeys, hSegs = {}, {}
+      for lv, _ in pairs(g.hist) do hKeys[#hKeys + 1] = lv end
+      table.sort(hKeys)
+      for _, lv in ipairs(hKeys) do hSegs[#hSegs + 1] = string.format("%d:%d", lv, g.hist[lv]) end
+      lines[#lines + 1] = string.format(
+        "  cfg=%d | %s (Q%d, type=%d) | n=%d | avg=%.2f (min=%d max=%d) | LW=%d(%.2f%%, 10s=%d) DS=%d(%.2f%%, 10s=%d) TL=%d",
+        cid, tostring(g.name), g.quality, g.modType, g.count, avg, g.minTot, g.maxTot,
+        g.lw, (g.lw / math.max(1, g.count)) * 100, g.lw10,
+        g.ds, (g.ds / math.max(1, g.count)) * 100, g.ds10, g.tl
+      )
+      lines[#lines + 1] = "      TotalLink hist: " .. table.concat(hSegs, ", ")
+      -- Also dump ModTableMgr / ItemTableMgr description fields if present
+      pcall(function()
+        local ir = getItemTableRow(cid)
+        local mr = getModTableRow(cid)
+        local desc = ir and (ir.Description or ir.Description2) or nil
+        if desc and tostring(desc) ~= "" then
+          lines[#lines + 1] = "      ItemDesc: " .. tostring(desc):gsub("[\r\n]+", " ")
+        end
+        if type(mr) == "table" then
+          local mparts = {}
+          for mk, mv in pairs(mr) do
+            if type(mv) ~= "table" and type(mv) ~= "function" then
+              mparts[#mparts + 1] = tostring(mk) .. "=" .. tostring(mv)
+            end
+          end
+          table.sort(mparts)
+          if #mparts > 0 then
+            lines[#lines + 1] = "      ModRow: " .. table.concat(mparts, ", ")
+          end
+        end
+      end)
+    end
+
+    -- Also inspect any unopened Module / Premium Module boxes in other bag packages!
+    pcall(function()
+      local cs = Z and Z.ContainerMgr and Z.ContainerMgr.CharSerialize
+      local pkgs = cs and cs.itemPackage and cs.itemPackage.packages
+      if type(pkgs) == "table" then
+        local boxes = {}
+        local seenBox = {}
+        for pkgId, pkg in pairs(pkgs) do
+          if pkgId ~= getModPackageType() and type(pkg) == "table" and type(pkg.items) == "table" then
+            for _, it in pairs(pkg.items) do
+              if type(it) == "table" and it.configId then
+                local cid = tonumber(it.configId) or 0
+                if cid > 0 and not seenBox[cid] then
+                  local ir = getItemTableRow(cid)
+                  local nm = ir and ir.Name and tostring(ir.Name) or ""
+                  local low = nm:lower()
+                  if low:find("module") or low:find("模组") then
+                    seenBox[cid] = true
+                    local desc = ir and (ir.Description or ir.Description2) or ""
+                    boxes[#boxes + 1] = string.format("  pkg=%s cfg=%d | %s (Q%s, cnt=%s) | %s",
+                      tostring(pkgId), cid, nm, tostring(ir and ir.Quality or "?"),
+                      tostring(it.count or 1), tostring(desc):gsub("[\r\n]+", " "))
+                  end
+                end
+              end
+            end
+          end
+        end
+        if #boxes > 0 then
+          lines[#lines + 1] = ""
+          lines[#lines + 1] = "--- Unopened Module Boxes / Items Found in Bag (" .. tostring(#boxes) .. ") ---"
+          for _, b in ipairs(boxes) do lines[#lines + 1] = b end
+        end
+      end
+    end)
+
+    lines[#lines + 1] = ""
     lines[#lines + 1] = "--- Top Distinct 6/6/6+ Combos Found (" .. tostring(#topCombos) .. ") ---"
     for i, c in ipairs(topCombos) do
       local modStrs = {}
