@@ -4,7 +4,7 @@
   "version": "1.6.0",
   "author": "StarForge \u00b7 Ported from StellarProtocol",
   "category": "appearance",
-  "description": "Save unlimited client-side outfit + dye + weapon skin presets and swap between them with 1 click outside Camera Mode.",
+  "description": "Legacy quick outfit slot saver (now built into Wardrobe -> Loadouts; optional to avoid overlap).",
   "tags": [
     "wardrobe",
     "outfits",
@@ -14,7 +14,7 @@
   ],
   "icon": "fa-shirt",
   "source_repo": "https://github.com/StellarProtocol/StellarWardrobeLoadout",
-  "enabled_by_default": true,
+  "enabled_by_default": false,
   "entrypoint": "main.lua",
   "config_schema": {
     "include_weapon_skin": {

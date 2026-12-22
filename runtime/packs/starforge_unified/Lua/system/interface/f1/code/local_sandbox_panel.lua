@@ -1,7 +1,66 @@
--- All outfit and emote changes go through the client-side wardrobe module.
+-- All outfit, loadout, and emote changes go through the client-side wardrobe module.
 local M = {}
-local tabs={{"outfits","Outfits"},{"dyes","Dye Presets"},{"emotes","Emotes"}}
+local cjson = require("cjson")
+local tabs={{"outfits","Outfits"},{"dyes","Dye Presets"},{"loadouts","Loadouts"},{"emotes","Emotes"}}
 local filters={{0,"All"},{2,"Actions"},{1,"Emotes"},{5,"Dances"},{3,"Duo"},{4,"Faces"}}
+
+local loadoutCache = nil
+local function loadoutPath()
+  local ok, paths = pcall(require, "ext.utils.paths")
+  if ok and type(paths) == "table" and type(paths.Runtime) == "function" then
+    return paths.Runtime("wardrobe_loadout_slots.json")
+  end
+  return "wardrobe_loadout_slots.json"
+end
+local function loadLoadouts()
+  if loadoutCache then return loadoutCache end
+  loadoutCache = {}
+  pcall(function()
+    local f = io.open(loadoutPath(), "rb")
+    if not f then return end
+    local raw = f:read("*a"); f:close()
+    local ok, dec = pcall(cjson.decode, raw)
+    if ok and type(dec) == "table" then loadoutCache = dec end
+  end)
+  return loadoutCache
+end
+local function saveLoadouts()
+  pcall(function()
+    local f = io.open(loadoutPath(), "wb")
+    if f then f:write(cjson.encode(loadLoadouts())); f:close() end
+  end)
+end
+local function captureLoadoutSlot(slotKey, suitName)
+  local ok, msg = pcall(function()
+    local fdata = Z and Z.DataMgr and Z.DataMgr.Get("fashion_data")
+    if not (fdata and type(fdata.GetWears) == "function") then error("Fashion data unavailable") end
+    local wears = fdata:GetWears()
+    local regions = {}
+    if type(wears) == "table" then
+      for region, fid in pairs(wears) do regions[tostring(region)] = fid end
+    end
+    loadLoadouts()[slotKey] = { label = suitName or slotKey, savedAt = os.time(), regions = regions }
+    saveLoadouts()
+    return "Saved " .. tostring(suitName or "current outfit") .. " -> " .. slotKey
+  end)
+  return ok, ok and msg or ("Save failed: " .. tostring(msg))
+end
+local function applyLoadoutSlot(slotKey, sandbox)
+  local snap = loadLoadouts()[slotKey]
+  if not snap then return false, slotKey .. " is empty" end
+  local ok, err = pcall(function()
+    local fvm = Z and Z.VMMgr and Z.VMMgr.GetVM("fashion")
+    if fvm and type(fvm.SetFashionWear) == "function" then
+      for regionStr, fid in pairs(snap.regions or {}) do
+        pcall(fvm.SetFashionWear, tonumber(regionStr), fid)
+      end
+    end
+    if sandbox and type(sandbox.ApplyDefaultDyeForOutfit) == "function" then
+      pcall(sandbox.ApplyDefaultDyeForOutfit, nil, false)
+    end
+  end)
+  return ok, ok and ("Equipped " .. tostring(snap.label or slotKey)) or ("Equip failed: " .. tostring(err))
+end
 
 local function swatches(ctx,x,y,dye)
   -- Both arrays begin with an unused element. Preserve slot positions,
@@ -101,15 +160,15 @@ function M.Render(ctx)
   state.localSandboxTab=state.localSandboxTab or "outfits"
   local current=state.localSandboxTab
   local tabY=bar+54
-  local tw=math.floor((w+4)/3)
+  local tw=math.floor((w+4)/#tabs)
   for i,tab in ipairs(tabs) do
     local active=tab[1]==current
     local left=x+(i-1)*tw
-    local width=i==3 and right-left or tw-4
+    local width=i==#tabs and right-left or tw-4
     button(left,tabY,width,tab[2],function()
       state.localSandboxTab=tab[1]
       redraw()
-    end,{size=14,background=active and ink("accent",.12) or ink("panel"),
+    end,{size=13,background=active and ink("accent",.12) or ink("panel"),
       textColor=active and ink("accent") or ink("secondary")})
     if active then box(root,left,tabY+32,width,2,ink("accent")) end
   end
@@ -165,6 +224,33 @@ function M.Render(ctx)
       end,{background=ink("border"),textColor=worn and ink("active") or ink("text")})
       button(right-76,by+11,62,"Dye",function()open(sandbox.OpenDyeEditorForOutfit,fid)end,
         {background=ink("border")})
+    end
+    return
+  end
+
+  if current=="loadouts" then
+    label(x,body,w,22,"Outfit Loadout Slots (replaces standalone Wardrobe Loadout plugin)",14)
+    local slotsData = loadLoadouts()
+    local rowY = body + 34
+    for idx = 1, 4 do
+      local key = "Slot " .. tostring(idx)
+      local snap = slotsData[key]
+      box(root, x, rowY, w, 54, ink("card"))
+      if snap then box(root, x, rowY, 3, 54, ink("active")) end
+      label(x + 16, rowY + 6, w - 280, 22, key .. (snap and ("  ·  " .. tostring(snap.label or "Saved")) or "  ·  Empty"), 14)
+      label(x + 16, rowY + 30, w - 280, 18, snap and "Auto-applies saved default dyes on equip" or "Wear any outfit and click Save to store it here", 12, "secondary")
+      button(right - 252, rowY + 11, 78, "Save", function()
+        local _, msg = captureLoadoutSlot(key, suit and suit.name or key)
+        show(msg); redraw()
+      end, { background = ink("border") })
+      button(right - 166, rowY + 11, 82, "Equip", function()
+        local _, msg = applyLoadoutSlot(key, sandbox)
+        show(msg); redraw()
+      end, { disabled = not snap, selected = snap ~= nil })
+      button(right - 76, rowY + 11, 64, "Clear", function()
+        slotsData[key] = nil; saveLoadouts(); show("Cleared " .. key); redraw()
+      end, { disabled = not snap, textColor = ink("danger") })
+      rowY = rowY + 62
     end
     return
   end
