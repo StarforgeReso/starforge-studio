@@ -1026,18 +1026,38 @@ end
 local function enum(typeName, v) return System.Enum.ToObject(typeof(typeName), v) end
 
 local function loadFont(size)
-  local ok, font = pcall(function()
-    local m = tolua.getmethod(typeof('UnityEngine.Font'), 'CreateDynamicFontFromOSFont', typeof('System.String'), typeof('System.Int32'))
-    return m:Call("Arial", size)
-  end)
-  if ok and font then return font end
-  for _, name in ipairs({"LegacyRuntime.ttf", "Arial.ttf"}) do
-    ok, font = pcall(function()
+  local font
+  for _, name in ipairs({"Arial.ttf", "LegacyRuntime.ttf"}) do
+    local ok, f = pcall(function()
       local m = tolua.getmethod(typeof('UnityEngine.Resources'), 'GetBuiltinResource', typeof(System.Type), typeof('System.String'))
       return m:Call(typeof('UnityEngine.Font'), name)
     end)
-    if ok and font then return font end
+    if ok and f then font = f; break end
   end
+  if not font then
+    local ok, f = pcall(function()
+      local m = tolua.getmethod(typeof('UnityEngine.Font'), 'CreateDynamicFontFromOSFont', typeof('System.String'), typeof('System.Int32'))
+      return m:Call("Arial", size)
+    end)
+    if ok and f then font = f end
+  end
+  if font then
+    -- Pre-warm printable ASCII glyphs across common Poser HUD sizes & bold so the atlas is sized upfront
+    pcall(function()
+      local req = tolua.getmethod(typeof('UnityEngine.Font'), 'RequestCharactersInTexture', typeof('System.String'), typeof('System.Int32'), typeof('UnityEngine.FontStyle'))
+      if req then
+        local chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+        local base = tonumber(size) or 17
+        for _, sz in ipairs({base - 5, base - 3, base - 2, base - 1, base, base + 1}) do
+          if sz >= 8 then
+            pcall(req.Call, req, font, chars, sz, enum('UnityEngine.FontStyle', 0))
+            pcall(req.Call, req, font, chars, sz, enum('UnityEngine.FontStyle', 1))
+          end
+        end
+      end
+    end)
+  end
+  return font
 end
 
 local Hud = {}
@@ -1221,8 +1241,29 @@ local function showSegment(seg, v)
   if v ~= seg.visible then seg.go:SetActive(v); seg.visible = v end
 end
 
+function Hud:RefreshText(rootGo)
+  local target = rootGo or self.root
+  if not (self.ok and target) then return end
+  pcall(function()
+    local arr = target:GetComponentsInChildren(typeof('UnityEngine.UI.Text'), false)
+    if not arr then return end
+    local mChanged = tolua.getmethod(typeof('UnityEngine.UI.Text'), 'FontTextureChanged')
+    local mDirty = tolua.getmethod(typeof('UnityEngine.UI.Graphic'), 'SetAllDirty')
+    for k = 0, arr.Length - 1 do
+      local t = arr[k]
+      if t then
+        if mChanged then pcall(mChanged.Call, mChanged, t) end
+        if mDirty then pcall(mDirty.Call, mDirty, t) end
+      end
+    end
+  end)
+end
+
 function Hud:SetVisible(v)
-  if self.ok then self.root:SetActive(v) end
+  if self.ok then
+    self.root:SetActive(v)
+    if v then self:RefreshText(self.root) end
+  end
 end
 
 function Hud:SetText(s)
@@ -1254,7 +1295,7 @@ function Hud:WatchFont()
   end
   local ok, n = pcall(function()
     local tex = W.tex:Get(W.material:Get(self.font, nil), nil)
-    return tostring(tex) .. "#" .. tostring(W.count:Get(tex, nil))
+    return tostring(tex) .. "#" .. tostring(W.count:Get(tex, nil)) .. "#" .. tostring(tex.width) .. "x" .. tostring(tex.height)
   end)
   if not ok then return end
   if W.last == nil then W.last = n; return end
@@ -1262,7 +1303,11 @@ function Hud:WatchFont()
   W.last = n
   local okr, err = pcall(function()
     local arr = self.root:GetComponentsInChildren(typeof('UnityEngine.UI.Text'), true)
-    for k = 0, arr.Length - 1 do pcall(function() W.redraw:Call(arr[k]) end) end
+    local mDirty = tolua.getmethod(typeof('UnityEngine.UI.Graphic'), 'SetAllDirty')
+    for k = 0, arr.Length - 1 do
+      pcall(function() W.redraw:Call(arr[k]) end)
+      if mDirty then pcall(mDirty.Call, mDirty, arr[k]) end
+    end
     W.redraws = (W.redraws or 0) + 1
   end)
   if not okr and not W.warned then W.warned = true; plog.log("HUD: can't redraw text: %s", tostring(err)) end
@@ -4563,7 +4608,7 @@ function Poser:UpdateTimelinePanel(mp)
   local P = hud.tlPanel
   if not P then return end
   local show = self.showTimeline == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local inside, hw, hcell = self:TlPanelAt(mp)
   if inside then self.panelHover = true end
@@ -5683,7 +5728,7 @@ function Poser:UpdateActionPanel(mp)
   -- swallowing key presses out of sight)
   if self.actPick and not (self.showTimeline == true and self.showTracks == true) then self.actPick = nil end
   local show = self.actPick ~= nil
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local inside, _, hcell = self:ActPanelAt(mp)
   if inside then self.panelHover = true end
@@ -5727,7 +5772,7 @@ function Poser:UpdateTracksPanel(mp)
   local P = hud.trPanel
   if not P then return end
   local show = self.showTimeline == true and self.showTracks == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local inside, hw, hcell = self:TrPanelAt(mp)
   if inside then self.panelHover = true end
@@ -6593,7 +6638,7 @@ function Poser:UpdateGraphPanel(mp)
     cellPaint(tlP.autoCell, (self.tl and self.tl.autoKey) and "on" or "off")
   end
   local show = self.showTimeline == true and self.showGraph == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   -- above the timeline, and above the curve panel when it's open
   local cvP = hud.cvPanel
@@ -6753,7 +6798,7 @@ function Poser:UpdateCurvePanel(mp)
   local P = hud.cvPanel
   if not P then return end
   local show = self.showTimeline == true and self.showCurves == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local inside, hw, hcell = self:CvPanelAt(mp)
   if inside then self.panelHover = true end
@@ -7501,7 +7546,7 @@ function Poser:UpdateFacePanel(mp)
   if not P then return end
   local st = self.current
   local show = self.showFace == true and st ~= nil and st.ready == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local face = self:FaceFor(st)
   local ox, oy = self:FacePanelOrigin()
@@ -7747,7 +7792,7 @@ function Poser:UpdateBonePanel(mp)
   if not P then return end
   local st = self.current
   local show = self.showMarkers and self.showBones ~= false and st ~= nil and st.ready == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local ox, oy = self:BonePanelOrigin()
   if P.ox ~= ox or P.oy ~= oy then
@@ -8213,7 +8258,7 @@ function Poser:UpdateFxPanel(mp)
   local P = hud.fxPanel
   if not P then return end
   local show = self.showFx and self.fx ~= nil and self.fx.ready
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   self.fxTab = self.fxTab or FXT.tabs[1]
   for name, page in pairs(P.tabs) do
@@ -8809,7 +8854,7 @@ function Poser:UpdateFurniturePanel(mp)
   local P = hud.furnPanel
   if not P then return end
   local show = self.showFurniture == true
-  if show ~= P.visible then P.root:SetActive(show); P.visible = show end
+  if show ~= P.visible then P.root:SetActive(show); P.visible = show; if show then hud:RefreshText(P.root) end end
   if not show then return end
   local inside, hw, hcell = self:FurnPanelAt(mp)
   if inside then self.panelHover = true end
