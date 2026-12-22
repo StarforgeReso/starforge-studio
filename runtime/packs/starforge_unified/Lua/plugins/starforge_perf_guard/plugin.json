@@ -1,10 +1,10 @@
 {
   "id": "starforge_perf_guard",
   "name": "FPS Presets, Memory & Clock Guard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "StarForge",
   "category": "qol",
-  "description": "1-click 200+ FPS preset switcher (Low MaxFPS / Medium / High DLSS / Max Photo) powered by StarForge's 43-pass strip engine, non-conflicting high-watermark Lua GC safety guard, Unity clock/timeScale & maxDeltaTime fix, 1-click memory purge, and Stuck Key (Q/F) recovery.",
+  "description": "Opt-in 1-click FPS preset switcher (Stock / Low 200+ MaxFPS / Medium / High DLSS / Max Photo) that leaves your in-game graphics untouched until selected, plus non-conflicting high-watermark Lua GC safety guard, Unity clock/timeScale & maxDeltaTime fix, 1-click memory purge, and Stuck Key (Q/F) recovery.",
   "tags": [
     "performance",
     "fps",

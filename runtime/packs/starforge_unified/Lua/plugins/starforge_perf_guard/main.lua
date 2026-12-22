@@ -1,12 +1,13 @@
--- StarForge FPS Presets, Memory & Clock Guard v1.1.0 (`starforge_perf_guard`)
+-- StarForge FPS Presets, Memory & Clock Guard v1.2.0 (`starforge_perf_guard`)
 -- 100% Pure Lua + Managed Reflection performance hub for Global BPSR:
---   1. 1-Click FPS Preset Switcher (Low 200+ Max FPS / Medium / High DLSS / Max Photo)
+--   1. Opt-In 1-Click FPS Preset Switcher (Stock / Low 200+ Max FPS / Medium / High DLSS / Max Photo)
 --      wired directly into `ext.ui.fps_overlay` (`pacing4-maxfps`, 43 stripped heavy passes on Low).
+--      Leaves users' stock in-game graphics, VSync & FPS cap untouched until they opt in.
 --   2. Zero-Conflict High-Watermark Lua GC Guard: preserves Codex's tuned Lua GC (`110 / 240`)
 --      and only steps when Lua heap genuinely spikes past threshold (default 300 MB; normal BPSR
 --      heap is ~170-250 MB so it has ZERO idle overhead!).
 --   3. Live Clock & TimeScale Guard: clamps `UnityEngine.Time.maximumDeltaTime` to 0.05s and
---      repairs stuck `Time.timeScale` or unexpected frame caps.
+--      repairs stuck `Time.timeScale` without overriding user FPS caps unless explicitly requested.
 --   4. 1-Click Manual Memory Purge + 12-Source Stuck Input (`Q` / `F`) Recovery.
 
 local Plugin = {}
@@ -40,21 +41,34 @@ local function applyFpsTier(tierId, label)
     return false, S.lastNote
   end
   local ok, res = pcall(ov.ApplyTier, tierId)
-  if not ok then
+  if not ok or res == false then
     S.lastNote = "Tier error: " .. tostring(res)
     return false, S.lastNote
   end
-  -- Also persist default_tier so F4 reloads stay on the chosen preset
-  if type(ov.SetConfig) == "function" then
-    pcall(ov.SetConfig, { default_tier = tierId, adaptive_presets = true, native_uncap = true })
-  end
-  if tierId == "low" then
-    pcall(function()
-      if UnityEngine and UnityEngine.Application then UnityEngine.Application.targetFrameRate = 300 end
-      if UnityEngine and UnityEngine.QualitySettings then UnityEngine.QualitySettings.vSyncCount = 0 end
-    end)
-  end
   S.lastNote = "Applied " .. label
+  return true, S.lastNote
+end
+
+local function restoreStockGraphics()
+  local ov = getFpsOverlay()
+  if not ov then
+    S.lastNote = "FPS overlay module unavailable"
+    return false, S.lastNote
+  end
+  local ok, res
+  if type(ov.DisablePresets) == "function" then
+    ok, res = pcall(ov.DisablePresets)
+  elseif type(ov.SetConfig) == "function" then
+    ok, res = pcall(ov.SetConfig, { adaptive_presets = false, native_uncap = false })
+  else
+    S.lastNote = "Restore API unavailable"
+    return false, S.lastNote
+  end
+  if not ok or res == false then
+    S.lastNote = "Restore error: " .. tostring(res)
+    return false, S.lastNote
+  end
+  S.lastNote = "Restored Stock In-Game Graphics (Presets OFF)"
   return true, S.lastNote
 end
 
@@ -278,7 +292,12 @@ function Plugin.OnLoad(a)
     end
   end)
 
-  -- 1-Click FPS Tier Switcher Actions right in F1!
+  -- Opt-In 1-Click FPS Tier Switcher Actions right in F1!
+  api.RegisterAction("Restore Stock In-Game Graphics (Turn Presets OFF)", function()
+    local _, msg = restoreStockGraphics()
+    return msg
+  end, "perf_guard.tier_off")
+
   api.RegisterAction("Apply MAX FPS (Low · 200+ FPS · Heavy Passes OFF)", function()
     local _, msg = applyFpsTier("low", "MAX FPS (Low · 43 Passes OFF · 300 Cap)")
     return msg
@@ -315,7 +334,7 @@ function Plugin.OnLoad(a)
   end, "perf_guard.fix_input")
 
   api.SetStatusProvider(function()
-    local tierTag = "AUTO"
+    local tierTag = "STOCK"
     local fpsVal = 0
     local ov = getFpsOverlay()
     if ov then
@@ -330,7 +349,7 @@ function Plugin.OnLoad(a)
       tierTag, fpsVal, S.luaMb, S.timeScale, S.lastNote)
   end)
 
-  api.Log("FPS Presets, Memory & Clock Guard v1.1.0 loaded")
+  api.Log("FPS Presets, Memory & Clock Guard v1.2.0 loaded (opt-in presets)")
 end
 
 function Plugin.OnUnload() end

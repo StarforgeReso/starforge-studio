@@ -994,9 +994,11 @@ def api_fps_overlay_get():
         "show_frametime": True,
         "show_1pct_low": True,
         "opacity": 0.86,
-        "native_uncap": True,
-        "target_fps": 230,
-        "enforce_optimal_runtime": True,
+        "native_uncap": False,
+        "target_fps": 300,
+        "adaptive_presets": False,
+        "default_tier": "low",
+        "enforce_optimal_runtime": False,
     }
     for p in _fps_overlay_cfg_paths():
         if p.exists():
@@ -1031,6 +1033,8 @@ class FpsOverlayConfigReq(BaseModel):
     opacity: float = 0.86
     native_uncap: Optional[bool] = None
     target_fps: Optional[int] = None
+    adaptive_presets: Optional[bool] = None
+    default_tier: Optional[str] = None
     enforce_optimal_runtime: Optional[bool] = None
 
 
@@ -1038,15 +1042,20 @@ class FpsOverlayConfigReq(BaseModel):
 def api_fps_overlay_set(req: FpsOverlayConfigReq):
     existing = api_fps_overlay_get()["config"]
     pos = req.position if req.position in ("top_left", "top_right", "bottom_left", "bottom_right") else "top_right"
+    tier = (req.default_tier if req.default_tier is not None else existing.get("default_tier", "low"))
+    if tier not in ("low", "medium", "high", "max"):
+        tier = "low"
     cfg = {
         "enabled": bool(req.enabled),
         "position": pos,
         "show_frametime": bool(req.show_frametime),
         "show_1pct_low": bool(req.show_1pct_low),
         "opacity": max(0.25, min(0.98, float(req.opacity))),
-        "native_uncap": bool(existing.get("native_uncap", True)) if req.native_uncap is None else bool(req.native_uncap),
-        "target_fps": int(existing.get("target_fps", 230)) if req.target_fps is None else int(req.target_fps),
-        "enforce_optimal_runtime": bool(existing.get("enforce_optimal_runtime", True)) if req.enforce_optimal_runtime is None else bool(req.enforce_optimal_runtime),
+        "native_uncap": bool(existing.get("native_uncap", False)) if req.native_uncap is None else bool(req.native_uncap),
+        "target_fps": int(existing.get("target_fps", 300)) if req.target_fps is None else int(req.target_fps),
+        "adaptive_presets": bool(existing.get("adaptive_presets", False)) if req.adaptive_presets is None else bool(req.adaptive_presets),
+        "default_tier": tier,
+        "enforce_optimal_runtime": bool(existing.get("enforce_optimal_runtime", False)) if req.enforce_optimal_runtime is None else bool(req.enforce_optimal_runtime),
     }
     raw = json.dumps(cfg, indent=2)
     for p in _fps_overlay_cfg_paths():

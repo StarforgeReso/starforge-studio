@@ -46,16 +46,29 @@ function M.Render(ctx)
   local fg,muted,gold = ink("text"),ink("secondary"),ink("accent")
   local cards = snapshot(ctx)
   text(root,x,top,w,32,"Home",22,fg)
-  text(root,x,top+48,w,18,"GRAPHICS PRESET",11,muted)
-  local step = (w+8)/4
-  for i,label in ipairs({"Low","Medium","High","Max"}) do
-    local id = label:lower()
+  text(root,x,top+48,w,18,"GRAPHICS PRESET (OPT-IN)",11,muted)
+  local tiers = {
+    {id="custom", label="Stock"},
+    {id="low",    label="Low"},
+    {id="medium", label="Medium"},
+    {id="high",   label="High"},
+    {id="max",    label="Max"},
+  }
+  local step = (w+8)/#tiers
+  local activeTier = ctx.header.tier or "custom"
+  for i,item in ipairs(tiers) do
     local offset = math.floor((i-1)*step)
-    button(root,x+offset,top+74,math.floor(i*step)-offset-8,38,label,function()
-      local ok,why = require("ext.ui.fps_overlay").ApplyTier(id)
-      ctx.show(ok==false and tostring(why or "Preset unavailable") or "Graphics · "..label)
+    button(root,x+offset,top+74,math.floor(i*step)-offset-8,38,item.label,function()
+      local ov = require("ext.ui.fps_overlay")
+      if item.id == "custom" then
+        local ok,why = ov.DisablePresets()
+        ctx.show(ok==false and tostring(why or "Restore failed") or "Graphics · Stock (Game Defaults)")
+      else
+        local ok,why = ov.ApplyTier(item.id)
+        ctx.show(ok==false and tostring(why or "Preset unavailable") or "Graphics · "..item.label)
+      end
       ctx.render()
-    end,{size=14,selected=ctx.header.tier==id})
+    end,{size=14,selected=(activeTier==item.id)})
   end
 
   text(root,x,top+138,w,18,"QUICK ACCESS",11,muted)

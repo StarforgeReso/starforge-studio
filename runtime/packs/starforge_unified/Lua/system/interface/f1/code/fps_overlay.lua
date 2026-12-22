@@ -16,18 +16,109 @@ local DEFAULT_CFG = {
   show_frametime = true,
   show_1pct_low = true,
   opacity = 0.86,
-  native_uncap = true,            -- Enforces EnableVSync=false + Application.targetFrameRate
-  target_fps = 300,               -- Low cap. -1 removes the limit.
-  adaptive_presets = true,        -- Follow the native graphics menu
-  default_tier = "low",           -- Applied on startup/reload when BPSR reports ECustom (e.g. after Low customizations); native Med/High/Max switches still take over immediately
+  native_uncap = false,           -- Opt-in only: leave user's VSync / FPS cap untouched until enabled
+  target_fps = 300,               -- Used when native_uncap=true or a tier preset is opted into (-1 removes limit)
+  adaptive_presets = false,       -- Opt-in only: NEVER override user's stock in-game graphics settings by default
+  default_tier = "low",           -- Default tier once adaptive_presets is opted into (low | medium | high | max)
   enforce_optimal_runtime = false,-- Legacy flag (handled per-tier by adaptive_presets)
 }
-local BUILD = "pacing3"
+local BUILD = "pacing4-maxfps"
 local readCurrentQualitySnapshot, startBeatProfile, startUnityProfile, runBurstDiag
 local applyTierProfile, restoreAll
 
--- The renderer chooses its own passes. Never cap crowd sizes, suppress effects,
--- reduce skin influences or disable outlines to reach a target frame rate.
+-- Heavy ZRenderPipeline passes disabled on Low (reversibly restored on Med/High/Max/Custom/teardown)
+local HEAVY_FPS_STRIP_PASSES = {
+  ScreenSpaceGlobalIllumination = true,
+  SSRPass = true,
+  SsaoPass = true,
+  PlanarReflectionsRender = true,
+  VolumeFog = true,
+  VolumeLightRenderingPass = true,
+  VolumeLightShadowPass = true,
+  VolumetricShadowRenderPass = true,
+  LightScatteringRenderPass = true,
+  AdvancedBloomRender = true,
+  BloomLensFlareRender = true,
+  LensFlareRender = true,
+  UEBloomRenderPass = true,
+  Diffusion = true,
+  MotionBlurRender = true,
+  UnityDepthOfFieldPass = true,
+  VignetteRender = true,
+  EffectLight = true,
+  ClusterLightDebug = true,
+  VegetationPreZ = true,
+  VegetationDraw = true,
+  VegetationCull = true,
+  SnnRender = true,
+  PostFogPass = true,
+  RadialBlurPass = true,
+  FlickerRender = true,
+  ShadowCast = true,
+  ShadowCharacterPass = true,
+  ShadowASM = true,
+  ShadowAdditionalPass = true,
+  ShadowOffset = true,
+  GrassOffsetRenderPass = true,
+  ScanLineRender = true,
+  FSR3CameraMatrixPass = true,
+  TaaCameraMatrix = true,
+  DLSSRenderPass = true,
+  DLSSCameraMatrixPass = true,
+  ImposterBakePassEditor = true,
+  PhotoPass = true,
+  ZHideAndSeekPass = true,
+  CrossSectionPass = true,
+  HomeOutlinePass = true,
+  HomeOutlineCompositePass = true,
+}
+
+local MEDIUM_STOCK_DISABLE_PASSES = {
+  ScreenSpaceGlobalIllumination = true,
+  SSRPass = true,
+  PlanarReflectionsRender = true,
+  VolumeLightRenderingPass = true,
+  VolumeLightShadowPass = true,
+  VolumetricShadowRenderPass = true,
+  LightScatteringRenderPass = true,
+  MotionBlurRender = true,
+  UnityDepthOfFieldPass = true,
+  SnnRender = true,
+}
+
+local HIGH_DLSS_DISABLE_PASSES = {
+  MotionBlurRender = true,
+  UnityDepthOfFieldPass = true,
+  FlickerRender = true,
+  RadialBlurPass = true,
+}
+
+local MAX_PHOTO_DISABLE_PASSES = {
+  MotionBlurRender = true,
+}
+
+-- Core gameplay/telegraph/character/UI passes that MUST ALWAYS remain enabled
+local ALWAYS_KEEP_ON_PASSES = {
+  CopyDepth = true,
+  SceneDecal = true,
+  GenSceneMaskPass = true,
+  DrawSceneMask = true,
+  CopyColorAfterTransparentPass = true,
+  CopyColorAfterTransparentPassScene = true,
+  DepthStencilOnlyAfterLighting = true,
+  Transparent = true,
+  Opaque = true,
+  Character = true,
+  Weapon = true,
+  DrawUI = true,
+  HudRenderPass = true,
+  DrawUISceneView = true,
+  ModelSnapshotRenderPass = true,
+  CaptureScreen = true,
+  ColorGradingRender = true,
+  MultiLight = true,
+}
+
 -- 4-Tier Adaptive Quality Profile Definitions
 local TIER_PROFILES = {
   low = {
@@ -37,11 +128,23 @@ local TIER_PROFILES = {
     label = "Low",
     gradeEnum = "ELow",
     targetFps = 300,
-    aniso = "Enable",
+    aniso = "Disable",
+    disablePasses = HEAVY_FPS_STRIP_PASSES,
+    physics = {
+      defaultSolverIterations = 2,
+      reuseCollisionCallbacks = true,
+    },
     unityQuality = {
       realtimeReflectionProbes = false,
       shadowDistance = 0.0,
       shadows = "Disable",
+      skinWeights = "TwoBones",
+      pixelLightCount = 0,
+      enableLODCrossFade = false,
+      particleRaycastBudget = 0,
+      softParticles = false,
+      softVegetation = false,
+      asyncUploadTimeSlice = 2,
     },
     quality = {
       SrpBatchSwitch = true,
@@ -50,7 +153,9 @@ local TIER_PROFILES = {
       ShadowGrade = "ENone",
       CSMShadowDistance = 0,
       TextureQuality = "EHigh",
-      LodBias = 1.0,
+      LodBias = 0.45,
+      CharLimit = 5,
+      EnableOutline = false,
       EnableAA = false,
       EnableBloom = false,
       EnableBloomLensflare = false,
@@ -68,10 +173,19 @@ local TIER_PROFILES = {
     gradeEnum = "EMiddle",
     targetFps = 230,
     aniso = "Enable",
+    disablePasses = MEDIUM_STOCK_DISABLE_PASSES,
+    physics = {
+      defaultSolverIterations = 4,
+    },
     unityQuality = {
       realtimeReflectionProbes = false,
       shadowDistance = 40.0,
       shadows = "All",
+      skinWeights = "FourBones",
+      pixelLightCount = 4,
+      enableLODCrossFade = true,
+      particleRaycastBudget = 64,
+      softParticles = true,
     },
     quality = {
       SrpBatchSwitch = true,
@@ -81,6 +195,8 @@ local TIER_PROFILES = {
       CSMShadowDistance = 40,
       TextureQuality = "EHigh",
       LodBias = 1.50,
+      CharLimit = 20,
+      EnableOutline = true,
       EnableAA = true,
       EnableBloom = true,
       EnableBloomLensflare = false,
@@ -98,10 +214,19 @@ local TIER_PROFILES = {
     gradeEnum = "EHigh",
     targetFps = 230,
     aniso = "ForceEnable",
+    disablePasses = HIGH_DLSS_DISABLE_PASSES,
+    physics = {
+      defaultSolverIterations = 4,
+    },
     unityQuality = {
       realtimeReflectionProbes = true,
       shadowDistance = 75.0,
       shadows = "All",
+      skinWeights = "FourBones",
+      pixelLightCount = 6,
+      enableLODCrossFade = true,
+      particleRaycastBudget = 256,
+      softParticles = true,
     },
     quality = {
       SrpBatchSwitch = true,
@@ -111,6 +236,8 @@ local TIER_PROFILES = {
       CSMShadowDistance = 75,
       TextureQuality = "EVeryHigh",
       LodBias = 2.00,
+      CharLimit = 35,
+      EnableOutline = true,
       EnableAA = true,
       EnableBloom = true,
       EnableBloomLensflare = false,
@@ -128,10 +255,19 @@ local TIER_PROFILES = {
     gradeEnum = "EVeryHigh",
     targetFps = 230,
     aniso = "ForceEnable",
+    disablePasses = MAX_PHOTO_DISABLE_PASSES,
+    physics = {
+      defaultSolverIterations = 4,
+    },
     unityQuality = {
       realtimeReflectionProbes = true,
       shadowDistance = 160.0,
       shadows = "All",
+      skinWeights = "FourBones",
+      pixelLightCount = 8,
+      enableLODCrossFade = true,
+      particleRaycastBudget = 1024,
+      softParticles = true,
     },
     quality = {
       SrpBatchSwitch = true,
@@ -141,6 +277,8 @@ local TIER_PROFILES = {
       CSMShadowDistance = 160,
       TextureQuality = "EVeryHigh",
       LodBias = 3.00,
+      CharLimit = 60,
+      EnableOutline = true,
       EnableAA = true,
       EnableBloom = true,
       EnableBloomLensflare = true,
@@ -601,14 +739,158 @@ end
 -- properties (including shadow distance and vSync) as a side effect.
 local pandaKeys = {
   "SrpBatchSwitch", "ShadowGrade", "CSMShadowDistance", "LodBias", "TextureQuality",
-  "EnableAA", "UpScaleGrade", "RenderScale", "EnableOutline", "EnableBloom",
+  "CharLimit", "EnableAA", "UpScaleGrade", "RenderScale", "EnableOutline", "EnableBloom",
   "EnableBloomLensflare", "EnableMotionBlur", "EnableSsr", "EnableVolumeFog",
   "EnableLightScattering", "ApplySharpness", "EnableVSync",
 }
 local unityKeys = {
   "shadows", "shadowDistance", "realtimeReflectionProbes",
   "lodBias", "anisotropicFiltering", "skinWeights", "vSyncCount",
+  "pixelLightCount", "enableLODCrossFade", "particleRaycastBudget",
+  "softParticles", "softVegetation", "asyncUploadTimeSlice",
 }
+local physicsKeys = {
+  "defaultSolverIterations", "reuseCollisionCallbacks",
+}
+
+local cachedPhys = nil
+local function getPhysReflect()
+  if cachedPhys ~= nil then return cachedPhys end
+  local info = { ready = false, props = {} }
+  pcall(function()
+    pcall(require, "tolua.reflection")
+    pcall(tolua.loadassembly, "UnityEngine.PhysicsModule")
+    local tPhys = typeof("UnityEngine.Physics")
+    if tPhys then
+      info.tPhys = tPhys
+      info.ready = true
+    end
+  end)
+  if info.ready then cachedPhys = info end
+  return info
+end
+
+local function getPhysicsProp(propName)
+  local info = getPhysReflect()
+  if not info or not info.ready then return nil end
+  local ok, res = pcall(function()
+    local prop = info.props[propName]
+    if prop == nil then
+      prop = tolua.getproperty(info.tPhys, propName)
+      info.props[propName] = prop or false
+    end
+    if not prop then return nil end
+    return prop:Get(nil, nil)
+  end)
+  if ok then return res end
+end
+
+local function setPhysicsProp(propName, val)
+  local info = getPhysReflect()
+  if not info or not info.ready then return false, "Physics type nil" end
+  local ok, err = pcall(function()
+    local prop = info.props[propName]
+    if prop == nil then
+      prop = tolua.getproperty(info.tPhys, propName)
+      info.props[propName] = prop or false
+    end
+    if not prop then error("no phys prop " .. propName) end
+    prop:Set(nil, val, nil)
+  end)
+  return ok, err
+end
+
+local function applyRenderPassesForTier(owner, disableMap)
+  local report = { found = 0, toggled = 0, disabled = 0, enabled = 0, method = "none" }
+  local okRun, errRun = pcall(function()
+    local ref = getPassReflect()
+    if not ref or not ref.ready or not ref.tPass then
+      report.method = "reflect_unready"
+      report.errs = ref and ref.errs or {}
+      return
+    end
+    local objs = nil
+    if ref.mFindAll then
+      objs = ref.mFindAll:Call(ref.tPass)
+    elseif UnityEngine and UnityEngine.Resources then
+      objs = UnityEngine.Resources.FindObjectsOfTypeAll(ref.tPass)
+    end
+    if not objs then
+      report.method = "find_nil"
+      return
+    end
+    report.found = objs.Length
+    local lf = ref.lfRuntimeActive or ref.lfActive
+    local lfName = ref.lfRuntimeActive and "m_RuntimeActive" or "m_Active"
+    if not owner.savedPasses then owner.savedPasses = {} end
+    for i = 0, objs.Length - 1 do
+      local passObj = objs[i]
+      if passObj then
+        local nm = ""
+        pcall(function() nm = tostring(passObj.name or "") end)
+        if nm ~= "" and (HEAVY_FPS_STRIP_PASSES[nm] or ALWAYS_KEEP_ON_PASSES[nm]) then
+          if owner.savedPasses[nm] == nil and lf then
+            local okGet, origVal = pcall(function() return lf:Get(passObj) end)
+            if okGet and origVal ~= nil then owner.savedPasses[nm] = origVal end
+          end
+          local wantActive
+          if ALWAYS_KEEP_ON_PASSES[nm] then
+            wantActive = true
+          elseif disableMap and disableMap[nm] == true then
+            wantActive = false
+          else
+            local orig = owner.savedPasses[nm]
+            wantActive = (orig ~= nil) and orig or true
+          end
+          local okSet = false
+          if lf then
+            okSet = pcall(function() lf:Set(passObj, wantActive) end)
+            if okSet then report.method = lfName end
+          end
+          if not okSet and ref.mSetActive then
+            okSet = pcall(function() ref.mSetActive:Call(passObj, wantActive) end)
+            if okSet then report.method = "SetActive" end
+          end
+          if okSet then
+            report.toggled = report.toggled + 1
+            if wantActive then report.enabled = report.enabled + 1 else report.disabled = report.disabled + 1 end
+          end
+        end
+      end
+    end
+  end)
+  if not okRun then report.err = tostring(errRun) end
+  return report
+end
+
+local function restoreRenderPasses(owner)
+  local saved = owner.savedPasses
+  if not saved or not next(saved) then return true end
+  pcall(function()
+    local ref = getPassReflect()
+    if not ref or not ref.ready or not ref.tPass then return end
+    local objs = ref.mFindAll and ref.mFindAll:Call(ref.tPass)
+      or (UnityEngine and UnityEngine.Resources and UnityEngine.Resources.FindObjectsOfTypeAll(ref.tPass))
+    if not objs then return end
+    local lf = ref.lfRuntimeActive or ref.lfActive
+    for i = 0, objs.Length - 1 do
+      local passObj = objs[i]
+      if passObj then
+        local nm = ""
+        pcall(function() nm = tostring(passObj.name or "") end)
+        if nm ~= "" and saved[nm] ~= nil then
+          local origVal = saved[nm]
+          local okSet = lf and pcall(function() lf:Set(passObj, origVal) end) or false
+          if not okSet and ref.mSetActive then
+            pcall(function() ref.mSetActive:Call(passObj, origVal) end)
+          end
+        end
+      end
+    end
+  end)
+  owner.savedPasses = nil
+  return true
+end
 
 local function qualitySettings()
   return Panda and Panda.Utility and Panda.Utility.Quality and Panda.Utility.Quality.QualityGradeSetting
@@ -617,6 +899,7 @@ end
 local function readSetting(entry)
   if entry.kind == "panda" then return qualitySettings()[entry.key] end
   if entry.kind == "unity" then return getUnityQualityProp(entry.key) end
+  if entry.kind == "physics" then return getPhysicsProp(entry.key) end
   return UnityEngine.Application.targetFrameRate
 end
 
@@ -626,6 +909,9 @@ local function writeSetting(entry, value)
     q[entry.key] = value
   elseif entry.kind == "unity" then
     local ok, why = setUnityQualityProp(entry.key, value)
+    assert(ok, why)
+  elseif entry.kind == "physics" then
+    local ok, why = setPhysicsProp(entry.key, value)
     assert(ok, why)
   else
     UnityEngine.Application.targetFrameRate = value
@@ -643,6 +929,7 @@ local function captureSettings(owner)
     entries = {}
     for _,k in ipairs(pandaKeys) do entries[#entries+1] = {kind="panda",key=k,name=k} end
     for _,k in ipairs(unityKeys) do entries[#entries+1] = {kind="unity",key=k,name="UQ."..k} end
+    for _,k in ipairs(physicsKeys) do entries[#entries+1] = {kind="physics",key=k,name="PHYS."..k} end
     entries[#entries+1] = {kind="app",key="targetFrameRate",name="targetFrameRate"}
     owner.settings = entries
     owner.originalGrade = readCurrentGradeName()
@@ -725,6 +1012,7 @@ restoreAll = function(owner)
   if owner.stopUnity then owner.stopUnity() end
   owner.capture = nil
   restoreGc(owner)
+  restoreRenderPasses(owner)
   local entries = owner.settings
   if not entries then return true end
   local failures = {}
@@ -798,17 +1086,22 @@ applyTierProfile = function(tierId, fromNativeSwitch)
   local wanted = {}
   for k,v in pairs(prof.quality) do wanted[k] = v end
   for k,v in pairs(prof.unityQuality) do wanted["UQ."..k] = v end
+  if type(prof.physics) == "table" then
+    for k,v in pairs(prof.physics) do wanted["PHYS."..k] = v end
+  end
   wanted["UQ.anisotropicFiltering"] = prof.aniso
   wanted["UQ.lodBias"] = prof.quality.LodBias
-  wanted.EnableOutline=true
-  local skin = tostring(getUnityQualityProp("skinWeights"))
-  if skin=="OneBone" or skin=="TwoBones" then wanted["UQ.skinWeights"]="FourBones" end
   if wanted.UpScaleGrade=="EDLSS" and owner.engine.dlss_supported~=true then
     wanted.UpScaleGrade="ENone"
     report.upscale_fallback="DLSS support unconfirmed"
   end
   setTarget(owner,wanted,prof)
   applySettings(owner,wanted,report)
+  pcall(function()
+    local q = qualitySettings()
+    if q and type(q.applyLodBias) == "function" then q.applyLodBias() end
+  end)
+  report.passes = applyRenderPassesForTier(owner, prof.disablePasses)
   local ok,why=pcall(tuneLua,owner)
   if not ok then report.errors.lua_gc=tostring(why) end
   if owner.luaGc then report.lua_gc={pause=110,stepmul=240} end
@@ -816,13 +1109,18 @@ applyTierProfile = function(tierId, fromNativeSwitch)
   owner.lastTierReport=report
   owner.lastObservedGrade=readCurrentGradeName()
   owner.cachedQualitySnap=readCurrentQualitySnapshot()
+  owner.engine=engineSnapshot()
   owner.pendingSceneReapply,owner.retryTier=nil,nil
   clearSamples(owner)
   return true,report
 end
 
 local function useCustom(owner)
-  owner.activeTier,owner.activeTierBadge,owner.activeTierLabel="custom","CUST","Custom"
+  if owner.cfg.adaptive_presets == false then
+    owner.activeTier,owner.activeTierBadge,owner.activeTierLabel="custom","STOCK","Stock"
+  else
+    owner.activeTier,owner.activeTierBadge,owner.activeTierLabel="custom","CUST","Custom"
+  end
   local wanted,report={},{tier="custom",applied={},errors={}}
   if owner.cfg.enforce_optimal_runtime then wanted.SrpBatchSwitch=true end
   setTarget(owner,wanted)
@@ -1856,9 +2154,45 @@ function M.GetActiveTier()
 end
 
 function M.ApplyTier(id)
-  local ok,report=applyTierProfile(id,false)
-  if ok then rawget(_G,KEY).manualTier=report.tier end
+  local tierId = tostring(id or ""):lower()
+  if not TIER_PROFILES[tierId] then return false, "unknown tier: " .. tostring(id) end
+  local owner = rawget(_G, KEY)
+  if not owner or not owner.active then return false, "overlay unavailable" end
+  -- Explicit user click opts into adaptive presets + native uncap and persists their chosen tier.
+  local cfg = loadConfig()
+  cfg.adaptive_presets = true
+  cfg.native_uncap = true
+  cfg.default_tier = tierId
+  local path = paths.Runtime(CFG_FILE)
+  if saveJson(path, cfg) then
+    owner.cfg = cfg
+    owner.cfgRaw = readFile(path)
+  else
+    owner.cfg.adaptive_presets = true
+    owner.cfg.native_uncap = true
+    owner.cfg.default_tier = tierId
+  end
+  local ok,report=applyTierProfile(tierId,false)
+  if ok then owner.manualTier=report.tier end
   return ok,report
+end
+
+function M.DisablePresets()
+  local owner = rawget(_G, KEY)
+  local cfg = loadConfig()
+  cfg.adaptive_presets = false
+  cfg.native_uncap = false
+  local path = paths.Runtime(CFG_FILE)
+  saveJson(path, cfg)
+  if not owner then return true, "Stock graphics defaults saved" end
+  local ok, err = restoreAll(owner)
+  if not ok then return false, err end
+  owner.manualTier = nil
+  owner.pendingSceneReapply, owner.retryTier = nil, nil
+  owner.cfg = cfg
+  owner.cfgRaw = readFile(path)
+  useCustom(owner)
+  return true, "Restored stock in-game graphics (presets OFF)"
 end
 function M.GetTierProfiles() return TIER_PROFILES end
 

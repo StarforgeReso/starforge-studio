@@ -9,9 +9,14 @@ A clean, open-source desktop companion and pure-Lua plugin studio for **Blue Pro
 ## Features
 
 - **Desktop Studio UI (`studio_app.py` + `web/index.html`)** — FastAPI localhost server with a clean dark UI and native chromeless window launch.
-- **Performance & Graphics Presets (`bpsr_fps_tools.py`, `bpsr_graphics_tools.py`)** — Frame-cap tuning, custom graphics quality presets, optional CPU priority / CCD1 affinity helper, and 1-click restore.
+- **Opt-In Performance & Graphics Presets (`bpsr_fps_tools.py`, `bpsr_graphics_tools.py`, `fps_overlay.lua`)** — By default, StarForge leaves your in-game graphics settings, VSync, and FPS cap completely untouched (`Stock`). Opt in anytime with 1-click presets (`Low 200+ Max FPS` with 43 stripped heavy render passes, `Medium`, `High DLSS`, `Max Photo`) right from the F1 menu or Studio, and revert to `Stock` in 1 click.
 - **Zero-Stutter In-Game FPS Overlay (`fps_overlay.lua`)** — Frame-time and 1%/0.1% low metrics tuned for minimal Lua heap allocation.
-- **Modular Pure-Lua Plugin Framework (`plugin_manager.py`, `plugin_host.lua`)** — 14 built-in reflection-only plugins (wardrobe loadouts, photo essentials, combat/target utilities, entity inspector, raid/dungeon helpers) with static Lua safety scanning and optional environment-configured remote hub sync.
+- **Modular Pure-Lua Plugin Framework (`plugin_manager.py`, `plugin_host.lua`)** — **17 built-in reflection-only plugins**, including:
+  - **FPS Presets, Memory & Clock Guard** (`starforge_perf_guard` v1.2.0) — Opt-in FPS presets + Stock restore, non-conflicting high-watermark Lua GC safety guard, live `maximumDeltaTime` / `timeScale` clock guard, and 12-source Stuck Key (`Q` / `F`) recovery.
+  - **Smart 5-Slot Module Auto-Locker** (`starforge_module_locker` v3.3.1) — Exact 5-slot `6/6/6` (Life Wave + DMG Stack) / `6/6/6/5` / `6/6/6/6` combo solver with native chunked bag locking (`world_proxy.LockItem`) and one-click trash unlocking.
+  - **Smart Tab Targeting & Focus Lock** (`starforge_smart_tab_target`) — Priority targeting (Boss/Elite/Max-HP) and lock-on focus tracking.
+  - **Camera UID Pull & Place Studio** (`starforge_camera_uid_studio`) — Clean UID actor spawning into Photo Mode with automatic despawn and input restoration on exit.
+  - **Dungeon Hub & Raid Manager** (`stellar_dungeon_hub`, `stellar_raid_manager`), **Wardrobe Loadouts & Auto-Default Dyes**, **Combat Meter**, **Cooldown Bar**, **Entity/Stat Inspectors**, **Target Lens**, and **Photo Essentials** — all with static Lua safety scanning and optional environment-configured remote hub sync.
 - **Pure-Lua Poser & Reflection Studio** — Camera/lighting/time-of-day/visibility controls (`features/reflection/`) and full pure-Lua character posing (`features/photography/poser_studio/`, credited to **mrarm**).
 - **MMD / VMD Dance & Emote Studio (`stellar_mmd_engine.py`, `stellar_vmd_cli/`)** — Retarget `.vmd` / `.vpd` animations from source with the included C# `.NET` CLI project.
 - **Custom HUD, Color Wheel & 3D Asset Studio** — Offline HUD PNG slotting, weapon/VFX HSV color presets, and `.glb`/`.obj` model conversion with backups.
