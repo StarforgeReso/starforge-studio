@@ -23,6 +23,14 @@ screenshots/
 .env
 *.local.json
 hub_config.json
+runtime/packs/*/Lua/mmd_camera_active.lua
+*.bpsrdance
+*.ecsblob
+*.vmd
+*.vpd
+*.fbx
+*.glb
+*.obj
 
 # Binaries & Third-Party Redistributables (never commit)
 *.exe

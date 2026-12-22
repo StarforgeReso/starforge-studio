@@ -5,9 +5,10 @@
 -- sharpness (0..1), lodBias (float)
 -- dump = write before/after to quality_tune_log.txt
 return {
-  enabled = true,
-  dump = true,
-  -- Smoother defaults: fewer crowd NPCs, fewer projectiles, no vsync.
+  -- Opt-in only: leave stock crowd limits & VSync untouched unless enabled by the user.
+  enabled = false,
+  dump = false,
+  -- Smoother defaults (used only when enabled = true):
   npcLimit = 8,
   bulletLimit = 16,
   enableVSync = false,
