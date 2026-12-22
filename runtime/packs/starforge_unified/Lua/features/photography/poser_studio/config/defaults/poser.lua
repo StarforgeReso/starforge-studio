@@ -5,8 +5,8 @@
 return {
   keys = {
     toggle       = "F6",           -- show/hide poser (Shift+toggle = release pose on current character)
-    save         = "F7",           -- save pose to file
-    load         = "F8",           -- load pose from file
+    save         = "F7",           -- save pose to file (Alt+F7 stays free for MMD camera loop)
+    load         = "F8",           -- load pose from file (Alt+F8 stays free for MMD camera pause)
 
     prevBone     = "LeftBracket",  -- [
     nextBone     = "RightBracket", -- ]
@@ -14,7 +14,7 @@ return {
     childBone    = "Period",       -- .
     siblingBone  = "Slash",        -- /
 
-    -- keyboard rotation of the selected bone (the mouse does the same by dragging)
+    -- Alt + I/K/J/L/U/O rotates the selected bone (Alt avoids in-game I/J/K/L/U/O menus)
     rotXPos      = "I",
     rotXNeg      = "K",
     rotYPos      = "L",
@@ -27,9 +27,9 @@ return {
     mirror       = "Backslash",    -- copy changes of the selected L_/R_ limb to the other side
     toggleMarkers= "Quote",        -- hide/show the joint points
     toggleIK     = "Equals",       -- hand/foot dragging: IK on/off
-    toggleGizmo  = "G",            -- show/hide rotation rings
-    undo         = "Z",            -- with Ctrl
-    duplicate    = "D",            -- with Ctrl: copy the selected spawned character / monster in its pose
+    toggleGizmo  = "G",            -- Alt+G: show/hide rotation rings (avoids in-game G)
+    undo         = "Z",            -- Ctrl+Z undo, Ctrl+Shift+Z redo
+    duplicate    = "D",            -- Ctrl+D: copy the selected spawned character / monster in its pose
     moveForward  = "W",            -- WASD: move the posed character (camera-relative), Shift = slow
     moveLeft     = "A",
     moveBack     = "S",
@@ -38,21 +38,24 @@ return {
     moveDown     = "Q",
     turnLeft     = "Z",            -- (Ctrl+Z is undo)
     turnRight    = "X",
-    toggleHelp   = "H",            -- show/hide the help text
-    toggleWeapon = "V",            -- hide/show the posed character's weapon
+    toggleHelp   = "F10",          -- F10: show/hide help overlay (avoids Photo Mode H = Hide UI)
+    toggleWeapon = "V",            -- Alt+V: hide/show the posed character's weapon
 
-    -- lights (also the "+ Light" button)
-    addLight     = "N",
+    -- lights (Alt + letter avoids in-game C/T/N menus)
+    addLight     = "N",            -- Alt+N
     deleteLight  = "Delete",
     lightBrighter= "PageUp",       -- Shift = range, Ctrl = spot cone
     lightDimmer  = "PageDown",
-    lightType    = "T",            -- point / spot
-    lightColor   = "C",
+    lightType    = "T",            -- Alt+T: point / spot
+    lightColor   = "C",            -- Alt+C: cycle color preset
 
-    toggleFx     = "Y",            -- lighting effects panel (also the Effects button)
-    toggleFurniture = "B",         -- furniture panel (also the Furniture button)
-    toggleTimeline = "M",          -- timeline / camera dolly panel (also the Timeline button)
-    record       = "F9",           -- start/stop recording your character (works outside photo mode too)
+    -- panels (Alt + letter avoids in-game B/M/Y/P/K menus)
+    toggleFx        = "Y",         -- Alt+Y: lighting effects panel
+    toggleFurniture = "B",         -- Alt+B: furniture panel
+    toggleTimeline  = "M",         -- Alt+M: timeline / camera dolly panel
+    togglePoses     = "P",         -- Alt+P: pose library panel
+    toggleChars     = "K",         -- Alt+K: spawn character / NPC panel
+    record          = "F9",        -- F9: start/stop recording (Alt+F9 stays free for MMD camera play)
   },
 
   moveSpeed = 1.5,        -- WASD / Q E, metres per second

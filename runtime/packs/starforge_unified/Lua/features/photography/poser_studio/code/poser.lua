@@ -61,10 +61,11 @@ local DEFAULT_KEYS = {
   prevBone = "LeftBracket", nextBone = "RightBracket", parentBone = "Comma", childBone = "Period", siblingBone = "Slash",
   rotXPos = "I", rotXNeg = "K", rotYPos = "L", rotYNeg = "J", rotZPos = "O", rotZNeg = "U",
   resetBone = "Backspace", toggleSpace = "Semicolon", mirror = "Backslash", toggleMarkers = "Quote",
-  toggleIK = "Equals", toggleGizmo = "G", undo = "Z", duplicate = "D", toggleHelp = "H", toggleWeapon = "V",
+  toggleIK = "Equals", toggleGizmo = "G", undo = "Z", duplicate = "D", toggleHelp = "F10", toggleWeapon = "V",
   moveForward = "W", moveBack = "S", moveLeft = "A", moveRight = "D", moveUp = "E", moveDown = "Q", turnLeft = "Z", turnRight = "X",
   addLight = "N", deleteLight = "Delete", lightBrighter = "PageUp", lightDimmer = "PageDown",
-  lightType = "T", lightColor = "C", toggleFx = "Y", toggleFurniture = "B", toggleTimeline = "M", record = "F9",
+  lightType = "T", lightColor = "C", toggleFx = "Y", toggleFurniture = "B", toggleTimeline = "M",
+  togglePoses = "P", toggleChars = "K", record = "F9",
 }
 cfg.keys = cfg.keys or {}
 local missingKeys = {}
@@ -5489,8 +5490,20 @@ end
 -- back the right panel's title bar. A panel that closes on a frame the poser
 -- took a key is opened again.
 function Poser:PoserKeyDown()
+  if self:UiTyping() then return nil end
+  local alt = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  local altOnly = {
+    toggleWeapon = true, toggleGizmo = true, toggleFx = true, toggleFurniture = true,
+    toggleTimeline = true, togglePoses = true, toggleChars = true,
+    addLight = true, lightType = true, lightColor = true,
+    rotXPos = true, rotXNeg = true, rotYPos = true, rotYNeg = true, rotZPos = true, rotZNeg = true,
+  }
   for action, code in pairs(K) do
-    if keyboard.GetKeyDown(code) then return cfg.keys[action] end
+    if keyboard.GetKeyDown(code) then
+      if (altOnly[action] and alt) or (not altOnly[action] and not alt) then
+        return cfg.keys[action]
+      end
+    end
   end
   if self.actPick or self.charTyping or Poser._prompt then
     for _, k in ipairs(PoserActions.KEYS) do
@@ -9779,7 +9792,8 @@ function Poser:ClickEmpty(mp)
 end
 
 function Poser:HandleLightKeys()
-  if down(K.addLight) then self:AddLight() end
+  local alt = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  if alt and not ctrl() and down(K.addLight) then self:AddLight() end
   local l = self.object
   if l and (l.isProp or l.isParticle) and down(K.deleteLight) then self:DeleteObject(l); return end
   if not (l and l.isLight) then return end
@@ -9794,11 +9808,11 @@ function Poser:HandleLightKeys()
     end
     changed = true
   end
-  if down(K.lightType) then
+  if alt and not ctrl() and down(K.lightType) then
     l.kind = (l.kind == "point") and "spot" or "point"
     changed = true
   end
-  if down(K.lightColor) then
+  if alt and not ctrl() and down(K.lightColor) then
     l:SetPreset(l.colorIndex % #LIGHT_COLORS + 1)
     changed = true
   end
@@ -9861,7 +9875,8 @@ end
 -- WASD: move the posed character along the ground, seen from the camera;
 -- Q/E down/up, Z/X turn. Shift = slow. Not with Ctrl (Ctrl+Z, Ctrl+D).
 function Poser:MoveKeys(st)
-  if ctrl() or not st:GetGoPos() then self.moving = false; return end
+  local alt = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  if ctrl() or alt or not st:GetGoPos() then self.moving = false; return end
   local f, r, u, t = 0, 0, 0, 0
   if K.moveForward and held(K.moveForward) then f = f + 1 end
   if K.moveBack and held(K.moveBack) then f = f - 1 end
@@ -9964,56 +9979,73 @@ function Poser:HandleInput()
     self:HandleMouse()
     return
   end
-  if down(K.nextBone) then self:StepCycle(1) end
-  if down(K.prevBone) then self:StepCycle(-1) end
-  if down(K.parentBone) then self:SelectParent() end
-  if down(K.childBone) then self:SelectChild() end
-  if down(K.siblingBone) then self:SelectSibling() end
-  if down(K.toggleSpace) then self.space = (self.space == "local") and "world" or "local" end
-  if down(K.toggleHelp) then self.showHelp = not self.showHelp end
-  if down(K.toggleWeapon) then self:ToggleWeapon() end
-  if down(K.toggleGizmo) then self.showGizmo = not self.showGizmo end
-  if down(K.toggleMarkers) then self.showMarkers = not self.showMarkers end
-  if down(K.toggleIK) then self.useIK = not self.useIK; self:Notify("Hand/foot IK " .. (self.useIK and "on" or "off")) end
-  if down(K.save) then self:SavePose() end
-  if down(K.load) then self:LoadPose() end
-  if down(K.toggleFx) then self:ToggleFx() end
-  if down(K.toggleFurniture) then self:ToggleFurniture() end
-  if down(K.toggleTimeline) then self.showTimeline = not self.showTimeline end
+  if self:UiTyping() then
+    -- typing in a game chat/input box: never fire keyboard shortcuts
+    self.moving = false
+    self.rotating = false
+    self:HandleMouse()
+    return
+  end
+  local alt = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  if not alt and not ctrl() then
+    if down(K.nextBone) then self:StepCycle(1) end
+    if down(K.prevBone) then self:StepCycle(-1) end
+    if down(K.parentBone) then self:SelectParent() end
+    if down(K.childBone) then self:SelectChild() end
+    if down(K.siblingBone) then self:SelectSibling() end
+    if down(K.toggleSpace) then self.space = (self.space == "local") and "world" or "local"; self:Notify("Axes: " .. (self.space == "local" and "BONE" or "WORLD")) end
+    if down(K.toggleHelp) then self.showHelp = not self.showHelp end
+    if down(K.toggleMarkers) then self.showMarkers = not self.showMarkers; self:Notify("Joint markers " .. (self.showMarkers and "shown" or "hidden")) end
+    if down(K.toggleIK) then self.useIK = not self.useIK; self:Notify("Hand/foot IK " .. (self.useIK and "on" or "off")) end
+    if down(K.save) then self:SavePose() end
+    if down(K.load) then self:LoadPose() end
+  end
+  -- Letter shortcuts use Alt+<Key> so they NEVER conflict with BPSR's in-game H/B/M/C/G/V/T/N/Y/P/K binds
+  if alt and not ctrl() then
+    if down(K.toggleWeapon) then self:ToggleWeapon() end
+    if down(K.toggleGizmo) then self.showGizmo = not self.showGizmo; self:Notify("Gizmo rings " .. (self.showGizmo and "shown" or "hidden")) end
+    if down(K.toggleFx) then self:ToggleFx() end
+    if down(K.toggleFurniture) then self:ToggleFurniture() end
+    if down(K.toggleTimeline) then self.showTimeline = not self.showTimeline end
+    if K.togglePoses and down(K.togglePoses) then self:TogglePoseLib() end
+    if K.toggleChars and down(K.toggleChars) then self:ToggleChars() end
+  end
   self:HandleMouse()
   self:HandleLightKeys()
 
-  if ctrl() and down(K.undo) then self:UndoAny(shift()) end
-  if ctrl() and K.duplicate and down(K.duplicate) then self:Duplicate() end
+  if ctrl() and not alt and down(K.undo) then self:UndoAny(shift()) end
+  if ctrl() and not alt and K.duplicate and down(K.duplicate) then self:Duplicate() end
   if not (st and st.ready) then return end
   if self:FreeCamMoves() then self.moving = false else self:MoveKeys(st) end
   local i = self.selected
 
-  if down(K.resetBone) and not ctrl() and self.object and self.object.isFace then
+  if not alt and down(K.resetBone) and not ctrl() and self.object and self.object.isFace then
     st:PushUndo()
     self.object:Reset()
     self:Notify(self.object.name .. " reset")
-  elseif down(K.resetBone) and (i or ctrl()) then
+  elseif not alt and down(K.resetBone) and (i or ctrl()) then
     st:PushUndo()
     if ctrl() then st:ResetAll(); self:Notify("Pose reset") else st:ResetBone(i) end
     self.poseChanged = true
   end
   if not i then self.rotating = false; return end  -- the rest works on the selected bone
-  if down(K.mirror) then
+  if not alt and not ctrl() and down(K.mirror) then
     st:PushUndo()
     self.poseChanged = true
     if st:MirrorFrom(i) then self:Notify("Mirrored " .. bones[i].name .. " to the other side")
     else self:Notify("Select a left/right bone to mirror") end
   end
 
-  -- keyboard rotation
+  -- Alt + I/K/J/L/U/O keyboard rotation (Alt prevents opening in-game I/J/K/L/U/O menus)
   local ax, ay, az = 0, 0, 0
-  if held(K.rotXPos) then ax = ax + 1 end
-  if held(K.rotXNeg) then ax = ax - 1 end
-  if held(K.rotYPos) then ay = ay + 1 end
-  if held(K.rotYNeg) then ay = ay - 1 end
-  if held(K.rotZPos) then az = az + 1 end
-  if held(K.rotZNeg) then az = az - 1 end
+  if alt then
+    if held(K.rotXPos) then ax = ax + 1 end
+    if held(K.rotXNeg) then ax = ax - 1 end
+    if held(K.rotYPos) then ay = ay + 1 end
+    if held(K.rotYNeg) then ay = ay - 1 end
+    if held(K.rotZPos) then az = az + 1 end
+    if held(K.rotZNeg) then az = az - 1 end
+  end
   local active = ax ~= 0 or ay ~= 0 or az ~= 0
   if active and not self.rotating then st:PushUndo() end  -- one undo step per key press
   self.rotating = active
@@ -10241,7 +10273,7 @@ function Poser:UpdateHud()
   if obj then
     add("Selected  <color=#ffd54a><b>" .. obj.name .. "</b></color>   " .. obj:Describe())
     if obj.isLight then
-      add(string.format("%s/%s brightness (Shift range%s)   %s point/spot   %s colour   %s delete",
+      add(string.format("%s/%s brightness (Shift range%s)   Alt+%s point/spot   Alt+%s colour   %s delete",
         keyLabel("lightBrighter"), keyLabel("lightDimmer"), obj.kind == "spot" and ", Ctrl cone" or "",
         keyLabel("lightType"), keyLabel("lightColor"), keyLabel("deleteLight")))
     end
@@ -10265,7 +10297,7 @@ function Poser:UpdateHud()
     add(string.format("<color=#9a9a9a><size=14>%s help</size></color>", keyLabel("toggleHelp")))
   else
   add("<color=#bbbbbb><size=14>" .. table.concat({
-    string.format("%s hide this help   %s hide/show the weapon", keyLabel("toggleHelp"), keyLabel("toggleWeapon")),
+    string.format("%s hide this help   Alt+%s hide/show weapon   Alt+%s poses   Alt+%s spawn", keyLabel("toggleHelp"), keyLabel("toggleWeapon"), keyLabel("togglePoses"), keyLabel("toggleChars")),
     "<b>Mouse</b>: drag a point to move that joint",
     "   <color=#9be29b>green</color> hand/foot points move the whole arm/leg   hip / root (feet) points move the body",
     "   Ctrl+drag rotate bone   Shift+drag twist bone",
@@ -10274,22 +10306,22 @@ function Poser:UpdateHud()
     "<b>Arrows</b> (root, hips, hands/feet): drag to move along an axis   Ctrl snap   Shift fine",
     string.format("%s %s bone   %s parent   %s child   %s sibling",
       keyLabel("prevBone"), keyLabel("nextBone"), keyLabel("parentBone"), keyLabel("childBone"), keyLabel("siblingBone")),
-    string.format("%s/%s %s/%s %s/%s rotate (Shift fine, Ctrl fast)   %s bone/world axes",
+    string.format("Alt+%s/%s %s/%s %s/%s rotate (Shift fine, Ctrl fast)   %s bone/world axes",
       keyLabel("rotXPos"), keyLabel("rotXNeg"), keyLabel("rotYNeg"), keyLabel("rotYPos"), keyLabel("rotZNeg"), keyLabel("rotZPos"), keyLabel("toggleSpace")),
     string.format("%s reset bone   Ctrl+%s reset all   Ctrl+%s undo (pose and timeline, Ctrl+Shift redo)   %s mirror limb   Ctrl+%s copy a spawned character",
       keyLabel("resetBone"), keyLabel("resetBone"), keyLabel("undo"), keyLabel("mirror"), keyLabel("duplicate")),
-    string.format("%s%s%s%s move the character   %s/%s down/up   %s/%s turn   Alt+click teleport   (Shift slow; also with the poser hidden)",
+    string.format("%s%s%s%s move character   %s/%s down/up   %s/%s turn   Alt+click teleport   ` FreeCam",
       keyLabel("moveForward"), keyLabel("moveLeft"), keyLabel("moveBack"), keyLabel("moveRight"),
       keyLabel("moveDown"), keyLabel("moveUp"), keyLabel("turnLeft"), keyLabel("turnRight")),
-    string.format("%s IK on/off   %s hide points   %s hide rings   %s save   %s load",
+    string.format("%s IK on/off   %s hide points   Alt+%s hide rings   %s save   %s load",
       keyLabel("toggleIK"), keyLabel("toggleMarkers"), keyLabel("toggleGizmo"), keyLabel("save"), keyLabel("load")),
-    string.format("%s or the + Light button: new light (drag its point / arrows)   <color=#7af0ff>♦</color> head/eyes look target",
+    string.format("Alt+%s or + Light button: new light (drag its point / arrows)   <color=#7af0ff>♦</color> head/eyes look target",
       keyLabel("addLight")),
-    string.format("%s or the Effects button: game GI / reflections / AO / character light", keyLabel("toggleFx")),
-    string.format("%s or the Furniture button: place homestead furniture (local only)   %s deletes the selected piece",
+    string.format("Alt+%s or Effects button: game GI / reflections / AO / character light", keyLabel("toggleFx")),
+    string.format("Alt+%s or Furniture button: place homestead furniture (local only)   %s deletes selected piece",
       keyLabel("toggleFurniture"), keyLabel("deleteLight")),
     "+ Particles button: bubbles, butterflies, fireworks... (drag <color=#ff9ae0>★</color> to move; sliders for size, speed, amount)",
-    string.format("%s record your character (also outside photo mode)   %s or the Timeline button: playback + camera dolly",
+    string.format("%s record your character (also outside photo mode)   Alt+%s or Timeline button: playback + camera dolly",
       keyLabel("record"), keyLabel("toggleTimeline")),
     "Bones button: pick a bone from a list, X/Y/Z sliders (Ctrl snaps 15°); drag its title bar to move it",
     "IK on: drag a knee/elbow to swing it (the foot/hand stays); Pin button holds the selected hand/foot in place (red square)",
@@ -10347,15 +10379,16 @@ function Poser:Update()
   self.frame = (self.frame or 0) + 1
   self:CheckCameraAfterDraw()
 
-  -- recording works anywhere, not just in photo mode
-  if down(K.record) then
+  -- recording works anywhere (guarded against Alt+F9 MMD camera & typing)
+  local altHeld = held(KeyCode.LeftAlt) or held(KeyCode.RightAlt)
+  if down(K.record) and not altHeld and not ctrl() and not self:UiTyping() then
     if self.bake then self:FinishActionBake("stopped") else self:ToggleRecording() end
   end
   self:TickActionBake()
   self:TickRecorder()
 
   if not cameraView() then
-    if down(K.toggle) then
+    if down(K.toggle) and not altHeld and not ctrl() and not self:UiTyping() then
       plog.log("toggle pressed outside photo mode")
       plog.tip("Poser works in photo mode")
     end
@@ -10363,7 +10396,7 @@ function Poser:Update()
     return
   end
 
-  if down(K.toggle) then
+  if down(K.toggle) and not altHeld and not ctrl() and not self:UiTyping() then
     plog.log("toggle pressed (enabled=%s, shift=%s)", tostring(self.enabled), tostring(shift()))
     if shift() then
       self:ReleaseCurrent()

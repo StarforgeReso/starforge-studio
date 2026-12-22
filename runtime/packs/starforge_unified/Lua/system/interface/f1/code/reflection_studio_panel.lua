@@ -98,13 +98,13 @@ function M.Render(ctx)
     text(root, x, cy, w, 18, "POSE TOOLS", 11, C_MUTED, left)
     cy = cy + 28
     local actions = {
-      { label = "Pose Library",    fn = function(p) p:TogglePoseLib() end },
-      { label = "Spawn Character", fn = function(p) p:ToggleChars() end },
-      { label = "Scene effects",  fn = function(p) p:ToggleFx() end },
-      { label = "Add Poser Light", fn = function(p) p:AddLight() end },
-      { label = "Furniture Props", fn = function(p) p:ToggleFurniture() end },
-      { label = "Particles",   fn = function(p) p:ToggleParticles() end },
-      { label = "Release Pose",    fn = function(p) p:ReleaseCurrent() end },
+      { label = "Pose Library",    closeF1 = true, fn = function(p) p:TogglePoseLib() end },
+      { label = "Spawn Character", closeF1 = true, fn = function(p) p:ToggleChars() end },
+      { label = "Scene Effects",   closeF1 = true, fn = function(p) p:ToggleFx() end },
+      { label = "Add Poser Light", closeF1 = true, fn = function(p) p:AddLight() end },
+      { label = "Furniture Props", closeF1 = true, fn = function(p) p:ToggleFurniture() end },
+      { label = "Particles",       closeF1 = true, fn = function(p) p:ToggleParticles() end },
+      { label = "Release Pose",    noEnable = true, fn = function(p) p:ReleaseCurrent() end },
       { label = "Toggle Weapon",   fn = function(p) p:ToggleWeapon() end },
     }
     local bw = math.floor((w - 18) / 4)
@@ -113,28 +113,49 @@ function M.Render(ctx)
       local row = math.floor((i - 1) / 4)
       local fn = act.fn
       local lbl = act.label
+      local noEnable = act.noEnable
+      local closeF1 = act.closeF1
       button(root, x + col * (bw + 6), cy + row * 44, bw, 38, lbl, function()
         local p = safeReq("ext.camera.poser")
         if type(p) ~= "table" then show("Poser Studio not loaded"); return end
+        local inPhoto = false
+        pcall(function() inPhoto = Z and Z.UIMgr and Z.UIMgr:IsActive("camerasys_main_pc") == true end)
+        if not inPhoto then
+          show("Enter Photo Mode first, then open " .. lbl)
+          return
+        end
+        if not noEnable and not p.enabled then
+          pcall(p.Enable, p)
+        end
         local ok, err = pcall(fn, p)
-        show(ok and ("Poser: " .. lbl) or ("Poser error: " .. tostring(err)))
+        if not ok then
+          show("Poser error: " .. tostring(err))
+          render()
+          return
+        end
+        show("Poser: " .. lbl)
+        if closeF1 then
+          local fm = package.loaded["ext.ui.feature_menu"]
+          if type(fm) == "table" and type(fm.Close) == "function" then fm.Close(); return end
+        end
         render()
       end, { size = 12, background = C_CARD2, textColor = C_TEXT })
     end
 
-    cy = cy + 100
-    box(root, x, cy, w, 148, C_BORDER)
-    box(root, x + 1, cy + 1, w - 2, 146, C_CARD)
-    text(root, x + 14, cy + 10, w - 28, 20, "Shortcuts", 13, C_TEXT, left)
+    cy = cy + 98
+    box(root, x, cy, w, 166, C_BORDER)
+    box(root, x + 1, cy + 1, w - 2, 164, C_CARD)
+    text(root, x + 14, cy + 8, w - 28, 20, "Photo & Poser Shortcuts (Conflict-Free · Photo Mode)", 13, C_TEXT, left)
     local shortcuts = {
-      "F7  Save     F8  Load     F9  Record     H  Help",
-      "Drag  Rotate     Ctrl+drag  Free rotation     Shift+drag  Twist     Hands and feet  IK",
-      "G  Gizmo     =  IK     \\  Mirror     Backspace  Reset bone     Ctrl+Backspace  Reset all",
-      "N  Light     Y  Effects     B  Props     M  Timeline",
-      "Right drag  Turn     Alt+wheel  Tilt     Ctrl+wheel  Field of view",
+      "F6  Poser (Shift+F6 release)   ·   F7  Save   ·   F8  Load   ·   F9  Record   ·   F10  Help",
+      "`  FreeCam (WASD/Q/E)   ·   Alt+Wheel  Tilt   ·   Ctrl+Wheel  FOV   ·   Alt+MidClick  Reset Tilt",
+      "Drag  Pose   ·   Ctrl+Drag  Free Rot   ·   Shift+Drag  Twist   ·   [ ] , . /  Select Bone",
+      "=  IK   ·   '  Markers   ·   \\  Mirror   ·   ;  Axes   ·   Bksp  Reset Bone   ·   Ctrl+Bksp  Reset All",
+      "Alt+G  Gizmo   ·   Alt+N  Light   ·   Alt+Y  Effects   ·   Alt+B  Props   ·   Alt+M  Timeline",
+      "Alt+P  Poses   ·   Alt+K  Spawn   ·   Alt+V  Weapon   ·   Shift+F2 / F2  Save / Load Scene",
     }
     for idx, line in ipairs(shortcuts) do
-      text(root, x + 14, cy + 34 + (idx - 1) * 21, w - 28, 20, line, 13, C_MUTED, left)
+      text(root, x + 14, cy + 32 + (idx - 1) * 21, w - 28, 20, line, 12, C_MUTED, left)
     end
 
   elseif tab == "visibility" then
