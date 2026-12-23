@@ -354,9 +354,16 @@ end
 -- Custom Standalone Outfits Registry & Persistent 10-Slot Dye Preset Manager
 -- ============================================================================
 
--- Public builds ship with zero pre-installed custom outfits; entries are populated
--- only from `features/global/qol/data/custom_outfits.json` when a user installs them.
-local BUILTIN_CUSTOM_OUTFITS = {}
+local BUILTIN_CUSTOM_OUTFITS = {
+  { fashionId = 7099009, prefix = "ch_f_simplesuit_sf09", name = "Royal Jingle Santa",      dyeSlots = 10, sortId = 1 },
+  { fashionId = 7099008, prefix = "ch_f_simplesuit_sf08", name = "Velvet Jingle Santa",     dyeSlots = 10, sortId = 2 },
+  { fashionId = 7099004, prefix = "ch_f_simplesuit_sf04", name = "Ethereal Ocean Swimsuit", dyeSlots = 10, sortId = 3 },
+  { fashionId = 7099005, prefix = "ch_f_simplesuit_sf05", name = "Sakura Blossom Kimono",   dyeSlots = 10, sortId = 4 },
+  { fashionId = 7099006, prefix = "ch_f_simplesuit_sf06", name = "Diner Cherry Set",        dyeSlots = 10, sortId = 5 },
+  { fashionId = 7099003, prefix = "ch_f_simplesuit_sf03", name = "Idol Ribbon Swimsuit",    dyeSlots = 4,  sortId = 6 },
+  { fashionId = 7099002, prefix = "ch_f_simplesuit_sf02", name = "Jirai-Kei Ribbon V2",     dyeSlots = 4,  sortId = 7 },
+  { fashionId = 7099001, prefix = "ch_f_simplesuit_sf01", name = "StarForge Street Set",    dyeSlots = 4,  sortId = 8 },
+}
 
 local cachedCustomOutfits = nil
 local cachedCustomById = nil
@@ -419,6 +426,7 @@ local function loadCustomOutfitsManifest()
       candidates[#candidates + 1] = dataPath .. "/../Lua/features/global/qol/data/custom_outfits.json"
     end
   end)
+  candidates[#candidates + 1] = "F:/bpsrmodding/bpsr_mod_data/custom_outfits.json"
 
   for _, p in ipairs(candidates) do
     local ok, parsed = pcall(function()
@@ -1002,6 +1010,18 @@ end
 
 -- Play ANY emote/action ID client-side on PlayerEnt (NEVER syncs unowned emote to server!)
 function M.PlayLocalEmote(emoteId)
+  local syncBridge = rawget(_G, "__STARFORGE_EMOTE_SYNC")
+  if type(syncBridge) == "table" and type(syncBridge.PlayClientSide) == "function" then
+    local ok, msg = syncBridge.PlayClientSide(emoteId, true)
+    if ok then
+      local id = tonumber(emoteId)
+      local row = nil
+      pcall(function() row = Z.TableMgr.GetTable("EmoteTableMgr").GetRow(id, true) end)
+      session.lastEmoteId = id
+      session.lastEmoteName = (row and row.Name and row.Name ~= "" and tostring(row.Name)) or ("Emote #" .. tostring(id))
+      return true, msg
+    end
+  end
   local id = tonumber(emoteId)
   if not id or id <= 0 then
     return false, "Invalid emote ID."
@@ -1077,6 +1097,10 @@ function M.PlayLocalEmote(emoteId)
 end
 
 function M.StopLocalEmote()
+  local syncBridge = rawget(_G, "__STARFORGE_EMOTE_SYNC")
+  if type(syncBridge) == "table" and type(syncBridge.StopLocal) == "function" then
+    return syncBridge.StopLocal()
+  end
   local mdl = getPlayerModel()
   if mdl == nil then return false, "Player model unavailable." end
   pcall(function()
@@ -1227,6 +1251,9 @@ if okExprVm and type(expressionVM) == "table" then
 
   if unlockFnName then
     origCheckUnlock = lifecycle.InstallHook(expressionVM, unlockFnName, function(id, ...)
+      if rawget(_G, "__STARFORGE_EMOTE_SYNC") ~= nil then
+        return origCheckUnlock(id, ...)
+      end
       if session.unlockActionMenu then
         return true
       end
@@ -1237,6 +1264,9 @@ if okExprVm and type(expressionVM) == "table" then
   if type(rawget(expressionVM, "PlayAction")) == "function" then
     local origPlayAction
     origPlayAction = lifecycle.InstallHook(expressionVM, "PlayAction", function(actionId, isSyncServer, isNotCheck, ...)
+      if rawget(_G, "__STARFORGE_EMOTE_SYNC") ~= nil then
+        return origPlayAction(actionId, isSyncServer, isNotCheck, ...)
+      end
       if session.unlockActionMenu and isSyncServer ~= false and origCheckUnlock ~= nil then
         -- If this emote is NOT actually owned by the account, force client-side only!
         if not isNaturallyUnlocked(actionId) then
@@ -1250,6 +1280,9 @@ if okExprVm and type(expressionVM) == "table" then
   if type(rawget(expressionVM, "PlayEmote")) == "function" then
     local origPlayEmote
     origPlayEmote = lifecycle.InstallHook(expressionVM, "PlayEmote", function(cfgId, emoteId, isSyncServer, isNotCheck, ...)
+      if rawget(_G, "__STARFORGE_EMOTE_SYNC") ~= nil then
+        return origPlayEmote(cfgId, emoteId, isSyncServer, isNotCheck, ...)
+      end
       if session.unlockActionMenu and isSyncServer ~= false and origCheckUnlock ~= nil then
         if not isNaturallyUnlocked(cfgId) then
           return origPlayEmote(cfgId, emoteId, false, true, ...)

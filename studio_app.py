@@ -1391,6 +1391,64 @@ async def api_import_dance_pack(file: UploadFile = File(...)):
     return {"job_id": _start_job(f"Converting {in_path.name} ({ext.upper()})", run_convert)}
 
 
+class EmoteAddSlotReq(BaseModel):
+    source_type: str = "library"  # "library" or "ingame"
+    source_id: str
+    title: Optional[str] = None
+    is_loop: bool = True
+
+
+@app.get("/api/emotes/custom-slots")
+def api_emotes_custom_slots():
+    try:
+        return {"slots": cloud_outfits_pack.list_custom_emote_slots(game_root=get_game_root())}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@app.post("/api/emotes/add-slot")
+def api_emote_add_slot(req: EmoteAddSlotReq):
+    root = get_game_root()
+    if not root or not (root / "BPSR_Data").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder first.")
+    if cloud_outfits_pack.is_bpsr_running():
+        raise HTTPException(409, "Close BPSR.exe before adding a standalone custom emote slot.")
+
+    def run(emit):
+        if req.source_type == "library":
+            entry, blob = core.read_library_blob(req.source_id)
+            title = (req.title or "").strip() or entry.get("title") or "Custom Emote"
+        else:
+            src_bh_s, src_clip = req.source_id.split("::", 1)
+            src_bh = int(src_bh_s)
+            emit(f"Extracting in-game emote {src_clip}...")
+            blob = core.extract_stock_emote_blob(root, src_bh, src_clip)
+            title = (req.title or "").strip() or core.get_emote_display_name(src_clip)
+        return cloud_outfits_pack.add_local_emote_slot(
+            game_root=root,
+            ecsblob_bytes=blob,
+            title=title,
+            is_loop=req.is_loop,
+            progress_cb=emit,
+        )
+
+    return {"job_id": _start_job("Adding Standalone Custom Emote Slot", run)}
+
+
+@app.delete("/api/emotes/custom-slots/{action_id}")
+def api_emote_delete_slot(action_id: int):
+    root = get_game_root()
+    if not root or not (root / "BPSR_Data").is_dir():
+        raise HTTPException(400, "Select a valid BPSR game folder first.")
+    if cloud_outfits_pack.is_bpsr_running():
+        raise HTTPException(409, "Close BPSR.exe before removing a standalone custom emote slot.")
+
+    def run(emit):
+        return cloud_outfits_pack.remove_local_emote_slot(root, action_id, progress_cb=emit)
+
+    return {"job_id": _start_job(f"Removing Custom Emote #{action_id}", run)}
+
+
 class EmoteSwapReq(BaseModel):
     target_bundle_hash: int
     target_clip_name: str

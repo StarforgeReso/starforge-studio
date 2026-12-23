@@ -49,8 +49,13 @@ DEFAULT_PACK_ID = "community_default"
 
 PATCH_BACKUP_DIR = core.BACKUP_DIR / "patch_tables"
 STATE_PATH = core.APP_DATA_DIR / "cloud_catalog_state.json"
+LOCAL_EMOTES_PATH = core.APP_DATA_DIR / "local_custom_emotes.json"
 
 CUSTOM_BUNDLE_BASE = 990000000
+LOCAL_EMOTE_ACTION_START = 99501
+LOCAL_EMOTE_ACTION_END = 99899
+LOCAL_EMOTE_BUNDLE_BASE = 991000000
+LOCAL_EMOTE_TEXT_BASE = 2147100000
 MODEL_STRING_POOL_BH = 1220401673
 MODEL_EQUIP_COLOR_RT_BH = 1987847729
 MODEL_LOD_CONFIG_BH = 3392914736
@@ -966,6 +971,22 @@ def sync_cloud_pack(
             all_addrs.append((djb2(f"bin/ecs/anim/as_m_base_{anim}"), bh))
         all_texts.append((int(emote["text_id"]), ename))
 
+    # 2B. Preserve locally added standalone custom emotes (ActionID 99501..99899)
+    local_custom_emotes = _load_local_custom_emotes()
+    all_emotes_for_tables: list[dict[str, Any]] = list(cloud_emotes)
+    cloud_aids = {int(e["action_id"]) for e in cloud_emotes}
+    for le in local_custom_emotes:
+        laid = int(le["action_id"])
+        lbh = int(le["bundle_hash"])
+        if laid in cloud_aids or not (patch_dir / f"{lbh}.bundle").exists():
+            continue
+        active_bundles[str(lbh)] = str(le.get("sha256") or "")
+        all_bhs.append(lbh)
+        for pair in le.get("addr_entries") or []:
+            all_addrs.append((int(pair[0]), int(pair[1])))
+        all_texts.append((int(le["text_id"]), str(le["name"])))
+        all_emotes_for_tables.append(le)
+
     # 3. Prune obsolete cloud bundles no longer in the active selection
     prev = load_local_state()
     for old_bh in set((prev.get("bundles") or {}).keys()) - set(active_bundles.keys()):
@@ -985,10 +1006,10 @@ def sync_cloud_pack(
         _patch_item_table(patch_dir, cloud_outfits)
         _patch_model_config_bundles(patch_dir, cloud_outfits)
 
-    if cloud_emotes:
-        _patch_action_table(patch_dir, cloud_emotes)
-        _patch_emote_table(patch_dir, cloud_emotes)
-        _patch_animinfo_bundle(game_root, cloud_emotes)
+    if all_emotes_for_tables:
+        _patch_action_table(patch_dir, all_emotes_for_tables)
+        _patch_emote_table(patch_dir, all_emotes_for_tables)
+        _patch_animinfo_bundle(game_root, all_emotes_for_tables)
     else:
         for fn in ("3413812338.bytes", "1218259662.bytes"):
             bk = PATCH_BACKUP_DIR / f"{fn}.orig"
@@ -1100,6 +1121,7 @@ def restore_stock_pack(
         shutil.copy2(meta_bk, cont_dir / "meta.pkg")
 
     _write_lua_outfits_manifest(game_root, [])
+    _save_local_custom_emotes([])
     save_local_state({
         "installed": False,
         "catalog_version": 0,
@@ -1114,6 +1136,348 @@ def restore_stock_pack(
         "removed_pkgs": removed_pkgs,
         "restored_tables": restored_tables,
     }
+
+
+# ---------------------------------------------------------------------------
+# Default Additive Standalone Custom Emote Slots (ActionID 99501..99899)
+# Appears in Camera Mode -> Local Dance · Solo & Out-of-Camera Emote Unlocker
+# without replacing ANY stock emote or modifying stock m0..m355.pkg files!
+# ---------------------------------------------------------------------------
+
+def _load_local_custom_emotes() -> list[dict[str, Any]]:
+    if not LOCAL_EMOTES_PATH.exists():
+        return []
+    try:
+        data = json.loads(LOCAL_EMOTES_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("emotes"), list):
+            return list(data["emotes"])
+    except Exception:
+        pass
+    return []
+
+
+def _save_local_custom_emotes(emotes: list[dict[str, Any]]) -> None:
+    LOCAL_EMOTES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = LOCAL_EMOTES_PATH.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"schema_version": 1, "emotes": emotes}, indent=2), encoding="utf-8")
+    tmp.replace(LOCAL_EMOTES_PATH)
+
+
+def _build_standalone_emote_bundle(
+    game_root: Path,
+    ecsblob_bytes: bytes,
+    action_id: int,
+    anim_name: str,
+    bundle_hash: int,
+    out_bundle_path: Path,
+) -> dict[str, Any]:
+    UnityPy = _require_unitypy()
+    hdr = core.parse_ecs_blob_header(ecsblob_bytes)
+    if len(ecsblob_bytes) < 64 or float(hdr.get("duration") or 0) <= 0:
+        raise ValueError(f"Invalid .ecsblob payload (len={len(ecsblob_bytes)}, hdr={hdr})")
+
+    clip_hash = hashlib.md5(f"starforge:emote:{action_id}:{anim_name}".encode("utf-8")).digest()
+    stamped = bytearray(ecsblob_bytes)
+    stamped[36:52] = clip_hash
+    stamped_bytes = bytes(stamped)
+
+    tpl_backup = core.ensure_bundle_backup(game_root, core.ANIMINFO_BUNDLE_HASH)
+    env = UnityPy.load(tpl_backup.read_bytes())
+
+    clip_f = f"as_f_base_{anim_name}"
+    clip_m = f"as_m_base_{anim_name}"
+    djb_f = djb2(f"bin/ecs/anim/{clip_f}")
+    djb_m = djb2(f"bin/ecs/anim/{clip_m}")
+
+    ta_found = False
+    for obj in env.objects:
+        if obj.type.name == "TextAsset":
+            obj.set_raw_data(_build_raw_textasset(clip_f, stamped_bytes))
+            ta_found = True
+            break
+    if not ta_found:
+        raise RuntimeError("Template bundle 2080600840 missing TextAsset")
+
+    for obj in env.objects:
+        if obj.type.name == "AssetBundle":
+            tt = obj.read_typetree()
+            bname = f"{bundle_hash}.bundle"
+            tt["m_Name"] = bname
+            tt["m_AssetBundleName"] = bname
+            orig_cont = tt.get("m_Container", [])
+            if not orig_cont:
+                raise RuntimeError("Template bundle 2080600840 has empty m_Container")
+            asset_info = orig_cont[0][1]
+            tt["m_Container"] = [(str(djb_f), asset_info), (str(djb_m), asset_info)]
+            obj.save_typetree(tt)
+            break
+
+    bundle_bytes = _repack_stock_patch_bundle(env)
+    out_bundle_path.parent.mkdir(parents=True, exist_ok=True)
+    out_bundle_path.write_bytes(bundle_bytes)
+    return {
+        "clip_hash_hex": clip_hash.hex(),
+        "duration": float(hdr["duration"]),
+        "size_bytes": len(bundle_bytes),
+        "sha256": hashlib.sha256(bundle_bytes).hexdigest(),
+        "addr_entries": [[djb_f, bundle_hash], [djb_m, bundle_hash]],
+    }
+
+
+def _collect_existing_installed_outfits(patch_dir: Path) -> list[dict[str, Any]]:
+    st = load_local_state()
+    outfits: list[dict[str, Any]] = []
+    for o in st.get("outfits") or []:
+        fid = int(o.get("fashion_id") or 0)
+        if fid <= 7099000:
+            continue
+        slot_num = fid - 7099000
+        base = CUSTOM_BUNDLE_BASE + slot_num * 1000
+        if not (patch_dir / f"{base + 1}.bundle").exists():
+            continue
+        outfits.append({
+            "fashion_id": fid,
+            "slot_num": slot_num,
+            "prefix": str(o.get("prefix") or f"ch_f_simplesuit_sf{slot_num:02d}"),
+            "name": str(o.get("name") or f"Custom Outfit #{slot_num}"),
+            "dye_slots": int(o.get("dye_slots", 10)),
+            "sort_id": int(o.get("sort_id", slot_num)),
+            "text_id": int(o.get("text_id", 2147000000 + slot_num)),
+            "template_slot": str(o.get("template_slot") or ("magic01up02" if int(o.get("dye_slots", 10)) == 10 else "band01")),
+        })
+    return outfits
+
+
+def _collect_existing_cloud_emotes(patch_dir: Path) -> list[dict[str, Any]]:
+    # Read cloud emotes from local custom_emotes.json or state when present and on disk
+    ce_path = core.APP_DATA_DIR / "custom_emotes.json"
+    out: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    if ce_path.exists():
+        try:
+            data = json.loads(ce_path.read_text(encoding="utf-8"))
+            for e in data.get("emotes") or []:
+                aid = int(e.get("action_id") or 0)
+                bh = int(e.get("bundle_hash") or 0)
+                if 99001 <= aid < LOCAL_EMOTE_ACTION_START and (patch_dir / f"{bh}.bundle").exists() and aid not in seen:
+                    seen.add(aid)
+                    out.append(e)
+        except Exception:
+            pass
+    return out
+
+
+def _rebuild_additive_tables_preserving_all(
+    game_root: Path,
+    local_emotes: list[dict[str, Any]],
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    patch_dir = core.container_dir(game_root) / "Patch"
+    outfits = _collect_existing_installed_outfits(patch_dir)
+    cloud_emotes = _collect_existing_cloud_emotes(patch_dir)
+    valid_local = [e for e in local_emotes if (patch_dir / f"{int(e['bundle_hash'])}.bundle").exists()]
+    all_emotes = cloud_emotes + valid_local
+
+    all_addrs: list[tuple[int, int]] = []
+    all_bhs: list[int] = []
+    all_texts: list[tuple[int, str]] = []
+
+    for o in outfits:
+        base = CUSTOM_BUNDLE_BASE + int(o["slot_num"]) * 1000
+        for off in (1, 2, 3, 4, 11, 12, 13, 14, 20, 30, 40, 41):
+            bh = base + off
+            bp = patch_dir / f"{bh}.bundle"
+            if bp.exists():
+                all_bhs.append(bh)
+                all_addrs.extend(_extract_bundle_container_addrs(bp, bh))
+        all_texts.append((int(o["text_id"]), str(o["name"])))
+
+    for e in all_emotes:
+        bh = int(e["bundle_hash"])
+        all_bhs.append(bh)
+        if e.get("addr_entries"):
+            for pair in e["addr_entries"]:
+                all_addrs.append((int(pair[0]), int(pair[1])))
+        else:
+            anim = str(e["anim_name"])
+            all_addrs.append((djb2(f"bin/ecs/anim/as_f_base_{anim}"), bh))
+            all_addrs.append((djb2(f"bin/ecs/anim/as_m_base_{anim}"), bh))
+        all_texts.append((int(e["text_id"]), str(e["name"])))
+
+    all_bhs_sorted = sorted(set(all_bhs))
+    emit("Rebuilding additive Patch catalog & Emote tables (stock emotes untouched)…")
+    if all_addrs or all_bhs_sorted:
+        _patch_resource_catalog(patch_dir, all_addrs, all_bhs_sorted)
+    else:
+        bk = PATCH_BACKUP_DIR / "630152020.bytes.orig"
+        if bk.exists():
+            shutil.copy2(bk, patch_dir / "630152020.bytes")
+
+    if all_texts:
+        _patch_english_text_table(patch_dir, all_texts)
+    else:
+        bk = PATCH_BACKUP_DIR / "1775301618.bytes.orig"
+        if bk.exists():
+            shutil.copy2(bk, patch_dir / "1775301618.bytes")
+
+    if outfits:
+        _patch_fashion_table(patch_dir, outfits)
+        _patch_item_table(patch_dir, outfits)
+        _patch_model_config_bundles(patch_dir, outfits)
+
+    if all_emotes:
+        _patch_action_table(patch_dir, all_emotes)
+        _patch_emote_table(patch_dir, all_emotes)
+        _patch_animinfo_bundle(game_root, all_emotes)
+    else:
+        for fn in ("3413812338.bytes", "1218259662.bytes"):
+            bk = PATCH_BACKUP_DIR / f"{fn}.orig"
+            if bk.exists():
+                shutil.copy2(bk, patch_dir / fn)
+        orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
+        if orig_ai.exists():
+            shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+
+    emit("Packing additive emote bundle shards into meta.pkg…")
+    pkg_res = _pack_custom_bundles_into_pkg(game_root, all_bhs_sorted)
+    return {
+        "outfits_count": len(outfits),
+        "cloud_emotes_count": len(cloud_emotes),
+        "local_emotes_count": len(valid_local),
+        "custom_pkgs": pkg_res.get("custom_pkgs", []),
+    }
+
+
+def list_custom_emote_slots(game_root: Path | None = None) -> list[dict[str, Any]]:
+    patch_dir = (core.container_dir(game_root) / "Patch") if game_root else None
+    rows: list[dict[str, Any]] = []
+    for e in _load_local_custom_emotes():
+        bh = int(e.get("bundle_hash") or 0)
+        installed = True if patch_dir is None else (patch_dir / f"{bh}.bundle").exists()
+        rows.append({
+            "action_id": int(e["action_id"]),
+            "name": str(e["name"]),
+            "duration": float(e.get("duration") or 0),
+            "is_loop": bool(e.get("is_loop", True)),
+            "source": "local",
+            "removable": True,
+            "installed": installed,
+        })
+    if patch_dir is not None:
+        for e in _collect_existing_cloud_emotes(patch_dir):
+            rows.append({
+                "action_id": int(e["action_id"]),
+                "name": str(e["name"]),
+                "duration": float(e.get("duration") or 0),
+                "is_loop": bool(e.get("is_loop", True)),
+                "source": "supabase",
+                "removable": False,
+                "installed": True,
+            })
+    rows.sort(key=lambda r: (0 if r["source"] == "local" else 1, r["name"].lower(), r["action_id"]))
+    return rows
+
+
+def add_local_emote_slot(
+    game_root: Path,
+    ecsblob_bytes: bytes,
+    title: str,
+    icon: str = "dance02",
+    is_loop: bool = True,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Install a custom dance/emote into its own standalone slot (99501..99899) without replacing any vanilla emote."""
+    def emit(msg: str) -> None:
+        if progress_cb:
+            progress_cb(msg)
+
+    if is_bpsr_running():
+        raise RuntimeError("Close BPSR.exe before adding a standalone custom emote slot.")
+
+    patch_dir = core.container_dir(game_root) / "Patch"
+    if not patch_dir.exists():
+        raise FileNotFoundError(f"Game Patch directory not found: {patch_dir}")
+
+    clean_title = str(title or "").strip()[:60] or "Custom Emote"
+    local_emotes = _load_local_custom_emotes()
+    used_aids = {int(e["action_id"]) for e in local_emotes}
+
+    # Reuse existing slot if same title is re-installed, otherwise allocate next free 99501..99899 slot
+    existing = next((e for e in local_emotes if str(e.get("name", "")).lower() == clean_title.lower()), None)
+    if existing:
+        aid = int(existing["action_id"])
+        local_emotes = [e for e in local_emotes if int(e["action_id"]) != aid]
+    else:
+        aid = next((cand for cand in range(LOCAL_EMOTE_ACTION_START, LOCAL_EMOTE_ACTION_END + 1) if cand not in used_aids), None)
+        if aid is None:
+            raise RuntimeError("Maximum local custom emote slots (399) reached.")
+
+    slot_num = aid - 99000
+    bh = LOCAL_EMOTE_BUNDLE_BASE + slot_num
+    tid = LOCAL_EMOTE_TEXT_BASE + slot_num
+    anim_name = f"emo_sf_{slot_num:04d}"
+
+    emit(f"Packaging '{clean_title}' into standalone slot #{aid} (zero vanilla replacements)…")
+    built = _build_standalone_emote_bundle(
+        game_root=game_root,
+        ecsblob_bytes=ecsblob_bytes,
+        action_id=aid,
+        anim_name=anim_name,
+        bundle_hash=bh,
+        out_bundle_path=patch_dir / f"{bh}.bundle",
+    )
+    entry = {
+        "slot_num": slot_num,
+        "action_id": aid,
+        "text_id": tid,
+        "bundle_hash": bh,
+        "anim_name": anim_name,
+        "name": clean_title,
+        "icon": icon,
+        "is_loop": bool(is_loop),
+        "fade_in": 0.30,
+        "sort_id": 1500 + slot_num,
+        "clip_hash_hex": built["clip_hash_hex"],
+        "duration": built["duration"],
+        "size_bytes": built["size_bytes"],
+        "sha256": built["sha256"],
+        "addr_entries": built["addr_entries"],
+    }
+    local_emotes.append(entry)
+    _save_local_custom_emotes(local_emotes)
+
+    rebuild = _rebuild_additive_tables_preserving_all(game_root, local_emotes, progress_cb=emit)
+    emit(f"Added '{clean_title}' as standalone slot #{aid}! Find it in Camera Mode -> Local Dance · Solo.")
+    return {"ok": True, "emote": entry, "rebuild": rebuild}
+
+
+def remove_local_emote_slot(
+    game_root: Path,
+    action_id: int,
+    progress_cb: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Remove a locally installed standalone custom emote slot (99501..99899) cleanly."""
+    if is_bpsr_running():
+        raise RuntimeError("Close BPSR.exe before removing a standalone custom emote slot.")
+    aid = int(action_id)
+    local_emotes = _load_local_custom_emotes()
+    target = next((e for e in local_emotes if int(e["action_id"]) == aid), None)
+    if not target:
+        raise FileNotFoundError(f"Local custom emote slot #{aid} not found.")
+
+    patch_dir = core.container_dir(game_root) / "Patch"
+    bp = patch_dir / f"{int(target['bundle_hash'])}.bundle"
+    if bp.exists():
+        bp.unlink()
+
+    remaining = [e for e in local_emotes if int(e["action_id"]) != aid]
+    _save_local_custom_emotes(remaining)
+    rebuild = _rebuild_additive_tables_preserving_all(game_root, remaining, progress_cb=progress_cb)
+    return {"ok": True, "removed_action_id": aid, "name": target["name"], "rebuild": rebuild}
 
 
 # ---------------------------------------------------------------------------

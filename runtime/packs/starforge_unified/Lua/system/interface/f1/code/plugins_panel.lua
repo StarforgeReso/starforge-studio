@@ -6,6 +6,7 @@
 local M = {}
 
 local WORKSPACE_LINKS = {
+  starforge_emote_sync     = { page = "local_sandbox",     label = "Open Wardrobe Emotes" },
   starforge_perf_guard     = { page = "graphics",          label = "Open Graphics Tab",        overlap = "Presets live in Graphics tab" },
   stellar_wardrobe_loadout = { page = "local_sandbox",     label = "Open Wardrobe (Built-In)", overlap = "Built into Wardrobe -> Loadouts" },
   starforge_cloud_outfits  = { page = "local_sandbox",     label = "Open Wardrobe Outfits" },
@@ -141,6 +142,8 @@ function M.Render(ctx)
         button(x + w - linkW - 10, body + 17, linkW, link.label, function()
           if link.page == "local_sandbox" and current.id == "stellar_wardrobe_loadout" then
             state.localSandboxTab = "loadouts"
+          elseif link.page == "local_sandbox" and current.id == "starforge_emote_sync" then
+            state.localSandboxTab = "emotes"
           end
           ctx.navigatePage(link.page)
         end, { size = 12, selected = true })

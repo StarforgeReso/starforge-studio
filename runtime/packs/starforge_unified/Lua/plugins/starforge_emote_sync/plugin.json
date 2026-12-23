@@ -1,0 +1,47 @@
+{
+  "id": "starforge_emote_sync",
+  "name": "All-Emote Unlocker & Cloud Sync",
+  "version": "1.0.0",
+  "author": "StarForge",
+  "category": "social",
+  "description": "Unlock all vanilla & standalone custom emotes (99001+) outside Camera Mode (100% client-side, zero unowned server RPCs) and sync them live to nearby players running StarForge via Supabase — no sidecar needed. Hotkey: Alt+E.",
+  "tags": [
+    "emotes",
+    "dances",
+    "unlock",
+    "supabase",
+    "multiplayer",
+    "sync",
+    "social"
+  ],
+  "icon": "fa-face-smile",
+  "enabled_by_default": true,
+  "entrypoint": "main.lua",
+  "config_schema": {
+    "unlock_outside_camera": {
+      "type": "bool",
+      "label": "Unlock All Emotes in Out-of-Camera Emote Menu",
+      "default": true
+    },
+    "sync_enabled": {
+      "type": "bool",
+      "label": "Sync Client-Side & Custom Emotes via Supabase",
+      "default": true
+    },
+    "region": {
+      "type": "string",
+      "label": "Sync Region (global / sea / jp / cn)",
+      "default": "global"
+    },
+    "poll_interval_sec": {
+      "type": "number",
+      "label": "Nearby Peer Poll Interval (seconds)",
+      "default": 2.5
+    },
+    "hotkey": {
+      "type": "string",
+      "label": "Quick Emote Picker Hotkey",
+      "default": "Alt+E"
+    }
+  }
+}

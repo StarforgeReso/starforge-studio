@@ -41,7 +41,7 @@ local FALLBACK_PACKS = {
     name = "Custom Emotes & Dances Pack (Supabase)",
     kind = "supabase_emotes",
     plugin_id = "starforge_cloud_outfits",
-    description = "Opt-in standalone custom dances & emotes (ActionID 99001+, zero stock dance replacements).",
+    description = "Opt-in standalone custom dances & emotes (ActionID 99001+ in Camera Mode -> Local Dance Solo; zero stock replacements; syncs via Supabase).",
     workspace_page = "local_sandbox",
     repo_url = "https://github.com/StarforgeReso/StarForgeCloudOutfitsPlugin",
   },

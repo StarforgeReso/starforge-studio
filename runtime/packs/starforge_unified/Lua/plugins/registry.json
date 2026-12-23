@@ -2,297 +2,299 @@
   "schema_version": 1,
   "plugins": [
     {
-      "id": "starforge_camera_uid_studio",
-      "name": "Camera UID Pull & Place Studio",
-      "version": "2.1.0",
-      "author": "StarForge \u00b7 Spawner Ported from StellarProtocol",
-      "category": "appearance",
-      "description": "Spawn ANY player by UID or Name with 100% accurate face, hair, outfit, accessories, and dyes using Stellar's GenModelByLuaSocialData -> CloneModel(ECS) -> Visibility Pass pipeline, plus Click-to-Place, Guild/Friends/Nearby tabs, and clean removal. Hotkey: Alt+U.",
-      "entrypoint": "plugins/starforge_camera_uid_studio/main.lua",
-      "enabled": true,
+      "category": "social",
+      "id": "starforge_emote_sync",
+      "entrypoint": "plugins/starforge_emote_sync/main.lua",
+      "author": "StarForge",
+      "version": "1.0.0",
       "config": {
-        "hide_weapon": true,
-        "reassert_visibility": true,
-        "hotkey": "Alt+U"
-      }
+        "unlock_outside_camera": true,
+        "sync_enabled": true,
+        "region": "global",
+        "poll_interval_sec": 2.5,
+        "hotkey": "Alt+E"
+      },
+      "name": "All-Emote Unlocker & Cloud Sync",
+      "enabled": true,
+      "description": "Unlock all vanilla & standalone custom emotes (99001+) outside Camera Mode (100% client-side, zero unowned server RPCs) and sync them live to nearby players running StarForge via Supabase — no sidecar needed. Hotkey: Alt+E."
     },
     {
-      "id": "stellar_photo_essentials",
-      "name": "Stellar Photo Studio Essentials",
-      "version": "1.0.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "category": "appearance",
+      "id": "starforge_camera_uid_studio",
+      "entrypoint": "plugins/starforge_camera_uid_studio/main.lua",
+      "author": "StarForge \u00b7 Spawner Ported from StellarProtocol",
+      "version": "2.1.0",
+      "config": {
+        "reassert_visibility": true,
+        "hide_weapon": true,
+        "hotkey": "Alt+U"
+      },
+      "name": "Camera UID Pull & Place Studio",
+      "enabled": true,
+      "description": "Spawn ANY player by UID or Name with 100% accurate face, hair, outfit, accessories, and dyes using Stellar's GenModelByLuaSocialData -> CloneModel(ECS) -> Visibility Pass pipeline, plus Click-to-Place, Guild/Friends/Nearby tabs, and clean removal. Hotkey: Alt+U."
+    },
+    {
       "category": "photography",
-      "description": "Pure-reflection JP/SEA Photo Studio tools: Hide Me, ModelShow Clone/Summon Ghost Visibility Fix, 3-Point MultiLight Studio Lamps, Render Scale SSAA, and Poser Studio (F6) quick launch.",
+      "id": "stellar_photo_essentials",
       "entrypoint": "plugins/stellar_photo_essentials/main.lua",
-      "enabled": false,
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "1.0.0",
       "config": {
         "auto_fix_ghosts": true
-      }
+      },
+      "name": "Stellar Photo Studio Essentials",
+      "enabled": false,
+      "description": "Pure-reflection JP/SEA Photo Studio tools: Hide Me, ModelShow Clone/Summon Ghost Visibility Fix, 3-Point MultiLight Studio Lamps, Render Scale SSAA, and Poser Studio (F6) quick launch."
     },
     {
-      "id": "starforge_smart_tab_target",
-      "name": "Smart Tab Targeting",
-      "version": "1.1.0",
-      "author": "StarForge",
       "category": "combat",
-      "description": "Smart combat Tab targeting: Elite/Boss & Highest-HP priority modes, Focus Target + 3 Assignable Lock-On Slots with wave re-acquire, persistent Priority Mob Pins, Shift+Tab reverse, Ctrl+Tab Elite/Highest-HP snap, and zero idle frame overhead.",
-      "enabled": true,
+      "id": "starforge_smart_tab_target",
       "entrypoint": "plugins/starforge_smart_tab_target/main.lua",
+      "author": "StarForge",
+      "version": "1.1.0",
       "config": {
-        "mode": "elite_highest_hp",
-        "hp_metric": "current_hp",
-        "tab_always_top_priority": false,
         "max_range": 38,
-        "cone_angle_deg": 65,
-        "cone_only": true,
-        "fallback_360": true,
-        "boss_priority": true,
-        "assigned_priority": true,
-        "reacquire_by_template": true,
-        "enable_focus_hotkeys": true,
-        "include_hittable_objects": true,
-        "keep_hard_lock": true,
         "cycle_reset_sec": 2.5,
-        "toast_feedback": true
-      }
+        "assigned_priority": true,
+        "keep_hard_lock": true,
+        "cone_angle_deg": 65,
+        "reacquire_by_template": true,
+        "toast_feedback": true,
+        "enable_focus_hotkeys": true,
+        "hp_metric": "current_hp",
+        "cone_only": true,
+        "boss_priority": true,
+        "tab_always_top_priority": false,
+        "include_hittable_objects": true,
+        "mode": "elite_highest_hp",
+        "fallback_360": true
+      },
+      "name": "Smart Tab Targeting",
+      "enabled": true,
+      "description": "Smart combat Tab targeting: Elite/Boss & Highest-HP priority modes, Focus Target + 3 Assignable Lock-On Slots with wave re-acquire, persistent Priority Mob Pins, Shift+Tab reverse, Ctrl+Tab Elite/Highest-HP snap, and zero idle frame overhead."
     },
     {
+      "category": "qol",
       "id": "starforge_module_locker",
-      "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
-      "version": "3.3.1",
-      "author": "StarForge",
-      "category": "qol",
-      "description": "Endgame DPSDayo/ZDPS-style 5-slot Power Module solver: ALWAYS protects ALL Life Wave & DMG Stack modules + Team Luck +10, Agile +10 & Equipped; finds real 5-slot 6/6/6/6 (with LW6 or DS6), 6/6/6/5, and 6/6/6 (with BOTH LW6+DS6) combos; excludes all 9 dead affixes; exports full combo report.",
       "entrypoint": "plugins/starforge_module_locker/main.lua",
-      "enabled": true,
+      "author": "StarForge",
+      "version": "3.3.1",
       "config": {
-        "always_keep_core_10s": true,
-        "always_keep_agile_10": true,
         "require_lw_ds_in_combos": true,
-        "keep_future_candidates": true,
+        "always_keep_core_10s": true,
         "future_min_dual_useful": 16,
-        "future_min_triple_useful": 17,
+        "always_keep_all_lw_dmg": true,
+        "always_keep_agile_10": true,
+        "keep_future_candidates": true,
         "protect_equipped": true,
-        "always_keep_all_lw_dmg": true
-      }
+        "future_min_triple_useful": 17
+      },
+      "name": "Smart Module Auto-Locker & 6/6/6+ Combo Solver",
+      "enabled": true,
+      "description": "Endgame DPSDayo/ZDPS-style 5-slot Power Module solver: ALWAYS protects ALL Life Wave & DMG Stack modules + Team Luck +10, Agile +10 & Equipped; finds real 5-slot 6/6/6/6 (with LW6 or DS6), 6/6/6/5, and 6/6/6 (with BOTH LW6+DS6) combos; excludes all 9 dead affixes; exports full combo report."
     },
     {
-      "id": "starforge_perf_guard",
-      "name": "Memory, Clock & Stuck-Key Guard",
-      "version": "1.2.0",
-      "author": "StarForge",
       "category": "qol",
-      "description": "Background high-watermark Lua GC safety guard, Unity clock/timeScale fix, 1-click memory purge, and Stuck Key (Q/F) recovery. FPS presets live in F1 -> Graphics.",
+      "id": "starforge_perf_guard",
       "entrypoint": "plugins/starforge_perf_guard/main.lua",
-      "enabled": true,
+      "author": "StarForge",
+      "version": "1.2.0",
       "config": {
         "auto_gc_pacing": true,
         "lua_gc_threshold_mb": 300,
         "auto_clock_guard": true,
         "auto_idle_purge": false
-      }
+      },
+      "name": "Memory, Clock & Stuck-Key Guard",
+      "enabled": true,
+      "description": "Background high-watermark Lua GC safety guard, Unity clock/timeScale fix, 1-click memory purge, and Stuck Key (Q/F) recovery. FPS presets live in F1 -> Graphics."
     },
     {
-      "id": "stellar_multitool",
-      "name": "MultiTool QoL Hub",
-      "version": "1.4.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "qol",
-      "description": "Auto-accept party/social invites, auto-close daily monthly card popup, two-column merged Wardrobe tabs, party frame throttle, and instrument mute.",
-      "enabled": true,
+      "id": "stellar_multitool",
       "entrypoint": "plugins/stellar_multitool/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "1.4.0",
       "config": {
-        "auto_accept_party": "off",
-        "auto_accept_social": "off",
         "auto_close_monthly_card": true,
         "wardrobe_two_col": true,
         "party_ui_throttle": true,
+        "auto_accept_party": "off",
+        "auto_accept_social": "off",
         "mute_other_instruments": false
-      }
+      },
+      "name": "MultiTool QoL Hub",
+      "enabled": true,
+      "description": "Auto-accept party/social invites, auto-close daily monthly card popup, two-column merged Wardrobe tabs, party frame throttle, and instrument mute."
     },
     {
-      "id": "stellar_combat_meter",
-      "name": "Combat Meter & Leader Bar",
-      "version": "3.1.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "combat",
-      "description": "Real-time party DPS/HPS overlay with role colors, encounter tracking, and 1-click leader tools (Ready Check, Pull Timer, Convene, Scene Marks).",
-      "enabled": false,
+      "id": "stellar_combat_meter",
       "entrypoint": "plugins/stellar_combat_meter/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "3.1.0",
       "config": {
-        "show_overlay": true,
+        "show_leader_bar": true,
         "compact_rows": false,
         "show_hps": true,
-        "show_leader_bar": true,
+        "show_overlay": true,
         "auto_reset_combat": true
-      }
+      },
+      "name": "Combat Meter & Leader Bar",
+      "enabled": false,
+      "description": "Real-time party DPS/HPS overlay with role colors, encounter tracking, and 1-click leader tools (Ready Check, Pull Timer, Convene, Scene Marks)."
     },
     {
-      "id": "stellar_raid_manager",
-      "name": "Raid Manager & Pull Timer",
-      "version": "2.9.1",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "combat",
-      "description": "Enhanced raid pull countdown overlay, boss mechanic warning banners, death recap tracker, and quick party marker tools.",
-      "enabled": false,
+      "id": "stellar_raid_manager",
       "entrypoint": "plugins/stellar_raid_manager/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.9.1",
       "config": {
         "replace_game_countdown": true,
+        "countdown_seconds": 10,
         "mechanic_banners": true,
-        "death_recap": true,
-        "countdown_seconds": 10
-      }
+        "death_recap": true
+      },
+      "name": "Raid Manager & Pull Timer",
+      "enabled": false,
+      "description": "Enhanced raid pull countdown overlay, boss mechanic warning banners, death recap tracker, and quick party marker tools."
     },
     {
-      "id": "stellar_dungeon_hub",
-      "name": "Dungeon Hub & Fast Confirm",
-      "version": "2.0.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "gameplay",
-      "description": "Full Hero Dungeon & Raid switcher window + F1 quick-cycle actions (Normal/Hard/Master, Unstable Space, all Raids & difficulties, World Boss, direct Solo/Party entry, and Auto-Ready confirmation).",
-      "enabled": false,
+      "id": "stellar_dungeon_hub",
       "entrypoint": "plugins/stellar_dungeon_hub/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.0.0",
       "config": {
         "compact_confirm": true,
         "auto_accept_queue": false,
         "show_master_tier": true,
         "show_all_seasons": false
-      }
+      },
+      "name": "Dungeon Hub & Fast Confirm",
+      "enabled": false,
+      "description": "Full Hero Dungeon & Raid switcher window + F1 quick-cycle actions (Normal/Hard/Master, Unstable Space, all Raids & difficulties, World Boss, direct Solo/Party entry, and Auto-Ready confirmation)."
     },
     {
-      "id": "stellar_wardrobe_loadout",
-      "name": "Wardrobe Loadout Switcher",
-      "version": "1.6.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "appearance",
-      "description": "Legacy quick outfit slot saver (now built into Wardrobe -> Loadouts; optional to avoid overlap).",
-      "enabled": false,
+      "id": "stellar_wardrobe_loadout",
       "entrypoint": "plugins/stellar_wardrobe_loadout/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "1.6.0",
       "config": {
-        "include_weapon_skin": true,
+        "quick_bar": false,
         "persist_on_zone": true,
-        "quick_bar": false
-      }
+        "include_weapon_skin": true
+      },
+      "name": "Wardrobe Loadout Switcher",
+      "enabled": false,
+      "description": "Save unlimited client-side outfit + dye + weapon skin presets and swap between them with 1 click outside Camera Mode."
     },
     {
-      "id": "stellar_cooldown_bar",
-      "name": "Cooldown & Buff Tracker",
-      "version": "2.4.2",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "combat",
-      "description": "Tracks your key skill cooldowns, Ultimate charge, Imagine cooldowns, and active self-buff durations with decimal precision.",
-      "enabled": false,
+      "id": "stellar_cooldown_bar",
       "entrypoint": "plugins/stellar_cooldown_bar/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.4.2",
       "config": {
         "show_bar": true,
         "show_decimals": true,
-        "show_buffs": true,
-        "combat_only": false
-      }
+        "combat_only": false,
+        "show_buffs": true
+      },
+      "name": "Cooldown & Buff Tracker",
+      "enabled": false,
+      "description": "Tracks your key skill cooldowns, Ultimate charge, Imagine cooldowns, and active self-buff durations with decimal precision."
     },
     {
-      "id": "stellar_target_lens",
-      "name": "Target Lens & Cast Bar",
-      "version": "2.0.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "combat",
-      "description": "Enhanced target telemetry showing exact boss HP & percentage, break/stagger bar, shield value, and boss cast alerts.",
-      "enabled": false,
+      "id": "stellar_target_lens",
       "entrypoint": "plugins/stellar_target_lens/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.0.0",
       "config": {
         "show_target_hud": true,
         "show_hp_exact": true,
         "show_break_bar": true,
         "show_cast_bar": true
-      }
+      },
+      "name": "Target Lens & Cast Bar",
+      "enabled": false,
+      "description": "Enhanced target telemetry showing exact boss HP & percentage, break/stagger bar, shield value, and boss cast alerts."
     },
     {
-      "id": "stellar_stat_inspector",
-      "name": "Live Stat Inspector HUD",
-      "version": "2.3.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "combat",
-      "description": "Live telemetry of your real-time Crit, Haste, Mastery, Versatility, Luck, and Attack Power \u2014 updates dynamically with procs & buffs.",
-      "enabled": false,
+      "id": "stellar_stat_inspector",
       "entrypoint": "plugins/stellar_stat_inspector/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.3.0",
       "config": {
         "show_mini_hud": true,
         "show_percentages": true,
         "combat_highlight": true
-      }
+      },
+      "name": "Live Stat Inspector HUD",
+      "enabled": false,
+      "description": "Live telemetry of your real-time Crit, Haste, Mastery, Versatility, Luck, and Attack Power \u2014 updates dynamically with procs & buffs."
     },
     {
-      "id": "stellar_chat_tools",
-      "name": "Chat Tools & Quick Phrases",
-      "version": "3.4.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "social",
-      "description": "Chat timestamps, quick phrase macro buttons, whisper alerts, and channel convenience utilities.",
-      "enabled": false,
+      "id": "stellar_chat_tools",
       "entrypoint": "plugins/stellar_chat_tools/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "3.4.0",
       "config": {
+        "quick_phrases": true,
         "show_timestamps": true,
-        "whisper_alert": true,
-        "quick_phrases": true
-      }
+        "whisper_alert": true
+      },
+      "name": "Chat Tools & Quick Phrases",
+      "enabled": false,
+      "description": "Chat timestamps, quick phrase macro buttons, whisper alerts, and channel convenience utilities."
     },
     {
-      "id": "stellar_loadout_switcher",
-      "name": "Quick Loadout Switcher",
-      "version": "2.10.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "gameplay",
-      "description": "One-click combat build & talent preset switcher with quick F1 controls and notification feedback.",
-      "enabled": false,
+      "id": "stellar_loadout_switcher",
       "entrypoint": "plugins/stellar_loadout_switcher/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.10.0",
       "config": {
         "enable_hotkeys": true,
         "toast_feedback": true
-      }
+      },
+      "name": "Quick Loadout Switcher",
+      "enabled": false,
+      "description": "One-click combat build & talent preset switcher with quick F1 controls and notification feedback."
     },
     {
-      "id": "stellar_minimal_nameplate",
-      "name": "Minimal Nameplates",
-      "version": "2.3.2",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "visuals",
-      "description": "Declutter crowded towns and raids by stripping verbose overhead titles & guild tags while keeping clean player names.",
-      "enabled": false,
+      "id": "stellar_minimal_nameplate",
       "entrypoint": "plugins/stellar_minimal_nameplate/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.3.2",
       "config": {
         "hide_titles": true,
         "hide_guild_tags": true,
         "raid_only": false
-      }
+      },
+      "name": "Minimal Nameplates",
+      "enabled": false,
+      "description": "Declutter crowded towns and raids by stripping verbose overhead titles & guild tags while keeping clean player names."
     },
     {
-      "id": "stellar_entity_inspector",
-      "name": "Entity & Gear Inspector",
-      "version": "2.5.0",
-      "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "utilities",
-      "description": "Inspect yourself or nearby targets: Ability Score, UID, class/spec, world coordinates, and quick player card lookup.",
-      "enabled": false,
+      "id": "stellar_entity_inspector",
       "entrypoint": "plugins/stellar_entity_inspector/main.lua",
+      "author": "StarForge \u00b7 Ported from StellarProtocol",
+      "version": "2.5.0",
       "config": {
         "show_ability_score": true,
         "show_coordinates": true
-      }
-    },
-    {
-      "id": "starforge_cloud_outfits",
-      "name": "Custom Outfits Pack (Supabase)",
-      "version": "1.0.0",
-      "author": "StarForge",
-      "category": "appearance",
-      "description": "Opt-in Supabase Custom Outfits install pack. Downloads verified additive custom outfits (zero stock replacements) into standalone Wardrobe slots and syncs 10-slot default dyes. Off by default until enabled.",
-      "entrypoint": "main.lua",
+      },
+      "name": "Entity & Gear Inspector",
       "enabled": false,
-      "config": {
-        "include_outfits": true,
-        "include_emotes": false,
-        "auto_sync_check": true
-      }
+      "description": "Inspect yourself or nearby targets: Ability Score, UID, class/spec, world coordinates, and quick player card lookup."
     }
   ]
 }
