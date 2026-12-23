@@ -24,7 +24,7 @@
       "category": "photography",
       "description": "Pure-reflection JP/SEA Photo Studio tools: Hide Me, ModelShow Clone/Summon Ghost Visibility Fix, 3-Point MultiLight Studio Lamps, Render Scale SSAA, and Poser Studio (F6) quick launch.",
       "entrypoint": "plugins/stellar_photo_essentials/main.lua",
-      "enabled": true,
+      "enabled": false,
       "config": {
         "auto_fix_ghosts": true
       }
@@ -78,11 +78,11 @@
     },
     {
       "id": "starforge_perf_guard",
-      "name": "FPS Presets, Memory & Clock Guard",
+      "name": "Memory, Clock & Stuck-Key Guard",
       "version": "1.2.0",
       "author": "StarForge",
       "category": "qol",
-      "description": "Opt-in 1-click FPS preset switcher (Stock / Low 200+ MaxFPS / Medium / High DLSS / Max Photo) that leaves your in-game graphics untouched until selected, plus non-conflicting high-watermark Lua GC safety guard, Unity clock/timeScale & maxDeltaTime fix, 1-click memory purge, and Stuck Key (Q/F) recovery.",
+      "description": "Background high-watermark Lua GC safety guard, Unity clock/timeScale fix, 1-click memory purge, and Stuck Key (Q/F) recovery. FPS presets live in F1 -> Graphics.",
       "entrypoint": "plugins/starforge_perf_guard/main.lua",
       "enabled": true,
       "config": {
@@ -150,7 +150,7 @@
       "author": "StarForge \u00b7 Ported from StellarProtocol",
       "category": "gameplay",
       "description": "Full Hero Dungeon & Raid switcher window + F1 quick-cycle actions (Normal/Hard/Master, Unstable Space, all Raids & difficulties, World Boss, direct Solo/Party entry, and Auto-Ready confirmation).",
-      "enabled": true,
+      "enabled": false,
       "entrypoint": "plugins/stellar_dungeon_hub/main.lua",
       "config": {
         "compact_confirm": true,

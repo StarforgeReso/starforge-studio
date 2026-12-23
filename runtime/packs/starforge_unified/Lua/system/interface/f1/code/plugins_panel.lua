@@ -6,10 +6,11 @@
 local M = {}
 
 local WORKSPACE_LINKS = {
-  starforge_perf_guard     = { page = "graphics",          label = "Open Graphics Tab" },
+  starforge_perf_guard     = { page = "graphics",          label = "Open Graphics Tab",        overlap = "Presets live in Graphics tab" },
   stellar_wardrobe_loadout = { page = "local_sandbox",     label = "Open Wardrobe (Built-In)", overlap = "Built into Wardrobe -> Loadouts" },
   starforge_cloud_outfits  = { page = "local_sandbox",     label = "Open Wardrobe Outfits" },
-  stellar_photo_essentials = { page = "reflection_studio", label = "Open Photo & Poser" },
+  stellar_photo_essentials = { page = "reflection_studio", label = "Open Photo & Poser",       overlap = "Built into Photo & Poser" },
+  stellar_dungeon_hub      = { page = "daily_experience",  label = "Open Quest Finder",        overlap = "Built into Quest Finder" },
 }
 
 local function getPrefs()

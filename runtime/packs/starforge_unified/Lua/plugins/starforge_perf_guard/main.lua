@@ -292,32 +292,7 @@ function Plugin.OnLoad(a)
     end
   end)
 
-  -- Opt-In 1-Click FPS Tier Switcher Actions right in F1!
-  api.RegisterAction("Restore Stock In-Game Graphics (Turn Presets OFF)", function()
-    local _, msg = restoreStockGraphics()
-    return msg
-  end, "perf_guard.tier_off")
-
-  api.RegisterAction("Apply MAX FPS (Low · 200+ FPS · Heavy Passes OFF)", function()
-    local _, msg = applyFpsTier("low", "MAX FPS (Low · 43 Passes OFF · 300 Cap)")
-    return msg
-  end, "perf_guard.tier_low")
-
-  api.RegisterAction("Apply Balanced (Medium · 100% Scale)", function()
-    local _, msg = applyFpsTier("medium", "Balanced (Medium · 100% Scale)")
-    return msg
-  end, "perf_guard.tier_med")
-
-  api.RegisterAction("Apply High (DLSS 4 · 75% Scale)", function()
-    local _, msg = applyFpsTier("high", "High (DLSS 4)")
-    return msg
-  end, "perf_guard.tier_high")
-
-  api.RegisterAction("Apply Max (Photo / Screenshot Mode)", function()
-    local _, msg = applyFpsTier("max", "Max (Photo Mode)")
-    return msg
-  end, "perf_guard.tier_max")
-
+  -- Core Memory, Clock & Stuck-Key Guard Actions (FPS Presets live in F1 -> Graphics)
   api.RegisterAction("Purge Memory & Unused Assets Now", function()
     local _, msg = purgeMemory(true)
     return msg
@@ -332,6 +307,11 @@ function Plugin.OnLoad(a)
     local _, msg = fixStuckInput()
     return msg
   end, "perf_guard.fix_input")
+
+  api.RegisterAction("Restore Stock In-Game Graphics", function()
+    local _, msg = restoreStockGraphics()
+    return msg
+  end, "perf_guard.tier_off")
 
   api.SetStatusProvider(function()
     local tierTag = "STOCK"
