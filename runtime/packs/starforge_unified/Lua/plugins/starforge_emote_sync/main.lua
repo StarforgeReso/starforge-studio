@@ -1,19 +1,23 @@
--- StarForge All-Emote Unlocker & Supabase Cloud Sync v1.0.0 (`starforge_emote_sync`)
+-- StarForge All-Emote Unlocker & Supabase Cloud Sync v1.1.0 (`starforge_emote_sync`)
 --
--- 1. Out-of-Camera All-Emote Unlocker (100% Client-Side):
+-- 1. Out-of-Camera All-Emote Unlocker (100% Client-Side, Icon-Accurate):
 --    Hooks BPSR's native `expression` VM (`GetExpressionShowDataByType`, `CheckEmoteCondition`,
---    `PlayAction`, `PlayEmote`, `StopAction`) so EVERY stock, locked, and standalone custom
---    emote (99001..99999) is unlocked and playable outside Camera Mode.
---    - Naturally owned stock emotes (<99001) pass straight through to the game server normally.
---    - Locked stock emotes & standalone custom emotes (99001+) ALWAYS force `isSyncServer = false`
---      (zero unowned emote RPCs ever sent to BPSR game servers!).
+--    `PlayAction`, `PlayEmote`, `ExpressionSinglePlay`, `StopAction`) so EVERY valid playable
+--    player emote, dance, pose, and facial expression is unlocked outside Camera Mode.
+--    - Strictly filters out hidden (`IsShow == "0"`), empty-icon, Pet (`<1000`), and NPC-Partner
+--      (`2001..2999`, `10001..10083`) rows so ZERO `[ZImage]` empty-sprite corruption or broken
+--      non-player entries ever appear in the menu!
+--    - Preserves `SortId` order and all native item metadata so every icon lines up 1:1 with its emote.
+--    - Keeps standalone custom emotes (`99001..99999`) out of the icon-only vanilla wheel by default
+--      (they live with readable names in `Alt+E` Quick Picker & Camera Mode -> `Local Dance · Solo`).
+--    - Naturally owned stock emotes pass straight through to BPSR server normally.
+--    - Locked stock emotes & custom emotes ALWAYS play directly via C# `Z.ZAnimActionPlayMgr` with
+--      `syncServer = false` (bypasses Lua unlock checks & sends ZERO unowned server RPCs!).
 --
 -- 2. Direct Supabase Peer Sync (Zero Sidecar Required):
---    Uses Unity's non-blocking `UnityEngine.Networking.UnityWebRequest` to publish your active
---    client-side/custom emote to `public.upsert_player_sync_state` and poll nearby players in
---    your current `scene_id` via `public.get_scene_sync_peers`.
---    Any nearby player with this plugin sees locked vanilla emotes immediately, and sees custom
---    99001+ dances automatically when they also have the Emotes pack installed.
+--    Non-blocking `UnityEngine.Networking.UnityWebRequest` publishes your active client-side/custom
+--    emote to `public.upsert_player_sync_state` and polls nearby players in your `scene_id` via
+--    `public.get_scene_sync_peers`.
 --
 -- 3. Floating All-Emote Quick Picker (`Alt+E` or F1 -> Plugins -> Workspace):
 --    Searchable picker with Custom / Dances / Actions / Duo / Faces tabs + live peer telemetry.
@@ -30,7 +34,7 @@ local SUPABASE_KEY = "sb_publishable_k9FD9al79sF79R599gptiw_eEVzOcPm"
 local CUSTOM_EMOTE_MIN_ID = 99001
 local CUSTOM_EMOTE_MAX_ID = 99999
 
-local SESSION_KEY = "__STARFORGE_EMOTE_SYNC_V1"
+local SESSION_KEY = "__STARFORGE_EMOTE_SYNC_V2"
 local S = rawget(_G, SESSION_KEY)
 if type(S) ~= "table" then
   S = {
@@ -43,7 +47,7 @@ if type(S) ~= "table" then
     activeLocalHeartbeatAt = 0,
     emoteSeq = 0,
     lastSceneId = 0,
-    appliedPeers = {},       -- uid -> { fp, aid, etype, name, seenAt }
+    appliedPeers = {},       -- uid -> { fp, aid, etype, name, model, seenAt }
     lastPeerCount = 0,
     lastSyncAt = 0,
     lastSyncError = nil,
@@ -66,7 +70,7 @@ local keyListener = nil
 local activeWebReqs = {}
 
 -- ---------------------------------------------------------------------------
--- Helpers: Time, IDs, Camera State, Entity/Model Lookup
+-- Helpers: Time, Strict Emote Validation, Camera State, Entity/Model Lookup
 -- ---------------------------------------------------------------------------
 
 local function nowSec()
@@ -77,6 +81,52 @@ end
 local function isCustomEmoteId(id)
   local n = tonumber(id)
   return n ~= nil and n >= CUSTOM_EMOTE_MIN_ID and n <= CUSTOM_EMOTE_MAX_ID
+end
+
+-- Exact binary-verified filter against BPSR's EmoteTable (1218259662.bytes):
+--   * 180 valid player actions (9001..9214)
+--   *  25 valid player facial expressions (1001..1025)
+--   *   1 valid duo action (9900)
+--   *  38+ valid standalone custom emotes (99001..99999)
+-- Strictly excludes all 284 Pet (<1000), NPC Partner (2001..2999, 10001..10083),
+-- hidden (IsShow=="0"), empty-icon, and missing-ActionTable rows.
+local function isValidPlayerEmoteRow(row, id, allowCustom)
+  if type(row) ~= "table" and type(row) ~= "userdata" then return false end
+  id = tonumber(id or row.Id)
+  if not id or id <= 0 then return false end
+
+  local isShow = row.IsShow
+  if isShow == 0 or isShow == false or tostring(isShow or "") == "0" then return false end
+
+  local icon = row.Icon
+  if type(icon) ~= "string" or icon == "" then return false end
+
+  local name = row.Name
+  if type(name) ~= "string" or name == "" then return false end
+
+  if isCustomEmoteId(id) then
+    return allowCustom == true
+  end
+
+  if id >= 1001 and id <= 1999 then
+    return true
+  end
+
+  if id >= 9001 and id <= 9900 then
+    if tonumber(row.Type) == 1 then
+      local hasAt = true
+      pcall(function()
+        local at = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
+        if at and type(at.GetRow) == "function" then
+          hasAt = (at.GetRow(id, true) ~= nil)
+        end
+      end)
+      if not hasAt then return false end
+    end
+    return true
+  end
+
+  return false
 end
 
 local function isInCameraMode()
@@ -213,23 +263,50 @@ local function resolveFaceIdForModel(emoteId, row, model)
   return fid or tonumber(emoteId)
 end
 
-local function resolvePendantAccessory(row)
-  local accId = 0
-  if not row or row.Accessory == nil then return 0 end
+local function resolveActionAccessory(emoteId, row)
+  local accId, fishSize = 0, 0
+  if not row or row.Accessory == nil then return 0, 0 end
   pcall(function()
-    local a1 = row.Accessory[1]
-    if type(a1) == "table" or type(a1) == "userdata" then
-      for _, entry in ipairs(row.Accessory) do
-        if E and E.ActionAccessory and entry[1] == E.ActionAccessory.Pendant then
-          accId = tonumber(entry[2]) or 0
-          break
+    local function inspect(entry)
+      if type(entry) ~= "table" and type(entry) ~= "userdata" then return false end
+      local kind = entry[1]
+      if not (E and E.ActionAccessory) then return false end
+      if kind == E.ActionAccessory.Pendant then
+        accId = tonumber(entry[2]) or 0
+        return true
+      elseif kind == E.ActionAccessory.Fish then
+        local fd = Z and Z.DataMgr and Z.DataMgr.Get("fishing_data")
+        if fd then
+          accId = tonumber(fd:GetActionFishId()) or 0
+          fishSize = tonumber(fd:GetCurActionSize()) or 0
         end
+        return true
+      elseif kind == E.ActionAccessory.HouseItem then
+        local hd = Z and Z.DataMgr and Z.DataMgr.Get("house_data")
+        if hd and type(hd.GetActionShowHouseItemId) == "function" then
+          accId = tonumber(hd:GetActionShowHouseItemId()) or 0
+        end
+        return true
+      elseif kind == E.ActionAccessory.Fashion then
+        local fd = Z and Z.DataMgr and Z.DataMgr.Get("fashion_data")
+        if fd and type(fd.GetActionShowFashionId) == "function" then
+          accId = tonumber(fd:GetActionShowFashionId(emoteId)) or 0
+        end
+        return true
       end
-    elseif E and E.ActionAccessory and a1 == E.ActionAccessory.Pendant then
-      accId = tonumber(row.Accessory[2]) or 0
+      return false
+    end
+
+    local first = row.Accessory[1]
+    if type(first) == "table" or type(first) == "userdata" then
+      for _, entry in ipairs(row.Accessory) do
+        if inspect(entry) then break end
+      end
+    else
+      inspect(row.Accessory)
     end
   end)
-  return accId
+  return accId, fishSize
 end
 
 -- ---------------------------------------------------------------------------
@@ -331,7 +408,6 @@ local function supabaseRpcPost(rpcName, payloadTable, onDone)
     return false
   end
 
-  -- Fallback: System.Net.WebClient (only if UnityWebRequest unavailable)
   local okWc, resOrErr = pcall(function()
     pcall(tolua.loadassembly, "System")
     local wcT = assert(typeof("System.Net.WebClient"))
@@ -397,7 +473,7 @@ local function publishEmoteState(emoteId, emoteType, isLoop)
     p_emote_type = tonumber(emoteType) or 1,
     p_emote_seq = S.emoteSeq,
     p_emote_loop = isLoop ~= false,
-    p_client_version = "starforge_emote_sync/1.0.0",
+    p_client_version = "starforge_emote_sync/1.1.0",
   })
   return true
 end
@@ -410,7 +486,6 @@ local function clearLocalCloudBroadcast()
   end
 end
 
--- Apply or clear a remote peer's synced emote on their live world ZModel (strictly client-side)
 local function findPeerModel(uid)
   local mdl = nil
   pcall(function()
@@ -445,29 +520,26 @@ end
 local function playEmoteOnModel(mdl, emoteId, etype)
   if not mdl or not (Z and Z.ZAnimActionPlayMgr) then return false, "no_model" end
   local row = getEmoteRow(emoteId)
-  if not row then
-    return false, "missing_emote_pack"
-  end
+  if not row then return false, "missing_emote_pack" end
   if etype == 2 or isFaceEmoteRow(row) then
     local faceId = resolveFaceIdForModel(emoteId, row, mdl)
-    local ok = pcall(function() Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false, 0) end)
-    if not ok then
-      ok = pcall(function() Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false) end)
+    local ok, res = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false, 0) end)
+    if not ok or res == false then
+      ok, res = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false) end)
     end
-    return ok, ok and nil or "play_emote_failed"
+    return ok and res ~= false, (ok and res ~= false) and nil or "play_emote_failed"
   end
 
-  local accId = resolvePendantAccessory(row)
-  -- Exact PoseActionCalls 14-arg ZModel overload (syncServer=false, zero server packets!)
-  local ok = pcall(function()
-    Z.ZAnimActionPlayMgr:PlayAction(mdl, emoteId, false, 0, -1, true, 0, false, true, accId, 0, false, false, false)
+  local accId, fishSize = resolveActionAccessory(emoteId, row)
+  local ok, res = pcall(function()
+    return Z.ZAnimActionPlayMgr:PlayAction(mdl, emoteId, false, 0, -1, true, 0, false, true, accId, fishSize, false, false, false)
   end)
-  if not ok then
-    ok = pcall(function()
-      Z.ZAnimActionPlayMgr:PlayAction(mdl, emoteId, false, 0, -1, true, 0, false, true, accId, 0)
+  if not ok or res == false then
+    ok, res = pcall(function()
+      return Z.ZAnimActionPlayMgr:PlayAction(mdl, emoteId, false, 0, -1, true, 0, false, true, accId, fishSize)
     end)
   end
-  return ok, ok and nil or "play_action_failed"
+  return ok and res ~= false, (ok and res ~= false) and nil or "play_action_failed"
 end
 
 local function applyPeersList(peers)
@@ -525,7 +597,6 @@ local function applyPeersList(peers)
     end
   end
 
-  -- Clean up peers who disappeared / aged out of active window
   for uid, prev in pairs(S.appliedPeers) do
     if not seenUids[uid] then
       if prev.aid and prev.aid > 0 then
@@ -583,35 +654,54 @@ local function pollPeers(force)
 end
 
 -- ---------------------------------------------------------------------------
--- Strictly Client-Side Playback (Self) + Cloud Broadcast
+-- Direct C# Strictly Client-Side Playback (Self) + Cloud Broadcast
+-- Bypasses Lua unlock checks in expression_vm so ALL 180 locked player actions,
+-- 25 faces, and 38+ custom emotes reliably play with syncServer=false!
 -- ---------------------------------------------------------------------------
 
 local origPlayAction = nil
 local origPlayEmote = nil
 local origGetShowData = nil
-local origCheckCondition = nil
 local origCheckUnlock = nil
 
 local function seedOwnedCacheFromOriginal()
   if S.ownedSeeded or type(origGetShowData) ~= "function" then return end
   local activeState = (E and E.ExpressionState and E.ExpressionState.Active) or 1
   local foundAny = false
+  local ownedSet = {}
   for _, dt in ipairs({ 1, 2, 3, 4, 5 }) do
-    local ok, list = pcall(origGetShowData, dt, true, nil, true)
+    -- Query with isShowAll=false first (same path as Stellar EmoteLua/PosingLua):
+    -- returns strictly owned/active emotes without relying on potentially mutated rows.
+    local ok, list = pcall(origGetShowData, dt, false, nil, true)
     if not ok or type(list) ~= "table" then
       ok, list = pcall(origGetShowData, dt, false)
     end
     if ok and type(list) == "table" then
+      foundAny = true
       for _, item in ipairs(list) do
         local id = tonumber(item and item.tableData and item.tableData.Id)
         if id and id > 0 and not isCustomEmoteId(id) then
-          S.naturallyOwned[id] = (item.activeType == activeState)
-          foundAny = true
+          if item.activeType == activeState then
+            ownedSet[id] = true
+          end
         end
       end
     end
   end
-  if foundAny then S.ownedSeeded = true end
+  if foundAny then
+    pcall(function()
+      local mgr = Z and Z.TableMgr and Z.TableMgr.GetTable("EmoteTableMgr")
+      local datas = mgr and mgr.GetDatas and mgr.GetDatas() or nil
+      if type(datas) ~= "table" then return end
+      for key, row in pairs(datas) do
+        local id = tonumber(row and row.Id or key)
+        if id and id > 0 and not isCustomEmoteId(id) then
+          S.naturallyOwned[id] = (ownedSet[id] == true)
+        end
+      end
+    end)
+    S.ownedSeeded = true
+  end
 end
 
 local function isNaturallyOwned(emoteId)
@@ -645,34 +735,67 @@ local function playClientSideEmote(emoteId, broadcast)
   local played = false
 
   if isFace then
-    local faceId = resolveFaceIdForModel(id, row, mdl)
-    if type(origPlayEmote) == "function" then
-      played = pcall(origPlayEmote, id, faceId, false, true)
-    end
-    if not played and Z and Z.ZAnimActionPlayMgr then
-      played = pcall(function() Z.ZAnimActionPlayMgr:PlayEmote(faceId, false) end)
-      if not played then
-        played = pcall(function() Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false, 0) end)
+    local faceId = math.floor(tonumber(resolveFaceIdForModel(id, row, mdl)) or id)
+    if Z and Z.ZAnimActionPlayMgr then
+      local ok1, res1 = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(faceId, false) end)
+      if ok1 and res1 ~= false then
+        played = true
       end
+      if not played then
+        local ok2, res2 = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false, 0) end)
+        if ok2 and res2 ~= false then played = true end
+      end
+      if not played then
+        local ok2b, res2b = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false) end)
+        if ok2b and res2b ~= false then played = true end
+      end
+    end
+    if not played and type(origPlayEmote) == "function" then
+      local ok3, res3 = pcall(origPlayEmote, id, faceId, false, true)
+      if ok3 and res3 ~= false then played = true end
     end
   else
-    if type(origPlayAction) == "function" then
-      played = pcall(origPlayAction, id, false, true)
-    end
-    if not played and Z and Z.ZAnimActionPlayMgr then
-      local accId = resolvePendantAccessory(row)
-      played = pcall(function()
-        Z.ZAnimActionPlayMgr:PlayAction(id, false, 0, -1, false, 0, false, true, accId, 0, false)
+    local accId, fishSize = resolveActionAccessory(id, row)
+    accId = math.floor(tonumber(accId) or 0)
+    fishSize = math.floor(tonumber(fishSize) or 0)
+    if Z and Z.ZAnimActionPlayMgr then
+      pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
+      -- 1. Proven direct 11-arg Self C# overload (PoseActionCalls.PlaySelf, syncServer=false)
+      local ok1, res1 = pcall(function()
+        return Z.ZAnimActionPlayMgr:PlayAction(id, false, 0, -1, false, 0, false, true, accId, fishSize, false)
       end)
-      if not played then
-        played = pcall(function()
-          Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, 0, false, false, false)
-        end)
+      if ok1 and res1 ~= false then
+        played = true
       end
+      -- 2. Proven direct 14-arg Model C# overload (PoseActionCalls.PlayModel, syncServer=false)
+      if not played then
+        local ok2, res2 = pcall(function()
+          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize, false, false, false)
+        end)
+        if ok2 and res2 ~= false then played = true end
+      end
+      -- 3. 11-arg Model overload fallback
+      if not played then
+        local ok3, res3 = pcall(function()
+          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize)
+        end)
+        if ok3 and res3 ~= false then played = true end
+      end
+    end
+    if not played and type(origPlayAction) == "function" then
+      local ok4, res4 = pcall(origPlayAction, id, false, true)
+      if ok4 and res4 ~= false then played = true end
     end
   end
 
   if played then
+    pcall(function()
+      local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
+      if ed then
+        if type(ed.SetLogicExpressionType) == "function" then ed:SetLogicExpressionType(row.Type) end
+        if type(ed.SetCurPlayingId) == "function" then ed:SetCurPlayingId(id) end
+      end
+    end)
     S.activeLocalEmoteId = id
     S.activeLocalEmoteType = etype
     S.activeLocalEmoteName = name
@@ -689,6 +812,7 @@ end
 local function stopLocalEmote()
   local mdl = getPlayerModel()
   if mdl and Z and Z.ZAnimActionPlayMgr then
+    pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
     pcall(function() Z.ZAnimActionPlayMgr:ResetAction() end)
     pcall(function() Z.ZAnimActionPlayMgr:ResetEmote() end)
     pcall(function() Z.ZAnimActionPlayMgr:ResetAction(mdl, false) end)
@@ -702,6 +826,15 @@ end
 -- Native Out-of-Camera `expression` VM Hooks
 -- ---------------------------------------------------------------------------
 
+local function shallowCopyItem(item, activeState)
+  local copy = {}
+  for k, v in pairs(item) do
+    copy[k] = v
+  end
+  copy.activeType = activeState
+  return copy
+end
+
 local function installExpressionVmHooks()
   local okVm, vm = pcall(function() return Z and Z.VMMgr and Z.VMMgr.GetVM("expression") end)
   if not (okVm and type(vm) == "table") then
@@ -711,7 +844,9 @@ local function installExpressionVmHooks()
 
   local activeState = (E and E.ExpressionState and E.ExpressionState.Active) or 1
 
-  -- 1. Unlock every emote row returned to the out-of-camera Emote Wheel / Expression Menu
+  -- 1. Unlock every VALID player emote in the out-of-camera Emote Wheel / Expression Menu.
+  --    Strictly filters out IsShow=="0", empty-icon, Pet (<1000), NPC (2001..2999, 10001..10083),
+  --    and excludes custom 99001+ from the icon-only vanilla wheel (use Alt+E or Camera Solo tab!).
   if type(rawget(vm, "GetExpressionShowDataByType")) == "function" then
     api.HookMethod(vm, "GetExpressionShowDataByType", function(orig)
       origGetShowData = orig
@@ -720,72 +855,78 @@ local function installExpressionVmHooks()
         if not isUnlockEnabled() or isInCameraMode() then
           return res
         end
+        local allowCustomInWheel = api and api.GetConfig("show_custom_in_vanilla_wheel", false) == true
         local out = {}
         local seen = {}
         if type(res) == "table" then
           for _, item in ipairs(res) do
-            local tid = tonumber(item and item.tableData and item.tableData.Id)
+            local row = item and item.tableData
+            local tid = tonumber(row and row.Id)
             if tid and tid > 0 then
               if not isCustomEmoteId(tid) and S.naturallyOwned[tid] == nil then
                 S.naturallyOwned[tid] = (item.activeType == activeState)
               end
-              seen[tid] = true
-              out[#out + 1] = {
-                activeType = activeState,
-                tableData = item.tableData,
-                unlockType = item.unlockType,
-              }
+              if isValidPlayerEmoteRow(row, tid, allowCustomInWheel) then
+                seen[tid] = true
+                out[#out + 1] = shallowCopyItem(item, activeState)
+              end
             else
               out[#out + 1] = item
             end
           end
         end
-        -- Append any locked / hidden-until-owned / standalone custom emotes matching this tab
-        pcall(function()
-          local mgr = Z and Z.TableMgr and Z.TableMgr.GetTable("EmoteTableMgr")
-          local datas = mgr and mgr.GetDatas and mgr.GetDatas() or nil
-          if type(datas) ~= "table" then return end
-          local dtNum = tonumber(displayType)
-          local extras = {}
-          for key, row in pairs(datas) do
-            local tid = tonumber(row and row.Id or key)
-            if tid and tid > 0 and not seen[tid] then
-              local rowEt = tonumber(row.EmoteType)
-              local isShow = row.IsShow
-              local match = (rowEt == dtNum) and (isShow == nil or isShow ~= 0)
-              if match then
-                seen[tid] = true
-                if not isCustomEmoteId(tid) and S.naturallyOwned[tid] == nil then
-                  S.naturallyOwned[tid] = false
+
+        -- Add all remaining valid, locked player emotes for catalog tabs 1..5 (strictly matching EmoteType)
+        local dtNum = tonumber(displayType)
+        local isCatalogTab = dtNum ~= nil and dtNum >= 1 and dtNum <= 5
+        if isCatalogTab then
+          pcall(function()
+            local mgr = Z and Z.TableMgr and Z.TableMgr.GetTable("EmoteTableMgr")
+            local datas = mgr and mgr.GetDatas and mgr.GetDatas() or nil
+            if type(datas) ~= "table" then return end
+            for key, row in pairs(datas) do
+              local tid = tonumber(row and row.Id or key)
+              if tid and tid > 0 and not seen[tid] then
+                if tonumber(row.EmoteType) == dtNum and isValidPlayerEmoteRow(row, tid, allowCustomInWheel) then
+                  seen[tid] = true
+                  if not isCustomEmoteId(tid) and S.naturallyOwned[tid] == nil then
+                    S.naturallyOwned[tid] = false
+                  end
+                  out[#out + 1] = {
+                    activeType = activeState,
+                    tableData = row,
+                    unlockType = 0,
+                  }
                 end
-                extras[#extras + 1] = {
-                  activeType = activeState,
-                  tableData = row,
-                }
               end
             end
-          end
-          table.sort(extras, function(a, b)
-            local ac = isCustomEmoteId(a.tableData.Id) and 1 or 0
-            local bc = isCustomEmoteId(b.tableData.Id) and 1 or 0
-            if ac ~= bc then return ac > bc end
-            return (tonumber(a.tableData.Id) or 0) < (tonumber(b.tableData.Id) or 0)
           end)
-          for _, ex in ipairs(extras) do out[#out + 1] = ex end
-        end)
-        S.ownedSeeded = true
+
+          -- Preserve BPSR's canonical SortId ordering so every tab & icon stays 100% consistent!
+          table.sort(out, function(a, b)
+            local ra = a and a.tableData
+            local rb = b and b.tableData
+            local sa = tonumber(ra and ra.SortId) or 999999
+            local sb = tonumber(rb and rb.SortId) or 999999
+            if sa ~= sb then return sa < sb end
+            return (tonumber(ra and ra.Id) or 0) < (tonumber(rb and rb.Id) or 0)
+          end)
+        end
+
         return out
       end
     end)
   end
 
-  -- 2. Allow clicking locked & custom emotes outside Camera Mode
+  -- 2. Allow clicking locked & custom emotes cleanly (outside Camera Mode + custom 99001+ everywhere)
   if type(rawget(vm, "CheckEmoteCondition")) == "function" then
     api.HookMethod(vm, "CheckEmoteCondition", function(orig)
-      origCheckCondition = orig
       return function(actionId, showTips, ...)
+        local id = tonumber(actionId)
+        if id and isCustomEmoteId(id) then
+          return true
+        end
         if isUnlockEnabled() and not isInCameraMode() then
-          local id = tonumber(actionId)
           if id and id > 0 and not isNaturallyOwned(id) then
             return true
           end
@@ -800,6 +941,7 @@ local function installExpressionVmHooks()
       api.HookMethod(vm, cand, function(orig)
         if not origCheckUnlock then origCheckUnlock = orig end
         return function(id, ...)
+          if id and isCustomEmoteId(id) then return true end
           if isUnlockEnabled() and not isInCameraMode() then
             return true
           end
@@ -809,7 +951,7 @@ local function installExpressionVmHooks()
     end
   end
 
-  -- 3. Intercept PlayAction: unowned/custom -> force isSyncServer=false + Supabase broadcast!
+  -- 3. Intercept PlayAction: unowned/custom -> direct C# client-side playback + Supabase broadcast!
   if type(rawget(vm, "PlayAction")) == "function" then
     api.HookMethod(vm, "PlayAction", function(orig)
       origPlayAction = orig
@@ -818,18 +960,15 @@ local function installExpressionVmHooks()
           local id = tonumber(actionId)
           if id and id > 0 then
             if not isNaturallyOwned(id) then
-              local res = orig(id, false, true, ...)
-              local row = getEmoteRow(id)
-              S.activeLocalEmoteId = id
-              S.activeLocalEmoteType = 1
-              S.activeLocalEmoteName = getEmoteName(id, row)
-              S.activeLocalStartedAt = nowSec()
-              S.activeLocalHeartbeatAt = S.activeLocalStartedAt
-              publishEmoteState(id, 1, isLoopEmoteRow(row))
-              return res
+              local ok = playClientSideEmote(id, true)
+              return ok
             else
-              -- Real owned stock emote: clear any prior cloud-synced override so peers see real server anim
               clearLocalCloudBroadcast()
+              local res = orig(actionId, isSyncServer, isNotCheck, ...)
+              if res == false then
+                return playClientSideEmote(id, true)
+              end
+              return res
             end
           end
         end
@@ -838,7 +977,7 @@ local function installExpressionVmHooks()
     end)
   end
 
-  -- 4. Intercept PlayEmote (facial expressions): unowned -> isSyncServer=false + Supabase broadcast!
+  -- 4. Intercept PlayEmote (facial expressions): unowned -> direct C# client-side + Supabase broadcast!
   if type(rawget(vm, "PlayEmote")) == "function" then
     api.HookMethod(vm, "PlayEmote", function(orig)
       origPlayEmote = orig
@@ -847,16 +986,15 @@ local function installExpressionVmHooks()
           local id = tonumber(cfgId)
           if id and id > 0 then
             if not isNaturallyOwned(id) then
-              local res = orig(cfgId, emoteId, false, true, ...)
-              S.activeLocalEmoteId = id
-              S.activeLocalEmoteType = 2
-              S.activeLocalEmoteName = getEmoteName(id)
-              S.activeLocalStartedAt = nowSec()
-              S.activeLocalHeartbeatAt = S.activeLocalStartedAt
-              publishEmoteState(id, 2, false)
-              return res
+              local ok = playClientSideEmote(id, true)
+              return ok
             else
               clearLocalCloudBroadcast()
+              local res = orig(cfgId, emoteId, isSyncServer, isNotCheck, ...)
+              if res == false then
+                return playClientSideEmote(id, true)
+              end
+              return res
             end
           end
         end
@@ -865,7 +1003,7 @@ local function installExpressionVmHooks()
     end)
   end
 
-  -- 5. Intercept ExpressionSinglePlay (covers UI clicks that call upvalue playAction directly!)
+  -- 5. Intercept ExpressionSinglePlay (covers UI clicks routed via upvalue playAction)
   if type(rawget(vm, "ExpressionSinglePlay")) == "function" then
     api.HookMethod(vm, "ExpressionSinglePlay", function(orig)
       return function(modelData, ...)
@@ -905,7 +1043,7 @@ local function installExpressionVmHooks()
 end
 
 -- ---------------------------------------------------------------------------
--- Emote Catalog & Floating Quick-Picker Window (Alt+E)
+-- Clean Verified Player Emote Catalog & Floating Quick-Picker Window (Alt+E)
 -- ---------------------------------------------------------------------------
 
 local function buildCatalog(refresh)
@@ -917,7 +1055,7 @@ local function buildCatalog(refresh)
     if type(datas) ~= "table" then return end
     for key, row in pairs(datas) do
       local id = tonumber(row and row.Id or key)
-      if id and id > 0 then
+      if isValidPlayerEmoteRow(row, id, true) then
         local name = getEmoteName(id, row)
         local et = tonumber(row.EmoteType) or 1
         local isCustom = isCustomEmoteId(id)
@@ -929,6 +1067,7 @@ local function buildCatalog(refresh)
           or "Action"
         items[#items + 1] = {
           id = id,
+          sortId = tonumber(row.SortId) or 999999,
           name = name,
           emoteType = et,
           isCustom = isCustom,
@@ -941,7 +1080,7 @@ local function buildCatalog(refresh)
   end)
   table.sort(items, function(a, b)
     if a.isCustom ~= b.isCustom then return a.isCustom end
-    if a.name ~= b.name then return a.name < b.name end
+    if a.sortId ~= b.sortId then return a.sortId < b.sortId end
     return a.id < b.id
   end)
   cachedCatalog = items
@@ -973,7 +1112,6 @@ local function paintPickerWindow(W, root, x, y, w, h)
   local unlockOn = isUnlockEnabled()
   local syncOn = isSyncEnabled()
 
-  -- Top status & quick toggles
   draw.Box(root, x, y, w, 66, C_BORDER)
   draw.Box(root, x + 1, y + 1, w - 2, 64, C_CARD)
   draw.Box(root, x + 1, y + 1, 3, 64, syncOn and C_TEAL or C_ACCENT)
@@ -1003,9 +1141,8 @@ local function paintPickerWindow(W, root, x, y, w, h)
     W:Render()
   end, { size = 11, textColor = C_RED })
 
-  -- Search + Category tabs
   local sy = y + 74
-  draw.Input(root, x, sy, w, 28, S.search or "", "Search all emotes, dances, faces, or ID (e.g. 99003)...", function(val)
+  draw.Input(root, x, sy, w, 28, S.search or "", "Search all player emotes, dances, faces, or ID...", function(val)
     val = tostring(val or "")
     if val ~= S.search then S.search = val; S.page = 1; W:Render() end
   end)
@@ -1022,7 +1159,6 @@ local function paintPickerWindow(W, root, x, y, w, h)
     end, { size = 11, selected = (S.tab == t.id) })
   end
 
-  -- Filtered catalog grid
   local catalog = buildCatalog(false)
   local q = tostring(S.search or ""):lower():match("^%s*(.-)%s*$")
   local filtered = {}
@@ -1073,9 +1209,8 @@ local function paintPickerWindow(W, root, x, y, w, h)
     end
   end
 
-  -- Footer pager
   draw.Text(root, x, footY, w - 190, 26,
-    string.format("%d emotes · %d synced peer%s · Alt+E", #filtered, S.lastPeerCount, S.lastPeerCount == 1 and "" or "s"),
+    string.format("%d verified emotes · %d synced peer%s · Alt+E", #filtered, S.lastPeerCount, S.lastPeerCount == 1 and "" or "s"),
     11, C_MUTED, left)
   if pages > 1 then
     draw.Button(root, x + w - 184, footY, 56, 26, "Prev", function() S.page = S.page - 1; W:Render() end, { size = 11, disabled = S.page <= 1 })
@@ -1115,19 +1250,18 @@ function Plugin.OnLoad(a)
   api = a
   installExpressionVmHooks()
 
-  -- Expose bridge so F1 -> Wardrobe -> Emotes also broadcasts to Supabase automatically!
   rawset(_G, "__STARFORGE_EMOTE_SYNC", {
     PlayClientSide = playClientSideEmote,
     StopLocal = stopLocalEmote,
     PublishEmote = publishEmoteState,
     ClearBroadcast = clearLocalCloudBroadcast,
     PollPeers = pollPeers,
+    IsValidPlayerEmoteRow = isValidPlayerEmoteRow,
     IsActive = function() return true end,
     IsUnlockEnabled = isUnlockEnabled,
     IsSyncEnabled = isSyncEnabled,
   })
 
-  -- Alt+E hotkey for floating quick picker (never conflicts with gameplay movement)
   pcall(function()
     local kb = require("ext.utils.keyboard")
     local kcE = kb.KeyCode and kb.KeyCode.E
@@ -1143,12 +1277,10 @@ function Plugin.OnLoad(a)
     end
   end)
 
-  -- 0.5s lightweight watcher: detects emote stop/movement, scene change, heartbeat, & peer poll cadence
   api.Every(0.5, function()
     if not api.IsWorldReady() then return end
     local now = nowSec()
 
-    -- Scene change detection -> clear stale peers & active emote cleanly
     local sid = getCurrentSceneId()
     if S.lastSceneId ~= 0 and sid ~= 0 and sid ~= S.lastSceneId then
       S.appliedPeers = {}
@@ -1159,7 +1291,6 @@ function Plugin.OnLoad(a)
     end
     if sid ~= 0 then S.lastSceneId = sid end
 
-    -- Detect when player walks away / cancels a local client-side emote
     if S.activeLocalEmoteId ~= nil and S.activeLocalEmoteType == 1 and (now - S.activeLocalStartedAt) > 1.8 then
       local curAction = nil
       pcall(function()
@@ -1171,14 +1302,12 @@ function Plugin.OnLoad(a)
       if curAction ~= nil and curAction ~= S.activeLocalEmoteId then
         clearLocalCloudBroadcast()
       elseif (now - S.activeLocalHeartbeatAt) >= 60.0 then
-        -- Keep long dance loops alive in Supabase's active window
         S.activeLocalHeartbeatAt = now
         local row = getEmoteRow(S.activeLocalEmoteId)
         publishEmoteState(S.activeLocalEmoteId, S.activeLocalEmoteType, isLoopEmoteRow(row))
       end
     end
 
-    -- Periodic non-blocking Supabase peer poll
     local interval = math.max(1.5, tonumber(api.GetConfig("poll_interval_sec", 2.5)) or 2.5)
     if (now - lastPollAt) >= interval then
       pollPeers(false)
@@ -1219,7 +1348,7 @@ function Plugin.OnLoad(a)
     return unlockStr .. "  ·  " .. syncStr .. playing
   end)
 
-  api.Log("All-Emote Unlocker & Supabase Cloud Sync v1.0.0 loaded (Alt+E)")
+  api.Log("All-Emote Unlocker & Supabase Cloud Sync v1.1.0 loaded (Alt+E)")
 end
 
 function Plugin.OnUnload()

@@ -6,9 +6,10 @@
       "id": "starforge_emote_sync",
       "entrypoint": "plugins/starforge_emote_sync/main.lua",
       "author": "StarForge",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "config": {
         "unlock_outside_camera": true,
+        "show_custom_in_vanilla_wheel": false,
         "sync_enabled": true,
         "region": "global",
         "poll_interval_sec": 2.5,

@@ -965,13 +965,26 @@ end
 local cachedCatalog = nil
 
 local function emoteTypeLabel(etype)
-  if etype == 1 then return "Emote"
-  elseif etype == 2 then return "Action"
+  if etype == 1 then return "Action"
+  elseif etype == 2 then return "Dance"
   elseif etype == 3 then return "Duo"
   elseif etype == 4 then return "Face"
-  elseif etype == 5 then return "Dance"
+  elseif etype == 5 then return "Special"
+  elseif etype == 99 then return "Custom"
   end
-  return "Type " .. tostring(etype or "?")
+  return "Action"
+end
+
+local function isValidPlayerEmote(row, numId)
+  if not numId or numId <= 0 then return false end
+  local isShow = row.IsShow
+  if isShow == 0 or isShow == false or tostring(isShow or "") == "0" then return false end
+  if type(row.Icon) ~= "string" or row.Icon == "" then return false end
+  if type(row.Name) ~= "string" or row.Name == "" then return false end
+  if numId >= 99001 and numId <= 99999 then return true end
+  if numId >= 1001 and numId <= 1999 then return true end
+  if numId >= 9001 and numId <= 9900 then return true end
+  return false
 end
 
 function M.GetEmoteCatalog(refresh)
@@ -985,23 +998,28 @@ function M.GetEmoteCatalog(refresh)
     if type(datas) ~= "table" then return end
     for id, row in pairs(datas) do
       local numId = tonumber(row.Id or id)
-      if numId and numId > 0 then
-        local name = tostring(row.Name or row.EmoteName or "")
-        if name == "" then name = "Action #" .. tostring(numId) end
-        local etype = tonumber(row.Type) or 0
+      if isValidPlayerEmote(row, numId) then
+        local name = tostring(row.Name or "")
+        local isCustom = numId >= 99001 and numId <= 99999
+        local etype = isCustom and 5 or (tonumber(row.EmoteType) or tonumber(row.Type) or 1)
+        local lbl = isCustom and "Custom" or emoteTypeLabel(etype)
         items[#items + 1] = {
           id = numId,
+          sortId = tonumber(row.SortId) or 999999,
           name = name,
           type = etype,
-          typeLabel = emoteTypeLabel(etype),
+          typeLabel = lbl,
           icon = row.Icon,
-          search = (name .. " " .. tostring(numId) .. " " .. emoteTypeLabel(etype)):lower(),
+          search = (name .. " " .. tostring(numId) .. " " .. lbl):lower(),
         }
       end
     end
   end)
   table.sort(items, function(a, b)
-    if a.type ~= b.type then return a.type < b.type end
+    local ac = (a.id >= 99001) and 0 or 1
+    local bc = (b.id >= 99001) and 0 or 1
+    if ac ~= bc then return ac < bc end
+    if a.sortId ~= b.sortId then return a.sortId < b.sortId end
     return a.id < b.id
   end)
   cachedCatalog = items

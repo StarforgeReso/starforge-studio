@@ -2,7 +2,7 @@
 local M = {}
 local cjson = require("cjson")
 local tabs={{"outfits","Outfits"},{"dyes","Dye Presets"},{"loadouts","Loadouts"},{"emotes","Emotes"}}
-local filters={{0,"All"},{2,"Actions"},{1,"Emotes"},{5,"Dances"},{3,"Duo"},{4,"Faces"}}
+local filters={{0,"All"},{1,"Actions"},{2,"Dances"},{5,"Custom"},{3,"Duo"},{4,"Faces"}}
 
 local loadoutCache = nil
 local function loadoutPath()
