@@ -928,25 +928,85 @@ def _patch_model_config_bundles(patch_dir: Path, outfits: list[dict[str, Any]]) 
         idxs = struct.unpack_from("<4i", col_payload, p)
         p += 16
         col_map[nm] = idxs
+    vec_count = struct.unpack_from("<I", col_payload, p)[0]
     vec_tail = col_payload[p:]
+    assert 4 + vec_count * 16 == len(vec_tail), f"modelequipcolorconfig vector tail mismatch: {vec_count} vs {len(vec_tail)}"
+
+    def _extract_mat_colors(spec: dict[str, Any]) -> tuple[list[tuple[float, float, float, float]] | None, list[tuple[float, float, float, float]] | None]:
+        dm = spec.get("default_mat") or spec.get("defaultMat")
+        if isinstance(dm, dict) and isinstance(dm.get("base_0"), list) and len(dm["base_0"]) == 5:
+            b0 = [tuple(float(v) for v in (list(c) + [1.0, 1.0, 1.0, 1.0])[:4]) for c in dm["base_0"]]
+            ex_raw = dm.get("ex_02")
+            ex = [tuple(float(v) for v in (list(c) + [1.0, 1.0, 1.0, 1.0])[:4]) for c in ex_raw] if (isinstance(ex_raw, list) and len(ex_raw) == 4) else None
+            return b0, ex
+        # Fallback: parse custom _mat bundle on disk (e.g. 9900XX030.bundle) for 4-slot or legacy outfits
+        fid = int(spec.get("fashion_id") or 0)
+        slot_num = int(spec.get("slot_num") or (fid - 7099000 if fid > 7099000 else 0))
+        mat_bh = 990000000 + slot_num * 1000 + 30
+        mp_b = patch_dir / f"{mat_bh}.bundle"
+        if slot_num > 0 and mp_b.exists():
+            try:
+                env_m = UnityPy.load(str(mp_b))
+                mb = next((o for o in env_m.objects if o.type.name == "MonoBehaviour"), None)
+                if mb is not None:
+                    raw_m = mb.get_raw_data()
+                    nlen = struct.unpack_from("<I", raw_m, 28)[0]
+                    off = 32 + ((nlen + 3) & ~3)
+                    c0 = struct.unpack_from("<I", raw_m, off)[0]
+                    off += 4
+                    if c0 == 5:
+                        b0 = [struct.unpack_from("<4f", raw_m, off + i * 16) for i in range(5)]
+                        off += 80
+                        ex = None
+                        if off + 4 <= len(raw_m):
+                            c1 = struct.unpack_from("<I", raw_m, off)[0]
+                            off += 4
+                            if c1 == 4 and off + 64 <= len(raw_m):
+                                ex = [struct.unpack_from("<4f", raw_m, off + i * 16) for i in range(4)]
+                        return b0, ex
+            except Exception:
+                pass
+        return None, None
 
     added_colors = 0
     extra_col = bytearray()
+    extra_vecs = bytearray()
+    cur_vec_count = vec_count
     for spec in outfits:
         pref = str(spec["prefix"])
         if pref in col_map:
             continue
         tpl_slot = spec.get("template_slot") or ("magic01up02" if int(spec.get("dye_slots", 10)) == 10 else "band01")
-        idxs = col_map.get(f"ch_f_simplesuit_{tpl_slot}", col_map.get("ch_f_simplesuit_magic01up02", (0, 0, 0, 0)))
+        fallback_idxs = col_map.get(f"ch_f_simplesuit_{tpl_slot}", col_map.get("ch_f_simplesuit_magic01up02", (0, 5, 6, 5)))
+        b0, ex = _extract_mat_colors(spec)
+        if b0 is not None:
+            idx_b0 = cur_vec_count
+            for rgba in b0:
+                extra_vecs += struct.pack("<4f", *rgba)
+            cur_vec_count += 5
+            if ex is not None and int(spec.get("dye_slots", 10)) >= 8:
+                idx_ex = cur_vec_count
+                for rgba in ex:
+                    extra_vecs += struct.pack("<4f", *rgba)
+                cur_vec_count += 4
+            else:
+                idx_ex = 6  # stock 5x[0,0,0,0] empty Ex_02 slice for 4-slot outfits
+            idxs = (idx_b0, 5, idx_ex, 5)
+        else:
+            idxs = fallback_idxs
         nb = pref.encode("utf-8")
         extra_col += bytes([len(nb)]) + nb + struct.pack("<4i", *idxs)
         col_map[pref] = idxs
         added_colors += 1
 
-    new_col_payload = struct.pack("<I", entry_count + added_colors) + col_payload[4:p] + bytes(extra_col) + vec_tail
+    if extra_vecs:
+        extra_vecs += struct.pack("<4f", 0.0, 0.0, 0.0, 0.0)
+        cur_vec_count += 1
+    new_vec_tail = struct.pack("<I", cur_vec_count) + vec_tail[4:] + bytes(extra_vecs)
+    new_col_payload = struct.pack("<I", entry_count + added_colors) + col_payload[4:p] + bytes(extra_col) + new_vec_tail
     ta_col.set_raw_data(_build_raw_textasset(col_name, new_col_payload))
     (patch_dir / f"{MODEL_EQUIP_COLOR_RT_BH}.bundle").write_bytes(_repack_stock_patch_bundle(env_col))
-    return {"added_models": added_models, "added_colors": added_colors}
+    return {"added_models": added_models, "added_colors": added_colors, "vector_count": cur_vec_count}
 
 
 def _patch_action_table(patch_dir: Path, emotes: list[dict[str, Any]]) -> dict[str, int]:
