@@ -155,10 +155,128 @@ def _extract_textasset_payload(raw_obj: bytes) -> tuple[str, bytes]:
     return name, raw_obj[start : start + slen]
 
 
-def _ensure_patch_backup(patch_dir: Path, filename: str) -> Path:
-    PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    bk = PATCH_BACKUP_DIR / f"{filename}.orig"
-    src = patch_dir / filename
+def _md5_file(path: Path) -> str:
+    h = hashlib.md5()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest().lower()
+
+
+_MD5LIST_CACHE: dict[str, tuple[float, dict[str, tuple[str, int]]]] = {}
+
+
+def _load_md5list(game_root: Path) -> dict[str, tuple[str, int]]:
+    """Parse `<game_root>/md5list.txt` -> `{rel_posix_path: (md5_hex, size_bytes)}` (cached by mtime)."""
+    md5_path = game_root / "md5list.txt"
+    if not md5_path.exists():
+        return {}
+    try:
+        mtime = md5_path.stat().st_mtime
+    except OSError:
+        return {}
+    cache_key = str(md5_path.resolve()).lower()
+    cached = _MD5LIST_CACHE.get(cache_key)
+    if cached and cached[0] == mtime:
+        return cached[1]
+    table: dict[str, tuple[str, int]] = {}
+    try:
+        for line in md5_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.strip().split(",")
+            if len(parts) < 3:
+                continue
+            digest = parts[0].strip().lower()
+            try:
+                size = int(parts[1].strip())
+            except ValueError:
+                continue
+            rel = parts[2].strip().replace("\\", "/")
+            if len(digest) == 32 and rel:
+                table[rel] = (digest, size)
+    except Exception:
+        return {}
+    _MD5LIST_CACHE[cache_key] = (mtime, table)
+    return table
+
+
+def _game_root_from_patch_dir(patch_dir: Path) -> Path | None:
+    try:
+        cand = patch_dir.resolve().parents[3]
+        if (cand / "md5list.txt").exists() or (cand / "BPSR_Data").exists():
+            return cand
+    except IndexError:
+        pass
+    return None
+
+
+def _is_stock_english_text_table(path: Path) -> bool:
+    """Return True if `1775301618.bytes` parses cleanly with zero StarForge keys (>= 2147000000)."""
+    try:
+        d = path.read_bytes()
+        if len(d) < 4:
+            return False
+        cnt = struct.unpack_from("<I", d, 0)[0]
+        p = 4
+        max_k = 0
+        for _ in range(cnt):
+            if p + 6 > len(d):
+                return False
+            k, sl = struct.unpack_from("<IH", d, p)
+            if k > max_k:
+                max_k = k
+            p += 6 + sl
+        return p == len(d) and max_k < 2147000000
+    except Exception:
+        return False
+
+
+def _ensure_versioned_backup(
+    src: Path,
+    bk: Path,
+    game_root: Path | None,
+    md5list_rel: str,
+    label: str,
+) -> Path:
+    """Ensure `.orig` backup matches the currently installed BPSR build (`md5list.txt`).
+
+    - When the live file matches `md5list.txt`, automatically refreshes missing/stale `.orig`
+      backups so BPSR updates are picked up seamlessly.
+    - When `md5list.txt` expects a newer hash and NEITHER live NOR `.orig` matches it, raises
+      a clear RuntimeError instead of silently rolling back a newer game update.
+    - For region hot-downloaded tables absent from `md5list.txt` (`1775301618.bytes`), auto-
+      refreshes `.orig` whenever the live file is verified unmodded stock.
+    """
+    bk.parent.mkdir(parents=True, exist_ok=True)
+    expected: tuple[str, int] | None = None
+    if game_root is not None:
+        expected = _load_md5list(game_root).get(md5list_rel)
+
+    if expected is not None:
+        exp_md5, exp_size = expected
+        if src.exists() and src.stat().st_size == exp_size and _md5_file(src) == exp_md5:
+            if not bk.exists() or bk.stat().st_size != exp_size or _md5_file(bk) != exp_md5:
+                shutil.copy2(src, bk)
+            return bk
+        if bk.exists() and bk.stat().st_size == exp_size and _md5_file(bk) == exp_md5:
+            return bk
+        ver_note = ""
+        if game_root is not None and (game_root / "verlist.txt").exists():
+            try:
+                ver_txt = (game_root / "verlist.txt").read_text(encoding="utf-8", errors="ignore").strip().split(",")[0].strip()
+                if ver_txt:
+                    ver_note = f" (build {ver_txt})"
+            except Exception:
+                pass
+        raise RuntimeError(
+            f"BPSR updated{ver_note} and `{label}` does not match the cached stock backup "
+            f"(expected MD5 {exp_md5[:10]}). Close BPSR, run StarLauncher -> Verify / Repair "
+            f"once (restores stock Patch tables in a few seconds), then click Sync again."
+        )
+
+    if src.exists() and src.name == "1775301618.bytes" and _is_stock_english_text_table(src):
+        if not bk.exists() or _md5_file(src) != _md5_file(bk):
+            shutil.copy2(src, bk)
+        return bk
     if not bk.exists():
         if not src.exists():
             raise FileNotFoundError(f"Missing Patch file to back up: {src}")
@@ -166,15 +284,99 @@ def _ensure_patch_backup(patch_dir: Path, filename: str) -> Path:
     return bk
 
 
+def _restore_patch_file_safe(patch_dir: Path, filename: str, legacy_bk: Path | None = None) -> bool:
+    """Restore a Patch file from its `.orig` backup ONLY if that backup matches `md5list.txt`."""
+    if not patch_dir.exists():
+        return False
+    game_root = _game_root_from_patch_dir(patch_dir)
+    expected = (
+        _load_md5list(game_root).get(f"BPSR_Data/StreamingAssets/container/Patch/{filename}")
+        if game_root is not None
+        else None
+    )
+    src = patch_dir / filename
+    candidates = [PATCH_BACKUP_DIR / f"{filename}.orig"]
+    if legacy_bk is not None and legacy_bk not in candidates:
+        candidates.append(legacy_bk)
+
+    if expected is not None:
+        exp_md5, exp_size = expected
+        if src.exists() and src.stat().st_size == exp_size and _md5_file(src) == exp_md5:
+            # Live file is already stock for the current patch; refresh primary backup and drop stale backups.
+            PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+            primary = candidates[0]
+            if not primary.exists() or primary.stat().st_size != exp_size or _md5_file(primary) != exp_md5:
+                shutil.copy2(src, primary)
+            return False
+        for bk in candidates:
+            if bk.exists() and bk.stat().st_size == exp_size and _md5_file(bk) == exp_md5:
+                shutil.copy2(bk, src)
+                return True
+        # Never overwrite a newer game patch with a stale .orig backup!
+        return False
+
+    if filename == "1775301618.bytes" and src.exists() and _is_stock_english_text_table(src):
+        PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        primary = candidates[0]
+        if not primary.exists() or _md5_file(src) != _md5_file(primary):
+            shutil.copy2(src, primary)
+        return False
+    for bk in candidates:
+        if bk.exists():
+            shutil.copy2(bk, src)
+            return True
+    return False
+
+
+def _ensure_patch_backup(patch_dir: Path, filename: str) -> Path:
+    bk = PATCH_BACKUP_DIR / f"{filename}.orig"
+    src = patch_dir / filename
+    game_root = _game_root_from_patch_dir(patch_dir)
+    return _ensure_versioned_backup(
+        src=src,
+        bk=bk,
+        game_root=game_root,
+        md5list_rel=f"BPSR_Data/StreamingAssets/container/Patch/{filename}",
+        label=f"Patch/{filename}",
+    )
+
+
 def _ensure_meta_pkg_backup(game_root: Path) -> Path:
-    PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
     bk = PATCH_BACKUP_DIR / "meta.pkg.orig"
     src = core.container_dir(game_root) / "meta.pkg"
-    if not bk.exists():
-        if not src.exists():
-            raise FileNotFoundError(f"Missing meta.pkg to back up: {src}")
-        shutil.copy2(src, bk)
-    return bk
+    return _ensure_versioned_backup(
+        src=src,
+        bk=bk,
+        game_root=game_root,
+        md5list_rel="BPSR_Data/StreamingAssets/container/meta.pkg",
+        label="container/meta.pkg",
+    )
+
+
+def _preflight_stock_backups(
+    game_root: Path,
+    need_outfits: bool,
+    need_emotes: bool,
+) -> None:
+    """Validate/refresh all needed `.orig` stock backups against `md5list.txt` before mutating files."""
+    patch_dir = core.container_dir(game_root) / "Patch"
+    _ensure_meta_pkg_backup(game_root)
+    files = ["630152020.bytes", "1775301618.bytes"]
+    if need_outfits:
+        files.extend([
+            "2871405756.bytes",
+            "3425461443.bytes",
+            f"{MODEL_STRING_POOL_BH}.bundle",
+            f"{MODEL_EQUIP_COLOR_RT_BH}.bundle",
+        ])
+    if need_emotes:
+        files.extend([
+            "3413812338.bytes",
+            "1218259662.bytes",
+            f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
+        ])
+    for fn in files:
+        _ensure_patch_backup(patch_dir, fn)
 
 
 def load_local_state() -> dict[str, Any]:
@@ -578,9 +780,7 @@ def _parse_model_string_pool(payload: bytes):
 def _patch_model_config_bundles(patch_dir: Path, outfits: list[dict[str, Any]]) -> dict[str, Any]:
     UnityPy = _require_unitypy()
     for legacy_bh in (MODEL_LOD_CONFIG_BH, TEX_NAME_PC_CONFIG_BH, EQUIP_COLOR_CONFIG_BH):
-        lbk = PATCH_BACKUP_DIR / f"{legacy_bh}.bundle.orig"
-        if lbk.exists():
-            shutil.copy2(lbk, patch_dir / f"{legacy_bh}.bundle")
+        _restore_patch_file_safe(patch_dir, f"{legacy_bh}.bundle")
 
     # 1. bin/model/modelstringpool (1220401673.bundle)
     bk_pool = _ensure_patch_backup(patch_dir, f"{MODEL_STRING_POOL_BH}.bundle")
@@ -741,7 +941,8 @@ def _patch_emote_table(patch_dir: Path, emotes: list[dict[str, Any]]) -> dict[st
 
 def _patch_animinfo_bundle(game_root: Path, emotes: list[dict[str, Any]]) -> dict[str, int]:
     UnityPy = _require_unitypy()
-    orig_backup = core.ensure_bundle_backup(game_root, core.ANIMINFO_BUNDLE_HASH)
+    patch_dir = core.container_dir(game_root) / "Patch"
+    orig_backup = _ensure_patch_backup(patch_dir, f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
     env = UnityPy.load(orig_backup.read_bytes())
     ta_obj = next((o for o in env.objects if o.type.name == "TextAsset"), None)
     if ta_obj is None:
@@ -909,6 +1110,13 @@ def sync_cloud_pack(
     if not cloud_outfits and not cloud_emotes:
         return restore_stock_pack(game_root, progress_cb=progress_cb)
 
+    local_custom_emotes = _load_local_custom_emotes()
+    need_emotes = bool(cloud_emotes) or any(
+        (patch_dir / f"{int(le['bundle_hash'])}.bundle").exists() for le in local_custom_emotes
+    )
+    emit("Verifying stock Patch backups against current BPSR version (md5list.txt)…")
+    _preflight_stock_backups(game_root, need_outfits=bool(cloud_outfits), need_emotes=need_emotes)
+
     # Count total bundles for progress reporting
     total_bundles = sum(len(o.get("bundle_manifest") or []) for o in cloud_outfits) + len(cloud_emotes)
     done_bundles = 0
@@ -972,7 +1180,6 @@ def sync_cloud_pack(
         all_texts.append((int(emote["text_id"]), ename))
 
     # 2B. Preserve locally added standalone custom emotes (ActionID 99501..99899)
-    local_custom_emotes = _load_local_custom_emotes()
     all_emotes_for_tables: list[dict[str, Any]] = list(cloud_emotes)
     cloud_aids = {int(e["action_id"]) for e in cloud_emotes}
     for le in local_custom_emotes:
@@ -1012,12 +1219,12 @@ def sync_cloud_pack(
         _patch_animinfo_bundle(game_root, all_emotes_for_tables)
     else:
         for fn in ("3413812338.bytes", "1218259662.bytes"):
-            bk = PATCH_BACKUP_DIR / f"{fn}.orig"
-            if bk.exists():
-                shutil.copy2(bk, patch_dir / fn)
-        orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
-        if orig_ai.exists():
-            shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+            _restore_patch_file_safe(patch_dir, fn)
+        _restore_patch_file_safe(
+            patch_dir,
+            f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
+            legacy_bk=core.get_backup_path(core.ANIMINFO_BUNDLE_HASH),
+        )
 
     # 5. Pack custom bundles into additive m356+.pkg shards + meta.pkg
     emit("Packing additive outfit shards into meta.pkg (stock m0..m355.pkg untouched)…")
@@ -1083,7 +1290,7 @@ def restore_stock_pack(
                 f.unlink()
                 removed_bundles += 1
 
-    emit("Restoring stock Patch tables & meta.pkg from immutable .orig backups…")
+    emit("Restoring stock Patch tables & meta.pkg from version-checked .orig backups…")
     restored_tables: list[str] = []
     for fn in (
         "630152020.bytes",
@@ -1098,19 +1305,32 @@ def restore_stock_pack(
         f"{TEX_NAME_PC_CONFIG_BH}.bundle",
         f"{EQUIP_COLOR_CONFIG_BH}.bundle",
     ):
-        bk = PATCH_BACKUP_DIR / f"{fn}.orig"
-        if bk.exists() and patch_dir.exists():
-            shutil.copy2(bk, patch_dir / fn)
+        if _restore_patch_file_safe(patch_dir, fn):
             restored_tables.append(fn)
 
-    orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
-    if orig_ai.exists() and patch_dir.exists():
-        shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+    if _restore_patch_file_safe(
+        patch_dir,
+        f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
+        legacy_bk=core.get_backup_path(core.ANIMINFO_BUNDLE_HASH),
+    ):
         restored_tables.append(f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
 
     removed_pkgs: list[str] = []
     meta_bk = PATCH_BACKUP_DIR / "meta.pkg.orig"
-    if meta_bk.exists():
+    meta_live = cont_dir / "meta.pkg"
+    meta_expected = _load_md5list(game_root).get("BPSR_Data/StreamingAssets/container/meta.pkg")
+    if meta_expected is not None and meta_live.exists() and meta_live.stat().st_size == meta_expected[1] and _md5_file(meta_live) == meta_expected[0]:
+        orig_n_pkgs = struct.unpack_from("<H", meta_live.read_bytes(), 24)[0]
+        for f in sorted(cont_dir.glob("m*.pkg")):
+            stem = f.stem
+            if stem.startswith("m") and stem[1:].isdigit() and int(stem[1:]) >= orig_n_pkgs:
+                f.unlink()
+                removed_pkgs.append(f.name)
+        PATCH_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(meta_live, meta_bk)
+    elif meta_bk.exists() and (
+        meta_expected is None or (meta_bk.stat().st_size == meta_expected[1] and _md5_file(meta_bk) == meta_expected[0])
+    ):
         orig = meta_bk.read_bytes()
         orig_n_pkgs = struct.unpack_from("<H", orig, 24)[0]
         for f in sorted(cont_dir.glob("m*.pkg")):
@@ -1118,7 +1338,7 @@ def restore_stock_pack(
             if stem.startswith("m") and stem[1:].isdigit() and int(stem[1:]) >= orig_n_pkgs:
                 f.unlink()
                 removed_pkgs.append(f.name)
-        shutil.copy2(meta_bk, cont_dir / "meta.pkg")
+        shutil.copy2(meta_bk, meta_live)
 
     _write_lua_outfits_manifest(game_root, [])
     _save_local_custom_emotes([])
@@ -1181,7 +1401,7 @@ def _build_standalone_emote_bundle(
     stamped[36:52] = clip_hash
     stamped_bytes = bytes(stamped)
 
-    tpl_backup = core.ensure_bundle_backup(game_root, core.ANIMINFO_BUNDLE_HASH)
+    tpl_backup = _ensure_patch_backup(core.container_dir(game_root) / "Patch", f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
     env = UnityPy.load(tpl_backup.read_bytes())
 
     clip_f = f"as_f_base_{anim_name}"
@@ -1313,16 +1533,12 @@ def _rebuild_additive_tables_preserving_all(
     if all_addrs or all_bhs_sorted:
         _patch_resource_catalog(patch_dir, all_addrs, all_bhs_sorted)
     else:
-        bk = PATCH_BACKUP_DIR / "630152020.bytes.orig"
-        if bk.exists():
-            shutil.copy2(bk, patch_dir / "630152020.bytes")
+        _restore_patch_file_safe(patch_dir, "630152020.bytes")
 
     if all_texts:
         _patch_english_text_table(patch_dir, all_texts)
     else:
-        bk = PATCH_BACKUP_DIR / "1775301618.bytes.orig"
-        if bk.exists():
-            shutil.copy2(bk, patch_dir / "1775301618.bytes")
+        _restore_patch_file_safe(patch_dir, "1775301618.bytes")
 
     if outfits:
         _patch_fashion_table(patch_dir, outfits)
@@ -1335,12 +1551,12 @@ def _rebuild_additive_tables_preserving_all(
         _patch_animinfo_bundle(game_root, all_emotes)
     else:
         for fn in ("3413812338.bytes", "1218259662.bytes"):
-            bk = PATCH_BACKUP_DIR / f"{fn}.orig"
-            if bk.exists():
-                shutil.copy2(bk, patch_dir / fn)
-        orig_ai = core.get_backup_path(core.ANIMINFO_BUNDLE_HASH)
-        if orig_ai.exists():
-            shutil.copy2(orig_ai, patch_dir / f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
+            _restore_patch_file_safe(patch_dir, fn)
+        _restore_patch_file_safe(
+            patch_dir,
+            f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
+            legacy_bk=core.get_backup_path(core.ANIMINFO_BUNDLE_HASH),
+        )
 
     emit("Packing additive emote bundle shards into meta.pkg…")
     pkg_res = _pack_custom_bundles_into_pkg(game_root, all_bhs_sorted)
