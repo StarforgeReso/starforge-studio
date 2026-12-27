@@ -61,6 +61,8 @@ MODEL_EQUIP_COLOR_RT_BH = 1987847729
 MODEL_LOD_CONFIG_BH = 3392914736
 TEX_NAME_PC_CONFIG_BH = 1941973315
 EQUIP_COLOR_CONFIG_BH = 2712351059
+ENGLISH_TEXT_TABLE_V2 = "3281192900.bytes"
+ENGLISH_TEXT_TABLE_V1 = "1775301618.bytes"
 PKG_SHARD_MAX_BYTES = 95 * 1024 * 1024
 
 ICON_ITEM_IDS = {
@@ -353,6 +355,21 @@ def _ensure_meta_pkg_backup(game_root: Path) -> Path:
     )
 
 
+def _active_english_text_table(patch_dir: Path) -> str:
+    if (patch_dir / ENGLISH_TEXT_TABLE_V2).exists():
+        return ENGLISH_TEXT_TABLE_V2
+    return ENGLISH_TEXT_TABLE_V1
+
+
+def _encode_7bit_int(n: int) -> bytes:
+    out = bytearray()
+    while n >= 0x80:
+        out.append((n & 0x7F) | 0x80)
+        n >>= 7
+    out.append(n)
+    return bytes(out)
+
+
 def _preflight_stock_backups(
     game_root: Path,
     need_outfits: bool,
@@ -361,7 +378,7 @@ def _preflight_stock_backups(
     """Validate/refresh all needed `.orig` stock backups against `md5list.txt` before mutating files."""
     patch_dir = core.container_dir(game_root) / "Patch"
     _ensure_meta_pkg_backup(game_root)
-    files = ["630152020.bytes", "1775301618.bytes"]
+    files = ["630152020.bytes", _active_english_text_table(patch_dir)]
     if need_outfits:
         files.extend([
             "2871405756.bytes",
@@ -658,9 +675,63 @@ def _patch_resource_catalog(patch_dir: Path, new_addrs: list[tuple[int, int]], n
     return {"orig_addrs": n0, "added_addrs": len(deduped), "added_bundles": len(new_bhs)}
 
 
-def _patch_english_text_table(patch_dir: Path, text_entries: list[tuple[int, str]]) -> dict[str, int]:
-    bk = _ensure_patch_backup(patch_dir, "1775301618.bytes")
+def _patch_english_text_table(patch_dir: Path, text_entries: list[tuple[int, str]]) -> dict[str, Any]:
+    fn = _active_english_text_table(patch_dir)
+    bk = _ensure_patch_backup(patch_dir, fn)
     d = bk.read_bytes()
+
+    if fn == ENGLISH_TEXT_TABLE_V2:
+        # BPSR 1.0.47613.269+ indexed English string-pool table (3281192900.bytes)
+        pair_cnt = struct.unpack_from("<I", d, 0)[0]
+        pairs_end = 4 + pair_cnt * 8
+        keys: list[int] = []
+        idxs: list[int] = []
+        for i in range(pair_cnt):
+            k, sidx = struct.unpack_from("<II", d, 4 + i * 8)
+            keys.append(k)
+            idxs.append(sidx)
+        str_cnt = struct.unpack_from("<I", d, pairs_end)[0]
+        p = pairs_end + 4
+        for _ in range(str_cnt):
+            length = 0
+            shift = 0
+            while True:
+                b = d[p]
+                p += 1
+                length |= (b & 0x7F) << shift
+                if (b & 0x80) == 0:
+                    break
+                shift += 7
+            p += length
+        str_body = d[pairs_end + 4 : p]
+        tail = d[p:]
+        assert len(tail) == 8, f"Unexpected trailing bytes in {fn}: {len(tail)}"
+
+        existing = set(keys)
+        extra_strings = bytearray()
+        added = 0
+        next_str_idx = str_cnt
+        for k, txt in sorted(dict(text_entries).items(), key=lambda x: x[0]):
+            ik = int(k)
+            if ik in existing:
+                continue
+            tb = str(txt).encode("utf-8")
+            extra_strings += _encode_7bit_int(len(tb)) + tb
+            pos = bisect.bisect_left(keys, ik)
+            keys.insert(pos, ik)
+            idxs.insert(pos, next_str_idx)
+            existing.add(ik)
+            next_str_idx += 1
+            added += 1
+
+        pairs_out = bytearray(struct.pack("<I", len(keys)))
+        for k, sidx in zip(keys, idxs):
+            pairs_out += struct.pack("<II", k, sidx)
+        out = bytes(pairs_out) + struct.pack("<I", next_str_idx) + str_body + bytes(extra_strings) + tail
+        (patch_dir / fn).write_bytes(out)
+        return {"orig_count": pair_cnt, "added": added, "table": fn}
+
+    # Legacy V1 format (1775301618.bytes)
     cnt = struct.unpack_from("<I", d, 0)[0]
     p = 4
     last_k = 0
@@ -676,8 +747,8 @@ def _patch_english_text_table(patch_dir: Path, text_entries: list[tuple[int, str
         tb = txt.encode("utf-8")
         extra += struct.pack("<IH", k, len(tb)) + tb
     out = struct.pack("<I", cnt + len(sorted_new)) + d[4:] + bytes(extra)
-    (patch_dir / "1775301618.bytes").write_bytes(out)
-    return {"orig_count": cnt, "added": len(sorted_new)}
+    (patch_dir / fn).write_bytes(out)
+    return {"orig_count": cnt, "added": len(sorted_new), "table": fn}
 
 
 def _patch_fashion_table(patch_dir: Path, outfits: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1294,7 +1365,8 @@ def restore_stock_pack(
     restored_tables: list[str] = []
     for fn in (
         "630152020.bytes",
-        "1775301618.bytes",
+        ENGLISH_TEXT_TABLE_V2,
+        ENGLISH_TEXT_TABLE_V1,
         "2871405756.bytes",
         "3425461443.bytes",
         "3413812338.bytes",
@@ -1538,7 +1610,7 @@ def _rebuild_additive_tables_preserving_all(
     if all_texts:
         _patch_english_text_table(patch_dir, all_texts)
     else:
-        _restore_patch_file_safe(patch_dir, "1775301618.bytes")
+        _restore_patch_file_safe(patch_dir, _active_english_text_table(patch_dir))
 
     if outfits:
         _patch_fashion_table(patch_dir, outfits)
