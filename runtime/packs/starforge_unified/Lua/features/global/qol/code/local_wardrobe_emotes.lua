@@ -355,14 +355,16 @@ end
 -- ============================================================================
 
 local BUILTIN_CUSTOM_OUTFITS = {
-  { fashionId = 7099009, prefix = "ch_f_simplesuit_sf09", name = "Royal Jingle Santa",      dyeSlots = 10, sortId = 1 },
-  { fashionId = 7099008, prefix = "ch_f_simplesuit_sf08", name = "Velvet Jingle Santa",     dyeSlots = 10, sortId = 2 },
-  { fashionId = 7099004, prefix = "ch_f_simplesuit_sf04", name = "Ethereal Ocean Swimsuit", dyeSlots = 10, sortId = 3 },
-  { fashionId = 7099005, prefix = "ch_f_simplesuit_sf05", name = "Sakura Blossom Kimono",   dyeSlots = 10, sortId = 4 },
-  { fashionId = 7099006, prefix = "ch_f_simplesuit_sf06", name = "Diner Cherry Set",        dyeSlots = 10, sortId = 5 },
-  { fashionId = 7099003, prefix = "ch_f_simplesuit_sf03", name = "Idol Ribbon Swimsuit",    dyeSlots = 4,  sortId = 6 },
-  { fashionId = 7099002, prefix = "ch_f_simplesuit_sf02", name = "Jirai-Kei Ribbon V2",     dyeSlots = 4,  sortId = 7 },
-  { fashionId = 7099001, prefix = "ch_f_simplesuit_sf01", name = "StarForge Street Set",    dyeSlots = 4,  sortId = 8 },
+  { fashionId = 7099011, prefix = "ch_f_simplesuit_sf11", name = "Sky Kitty Pajama Set",    dyeSlots = 10, sortId = 1 },
+  { fashionId = 7099010, prefix = "ch_f_simplesuit_sf10", name = "Moonlit Cloud Nightgown", dyeSlots = 10, sortId = 2 },
+  { fashionId = 7099009, prefix = "ch_f_simplesuit_sf09", name = "Royal Jingle Santa",      dyeSlots = 10, sortId = 3 },
+  { fashionId = 7099008, prefix = "ch_f_simplesuit_sf08", name = "Velvet Jingle Santa",     dyeSlots = 10, sortId = 4 },
+  { fashionId = 7099004, prefix = "ch_f_simplesuit_sf04", name = "Ethereal Ocean Swimsuit", dyeSlots = 10, sortId = 5 },
+  { fashionId = 7099005, prefix = "ch_f_simplesuit_sf05", name = "Sakura Blossom Kimono",   dyeSlots = 10, sortId = 6 },
+  { fashionId = 7099006, prefix = "ch_f_simplesuit_sf06", name = "Diner Cherry Set",        dyeSlots = 10, sortId = 7 },
+  { fashionId = 7099003, prefix = "ch_f_simplesuit_sf03", name = "Idol Ribbon Swimsuit",    dyeSlots = 4,  sortId = 8 },
+  { fashionId = 7099002, prefix = "ch_f_simplesuit_sf02", name = "Jirai-Kei Ribbon V2",     dyeSlots = 4,  sortId = 9 },
+  { fashionId = 7099001, prefix = "ch_f_simplesuit_sf01", name = "StarForge Street Set",    dyeSlots = 4,  sortId = 10 },
 }
 
 local cachedCustomOutfits = nil
