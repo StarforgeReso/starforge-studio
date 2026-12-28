@@ -90,6 +90,125 @@ local fallback_icon
 local function selected_member()
   return Z.VMMgr.GetVM("camera_member"):GetCurrentSelectedMemberData()
 end
+local function resolve_custom_clip_name(customId, row)
+  local anim = nil
+  pcall(function()
+    local actMgr = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
+    local actRow = actMgr and actMgr.GetRow and actMgr.GetRow(customId, true) or nil
+    if actRow then
+      local s = actRow.ActionName or actRow.AnimName or actRow.Action
+      if type(s) == "string" and s ~= "" then anim = s end
+    end
+  end)
+  if not anim and type(row) == "table" then
+    pcall(function()
+      local arr = row.AnimNames or row.ActionName
+      if type(arr) == "table" and type(arr[1]) == "string" and arr[1] ~= "" then anim = arr[1]
+      elseif type(arr) == "string" and arr ~= "" then anim = arr end
+    end)
+  end
+  if not anim then
+    local slot = tonumber(customId) and (tonumber(customId) - 99000) or 0
+    if slot > 0 then anim = string.format("emo_sf_%04d", slot) end
+  end
+  if not anim or anim == "" then return nil end
+  if anim:sub(1, 10) == "as_f_base_" or anim:sub(1, 10) == "as_m_base_" then return anim end
+  return "as_f_base_" .. anim
+end
+local function play_manual_clip_fallback(model, clipName, fade)
+  if not model or not clipName or clipName == "" then return false end
+  local ok = pcall(function()
+    local R = require("ext.utils.reflection")
+    local comp = tolua.getmethod(model:GetType(), "get_AnimComp"):Call(model)
+    if not comp then error("missing AnimComp") end
+    local controller = R.FieldInfo.GetValue:Call(
+      R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
+      comp
+    )
+    if not controller then error("missing animController_") end
+    local layer_type = typeof("Panda.ZAnim.EAnimLayer")
+    local layer = System.Enum.Parse(layer_type, "BaseLayer")
+    local play = tolua.getmethod(
+      controller:GetType(), "PlayManualClip",
+      typeof("System.String"), layer_type,
+      typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
+      typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
+      typeof("System.Single"), typeof("System.Boolean")
+    )
+    tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
+    tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
+    play:Call(controller, clipName, layer, fade or 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
+  end)
+  return ok == true
+end
+local function play_custom_emote_in_camera(customId, row, member)
+  local id = tonumber(customId)
+  if not id then return false, "Invalid custom emote ID" end
+  local isSelf = member == nil or member.baseData == nil or member.baseData.isSelf == true
+  local model = member and member.baseData and member.baseData.model or nil
+  if not model and isSelf then
+    pcall(function() model = Z and Z.EntityMgr and Z.EntityMgr.PlayerEnt and Z.EntityMgr.PlayerEnt.Model or nil end)
+  end
+  if not model then return false, "Select a loaded character first" end
+
+  local played = false
+  if Z and Z.ZAnimActionPlayMgr then
+    if isSelf then
+      pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
+      local ok1, res1 = pcall(function()
+        return Z.ZAnimActionPlayMgr:PlayAction(id, false, 0, -1, false, 0, false, true, 0, 0, false)
+      end)
+      if ok1 and res1 ~= false then played = true end
+    end
+    if not played then
+      local ok2, res2 = pcall(function()
+        return Z.ZAnimActionPlayMgr:PlayAction(model, id, false, 0, -1, true, 0, false, true, 0, 0, false, false, false)
+      end)
+      if ok2 and res2 ~= false then played = true end
+    end
+    if not played then
+      local ok3, res3 = pcall(function()
+        return Z.ZAnimActionPlayMgr:PlayAction(model, id, false, 0, -1, true, 0, false, true, 0, 0)
+      end)
+      if ok3 and res3 ~= false then played = true end
+    end
+  end
+  if not played then
+    local clipName = resolve_custom_clip_name(id, row)
+    if clipName and play_manual_clip_fallback(model, clipName, 0.15) then
+      played = true
+    end
+  end
+  if not played then
+    return false, "Failed to play custom emote #" .. tostring(id)
+  end
+
+  if isSelf then
+    pcall(function()
+      local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
+      if ed then
+        if row and row.Type and type(ed.SetLogicExpressionType) == "function" then ed:SetLogicExpressionType(row.Type) end
+        if type(ed.SetCurPlayingId) == "function" then ed:SetCurPlayingId(id) end
+      end
+    end)
+  end
+  if member ~= nil then
+    if member.baseData ~= nil then
+      member.baseData.isActionState = true
+    end
+    if member.actionData ~= nil then
+      member.actionData.actionId = id
+      member.actionData.actionPauseTime = 0
+    end
+    local tplItem = member.tplItem
+    if tplItem ~= nil then
+      if type(tplItem.updateActionSliderValue) == "function" then pcall(tplItem.updateActionSliderValue, tplItem, 0) end
+      if type(tplItem.refreshSliderValue) == "function" then pcall(tplItem.refreshSliderValue, tplItem) end
+    end
+  end
+  pcall(function() Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberActionIdUpdate) end)
+  return true
+end
 local function find_icon(items)
   for _, row in ipairs(items or {}) do
     if row.tableData and type(row.tableData.Icon) == "string" and row.tableData.Icon ~= "" then return row.tableData.Icon end
@@ -260,6 +379,20 @@ original_click = lifecycle.InstallHook(Item, "onBtnClicked", function(self, ...)
     view.localDanceGroup_=nil;view:refreshLoopList();return
   end
   local member = selected_member()
+  local customId = self.data_ and self.data_.customEmoteId
+  if customId then
+    local _, why, stopped = registry.StopSelected()
+    if stopped == false then pcall(Z.TipsVM.OpenViewByContent, tostring(why)); return end
+    local ok, err = play_custom_emote_in_camera(customId, self.data_.tableData, member)
+    if ok then
+      if self.parent and type(self.parent.SetSelected) == "function" then
+        pcall(self.parent.SetSelected, self.parent, self.Index)
+      end
+    else
+      pcall(Z.TipsVM.OpenViewByContent, tostring(err))
+    end
+    return
+  end
   local key = self.data_ and self.data_.localDanceKey
   if not key then
     local _,why,stopped=registry.StopSelected()

@@ -183,9 +183,9 @@ def xxh3_128_hex(text: str, seed: int = 0) -> str:
             s2 = _u64(_XXH3_SECRET, sec_off + 16)
             s3 = _u64(_XXH3_SECRET, sec_off + 24)
             acc_lo = (acc_lo + _mul128_fold64((d0 ^ (s0 + seed)) & _M64, (d1 ^ (s1 - seed)) & _M64)) & _M64
-            acc_lo = (acc_lo ^ d2 ^ d3) & _M64
+            acc_lo = (acc_lo ^ ((d2 + d3) & _M64)) & _M64
             acc_hi = (acc_hi + _mul128_fold64((d2 ^ (s2 + seed)) & _M64, (d3 ^ (s3 - seed)) & _M64)) & _M64
-            acc_hi = (acc_hi ^ d0 ^ d1) & _M64
+            acc_hi = (acc_hi ^ ((d0 + d1) & _M64)) & _M64
 
         if n > 32:
             if n > 64:

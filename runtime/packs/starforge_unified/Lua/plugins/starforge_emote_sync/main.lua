@@ -782,6 +782,47 @@ local function playClientSideEmote(emoteId, broadcast)
         if ok3 and res3 ~= false then played = true end
       end
     end
+    if not played and isCustomEmoteId(id) then
+      local clipName = nil
+      pcall(function()
+        local actMgr = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
+        local actRow = actMgr and actMgr.GetRow and actMgr.GetRow(id, true) or nil
+        if actRow then
+          local s = actRow.ActionName or actRow.AnimName or actRow.Action
+          if type(s) == "string" and s ~= "" then clipName = s end
+        end
+      end)
+      if not clipName then
+        local slot = id - 99000
+        if slot > 0 then clipName = string.format("emo_sf_%04d", slot) end
+      end
+      if clipName and clipName ~= "" then
+        if clipName:sub(1, 10) ~= "as_f_base_" and clipName:sub(1, 10) ~= "as_m_base_" then
+          clipName = "as_f_base_" .. clipName
+        end
+        local okM = pcall(function()
+          local R = require("ext.utils.reflection")
+          local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
+          local controller = R.FieldInfo.GetValue:Call(
+            R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
+            comp
+          )
+          local layer_type = typeof("Panda.ZAnim.EAnimLayer")
+          local layer = System.Enum.Parse(layer_type, "BaseLayer")
+          local play = tolua.getmethod(
+            controller:GetType(), "PlayManualClip",
+            typeof("System.String"), layer_type,
+            typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
+            typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
+            typeof("System.Single"), typeof("System.Boolean")
+          )
+          tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
+          tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
+          play:Call(controller, clipName, layer, 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
+        end)
+        if okM then played = true end
+      end
+    end
     if not played and type(origPlayAction) == "function" then
       local ok4, res4 = pcall(origPlayAction, id, false, true)
       if ok4 and res4 ~= false then played = true end
@@ -817,6 +858,12 @@ local function stopLocalEmote()
     pcall(function() Z.ZAnimActionPlayMgr:ResetEmote() end)
     pcall(function() Z.ZAnimActionPlayMgr:ResetAction(mdl, false) end)
     pcall(function() Z.ZAnimActionPlayMgr:ResetEmote(mdl) end)
+    pcall(function()
+      local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
+      if comp then
+        tolua.getmethod(comp:GetType(), "PlayCurrentState", typeof("System.Boolean"), typeof("System.Boolean")):Call(comp, false, true)
+      end
+    end)
   end
   clearLocalCloudBroadcast()
   return true, "Stopped local emote & cleared cloud sync"
@@ -956,8 +1003,11 @@ local function installExpressionVmHooks()
     api.HookMethod(vm, "PlayAction", function(orig)
       origPlayAction = orig
       return function(actionId, isSyncServer, isNotCheck, ...)
+        local id = tonumber(actionId)
+        if id and isCustomEmoteId(id) then
+          return playClientSideEmote(id, not isInCameraMode())
+        end
         if isUnlockEnabled() and not isInCameraMode() then
-          local id = tonumber(actionId)
           if id and id > 0 then
             if not isNaturallyOwned(id) then
               local ok = playClientSideEmote(id, true)
@@ -1007,14 +1057,18 @@ local function installExpressionVmHooks()
   if type(rawget(vm, "ExpressionSinglePlay")) == "function" then
     api.HookMethod(vm, "ExpressionSinglePlay", function(orig)
       return function(modelData, ...)
+        local curId = nil
+        pcall(function()
+          local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
+          if ed and type(ed.GetCurPlayingId) == "function" then
+            curId = tonumber(ed:GetCurPlayingId())
+          end
+        end)
+        if curId and isCustomEmoteId(curId) then
+          playClientSideEmote(curId, not isInCameraMode())
+          return true
+        end
         if isUnlockEnabled() and not isInCameraMode() then
-          local curId = nil
-          pcall(function()
-            local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
-            if ed and type(ed.GetCurPlayingId) == "function" then
-              curId = tonumber(ed:GetCurPlayingId())
-            end
-          end)
           if curId and curId > 0 then
             if not isNaturallyOwned(curId) then
               playClientSideEmote(curId, true)

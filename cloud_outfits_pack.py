@@ -61,6 +61,7 @@ MODEL_EQUIP_COLOR_RT_BH = 1987847729
 MODEL_LOD_CONFIG_BH = 3392914736
 TEX_NAME_PC_CONFIG_BH = 1941973315
 EQUIP_COLOR_CONFIG_BH = 2712351059
+SHORTNAME_ANIMTPL_BHS = (3284919440, 1565550074, 423620023)  # ch_f_skeleton, ch_f_skeleton_delta10, ch_m_skeleton
 ENGLISH_TEXT_TABLE_V2 = "3281192900.bytes"
 ENGLISH_TEXT_TABLE_V1 = "1775301618.bytes"
 PKG_SHARD_MAX_BYTES = 95 * 1024 * 1024
@@ -76,11 +77,13 @@ ICON_ITEM_IDS = {
 }
 
 EMOTE_ICONS = {
-    "dance": "ui/atlas/mainui/expression/expression_icon_action_dance02",
-    "dance01": "ui/atlas/mainui/expression/expression_icon_action_dance01",
-    "dance02": "ui/atlas/mainui/expression/expression_icon_action_dance02",
-    "idol": "ui/atlas/mainui/expression/expression_icon_action_dance02",
-    "cheer": "ui/atlas/mainui/expression/expression_icon_action_cheer",
+    "dance": "ui/atlas/emote_icon/emo_icon_action_dance",
+    "dance01": "ui/atlas/emote_icon/emo_icon_action_dance",
+    "dance02": "ui/atlas/emote_icon/emo_icon_action_dance02",
+    "idol": "ui/atlas/emote_icon/emo_icon_action_idolpose",
+    "pose": "ui/atlas/emote_icon/emo_icon_action_liedowndcute01",
+    "liedown": "ui/atlas/emote_icon/emo_icon_action_liedowndcute01",
+    "cheer": "ui/atlas/emote_icon/emo_icon_action_cheer01",
 }
 
 
@@ -123,6 +126,133 @@ def djb2(s: str) -> int:
     for b in s.encode("utf-8"):
         h = ((h << 5) + h + b) & 0xFFFFFFFF
     return h
+
+
+_XXH3_SECRET = bytes([
+    0xb8, 0xfe, 0x6c, 0x39, 0x23, 0xa4, 0x4b, 0xbe, 0x7c, 0x01, 0x81, 0x2c, 0xf7, 0x21, 0xad, 0x1c,
+    0xde, 0xd4, 0x6d, 0xe9, 0x83, 0x90, 0x97, 0xdb, 0x72, 0x40, 0xa4, 0xa4, 0xb7, 0xb3, 0x67, 0x1f,
+    0xcb, 0x79, 0xe6, 0x4e, 0xcc, 0xc0, 0xe5, 0x78, 0x82, 0x5a, 0xd0, 0x7d, 0xcc, 0xff, 0x72, 0x21,
+    0xb8, 0x08, 0x46, 0x74, 0xf7, 0x43, 0x24, 0x8e, 0xe0, 0x35, 0x90, 0xe6, 0x81, 0x3a, 0x26, 0x4c,
+    0x3c, 0x28, 0x52, 0xbb, 0x91, 0xc3, 0x00, 0xcb, 0x88, 0xd0, 0x65, 0x8b, 0x1b, 0x53, 0x2e, 0xa3,
+    0x71, 0x64, 0x48, 0x97, 0xa2, 0x0d, 0xf9, 0x4e, 0x38, 0x19, 0xef, 0x46, 0xa9, 0xde, 0xac, 0xd8,
+    0xa8, 0xfa, 0x76, 0x3f, 0xe3, 0x9c, 0x34, 0x3f, 0xf9, 0xdc, 0xbb, 0xc7, 0xc7, 0x0b, 0x4f, 0x1d,
+    0x8a, 0x51, 0xe0, 0x4b, 0xcd, 0xb4, 0x59, 0x31, 0xc8, 0x9f, 0x7e, 0xc9, 0xd9, 0x78, 0x73, 0x64,
+    0xea, 0xc5, 0xac, 0x83, 0x34, 0xd3, 0xeb, 0xc3, 0xc5, 0x81, 0xa0, 0xff, 0xfa, 0x13, 0x63, 0xeb,
+    0x17, 0x0d, 0xdd, 0x51, 0xb7, 0xf0, 0xda, 0x49, 0xd3, 0x16, 0x55, 0x26, 0x29, 0xd4, 0x68, 0x9e,
+    0x2b, 0x16, 0xbe, 0x58, 0x7d, 0x47, 0xa1, 0xfc, 0x8f, 0xf8, 0xb8, 0xd1, 0x7a, 0xd0, 0x31, 0xce,
+    0x45, 0xcb, 0x3a, 0x8f, 0x95, 0x16, 0x04, 0x28, 0xaf, 0xd7, 0xfb, 0xca, 0xbb, 0x4b, 0x40, 0x7e,
+])
+_XXH_P32_2 = 0x85EBCA77
+_XXH_P64_1 = 0x9E3779B185EBCA87
+_XXH_P64_2 = 0xC2B2AE3D27D4EB4F
+_XXH_P64_3 = 0x165667B19E3779F9
+_XXH_P64_4 = 0x85EBCA77C2B2AE63
+_XXH_M64 = 0xFFFFFFFFFFFFFFFF
+_XXH_M32 = 0xFFFFFFFF
+
+
+def _xxh3_128(text: str, seed: int = 0) -> bytes:
+    """Exact Unity/Rukhanka `FixedStringExtensions.CalculateHash128(text)` (XXH3_128bits)."""
+    def _u32(b: bytes, o: int) -> int:
+        return struct.unpack_from("<I", b, o)[0]
+
+    def _u64(b: bytes, o: int) -> int:
+        return struct.unpack_from("<Q", b, o)[0]
+
+    def _bswap32(x: int) -> int:
+        return struct.unpack(">I", struct.pack("<I", x & _XXH_M32))[0]
+
+    def _bswap64(x: int) -> int:
+        return struct.unpack(">Q", struct.pack("<Q", x & _XXH_M64))[0]
+
+    def _mul128(a: int, b: int) -> tuple[int, int]:
+        p = (a & _XXH_M64) * (b & _XXH_M64)
+        return p & _XXH_M64, (p >> 64) & _XXH_M64
+
+    def _mul128_fold64(a: int, b: int) -> int:
+        lo_, hi_ = _mul128(a, b)
+        return (lo_ ^ hi_) & _XXH_M64
+
+    def _avalanche(h: int) -> int:
+        h = (h ^ (h >> 37)) & _XXH_M64
+        h = (h * 0x165667919E3779F9) & _XXH_M64
+        return (h ^ (h >> 32)) & _XXH_M64
+
+    def _xxh64_avalanche(h: int) -> int:
+        h = (h ^ (h >> 33)) & _XXH_M64
+        h = (h * _XXH_P64_2) & _XXH_M64
+        h = (h ^ (h >> 29)) & _XXH_M64
+        h = (h * _XXH_P64_3) & _XXH_M64
+        return (h ^ (h >> 32)) & _XXH_M64
+
+    data = text.encode("utf-8")
+    n = len(data)
+    if n == 0:
+        lo = _xxh64_avalanche((seed ^ _u64(_XXH3_SECRET, 64) ^ _u64(_XXH3_SECRET, 72)) & _XXH_M64)
+        hi = _xxh64_avalanche((seed ^ _u64(_XXH3_SECRET, 80) ^ _u64(_XXH3_SECRET, 88)) & _XXH_M64)
+    elif 1 <= n <= 3:
+        c1, c2, c3 = data[0], data[n >> 1], data[n - 1]
+        combined_l = ((c1 << 16) | (c2 << 24) | c3 | (n << 8)) & _XXH_M32
+        combined_h = (((_bswap32(combined_l) << 13) | (_bswap32(combined_l) >> 19)) & _XXH_M32)
+        bitflipl = ((_u32(_XXH3_SECRET, 0) ^ _u32(_XXH3_SECRET, 4)) + seed) & _XXH_M64
+        bitfliph = ((_u32(_XXH3_SECRET, 8) ^ _u32(_XXH3_SECRET, 12)) - seed) & _XXH_M64
+        lo = _xxh64_avalanche((combined_l ^ bitflipl) & _XXH_M64)
+        hi = _xxh64_avalanche((combined_h ^ bitfliph) & _XXH_M64)
+    elif 4 <= n <= 8:
+        s = seed ^ (_bswap32(seed & _XXH_M32) << 32)
+        in64 = (_u32(data, 0) + (_u32(data, n - 4) << 32)) & _XXH_M64
+        bitflip = ((_u64(_XXH3_SECRET, 16) ^ _u64(_XXH3_SECRET, 24)) + s) & _XXH_M64
+        lo, hi = _mul128(in64 ^ bitflip, (_XXH_P64_1 + (n << 2)) & _XXH_M64)
+        hi = (hi + (lo << 1)) & _XXH_M64
+        lo ^= (hi >> 3)
+        lo ^= (lo >> 35)
+        lo = (lo * 0x9FB21C651E98DF25) & _XXH_M64
+        lo ^= (lo >> 28)
+        hi = _avalanche(hi)
+    elif 9 <= n <= 16:
+        bitflip1 = ((_u64(_XXH3_SECRET, 32) ^ _u64(_XXH3_SECRET, 40)) - seed) & _XXH_M64
+        bitflip2 = ((_u64(_XXH3_SECRET, 48) ^ _u64(_XXH3_SECRET, 56)) + seed) & _XXH_M64
+        in_lo = _u64(data, 0)
+        in_hi = _u64(data, n - 8)
+        lo, hi = _mul128(in_lo ^ in_hi ^ bitflip1, _XXH_P64_1)
+        lo = (lo + ((n - 1) << 54)) & _XXH_M64
+        in_hi ^= bitflip2
+        hi = (hi + in_hi + ((in_hi & _XXH_M32) * (_XXH_P32_2 - 1))) & _XXH_M64
+        lo ^= _bswap64(hi)
+        h128_lo, h128_hi = _mul128(lo, _XXH_P64_2)
+        h128_hi = (h128_hi + hi * _XXH_P64_2) & _XXH_M64
+        lo, hi = _avalanche(h128_lo), _avalanche(h128_hi)
+    elif 17 <= n <= 128:
+        acc_lo = (n * _XXH_P64_1) & _XXH_M64
+        acc_hi = 0
+
+        def _mix32(off_a: int, off_b: int, sec_off: int) -> None:
+            nonlocal acc_lo, acc_hi
+            d0, d1 = _u64(data, off_a), _u64(data, off_a + 8)
+            d2, d3 = _u64(data, off_b), _u64(data, off_b + 8)
+            s0, s1 = _u64(_XXH3_SECRET, sec_off), _u64(_XXH3_SECRET, sec_off + 8)
+            s2, s3 = _u64(_XXH3_SECRET, sec_off + 16), _u64(_XXH3_SECRET, sec_off + 24)
+            acc_lo = (acc_lo + _mul128_fold64((d0 ^ (s0 + seed)) & _XXH_M64, (d1 ^ (s1 - seed)) & _XXH_M64)) & _XXH_M64
+            acc_lo = (acc_lo ^ ((d2 + d3) & _XXH_M64)) & _XXH_M64
+            acc_hi = (acc_hi + _mul128_fold64((d2 ^ (s2 + seed)) & _XXH_M64, (d3 ^ (s3 - seed)) & _XXH_M64)) & _XXH_M64
+            acc_hi = (acc_hi ^ ((d0 + d1) & _XXH_M64)) & _XXH_M64
+
+        if n > 32:
+            if n > 64:
+                if n > 96:
+                    _mix32(48, n - 64, 96)
+                _mix32(32, n - 48, 64)
+            _mix32(16, n - 32, 32)
+        _mix32(0, n - 16, 0)
+        lo = _avalanche((acc_lo + acc_hi) & _XXH_M64)
+        hi = (-_avalanche(((acc_lo * _XXH_P64_1) + (acc_hi * _XXH_P64_4) + ((n - seed) * _XXH_P64_2)) & _XXH_M64)) & _XXH_M64
+    else:
+        raise ValueError(f"Unsupported string length for XXH3_128: {n}")
+    return struct.pack("<QQ", lo, hi)
+
+
+def _deterministic_emote_cab(bundle_hash: int) -> str:
+    return "CAB-" + hashlib.md5(f"starforge_emote:{int(bundle_hash)}".encode("utf-8")).hexdigest()
 
 
 def _build_raw_textasset(name: str, payload: bytes) -> bytes:
@@ -392,6 +522,9 @@ def _preflight_stock_backups(
             "1218259662.bytes",
             f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
         ])
+        for st_bh in SHORTNAME_ANIMTPL_BHS:
+            if (patch_dir / f"{st_bh}.bundle").exists():
+                files.append(f"{st_bh}.bundle")
     for fn in files:
         _ensure_patch_backup(patch_dir, fn)
 
@@ -1085,17 +1218,90 @@ def _patch_animinfo_bundle(game_root: Path, emotes: list[dict[str, Any]]) -> dic
     existing_hashes = {bytes(payload[4 + i * 21 : 4 + i * 21 + 16]) for i in range(orig_count)}
     added = 0
     for spec in emotes:
-        hbytes = bytes.fromhex(str(spec["clip_hash_hex"]))
-        if len(hbytes) != 16 or hbytes in existing_hashes:
-            continue
-        payload += hbytes + struct.pack("<Bf", 1 if spec.get("is_loop", True) else 0, float(spec["duration"]))
-        existing_hashes.add(hbytes)
-        added += 1
+        dur = float(spec.get("duration") if spec.get("duration") is not None else spec.get("duration_sec", 4.0))
+        is_loop = 1 if spec.get("is_loop", True) else 0
+        anim_name = str(spec.get("anim_name") or "").strip()
+        cand_hashes: list[bytes] = []
+        if anim_name:
+            cand_hashes.append(_xxh3_128(f"as_f_base_{anim_name}"))
+            cand_hashes.append(_xxh3_128(f"as_m_base_{anim_name}"))
+        elif spec.get("clip_hash_hex"):
+            try:
+                cand_hashes.append(bytes.fromhex(str(spec["clip_hash_hex"])))
+            except ValueError:
+                pass
+        for hbytes in cand_hashes:
+            if len(hbytes) != 16 or hbytes in existing_hashes:
+                continue
+            payload += hbytes + struct.pack("<Bf", is_loop, dur)
+            existing_hashes.add(hbytes)
+            added += 1
     struct.pack_into("<I", payload, 0, orig_count + added)
     ta_obj.set_raw_data(_replace_textasset_raw(raw_obj, ta_name, bytes(payload)))
     out_path = core.container_dir(game_root) / "Patch" / f"{core.ANIMINFO_BUNDLE_HASH}.bundle"
-    out_path.write_bytes(env.file.save(packer="lz4"))
+    out_path.write_bytes(_repack_stock_patch_bundle(env))
     return {"added": added}
+
+
+def _pack_unity_str_array(items: list[str]) -> bytes:
+    buf = bytearray(struct.pack("<I", len(items)))
+    for s in items:
+        sb = s.encode("utf-8")
+        pad = (4 - (len(sb) & 3)) & 3
+        buf += struct.pack("<I", len(sb)) + sb + (b"\x00" * pad)
+    return bytes(buf)
+
+
+def _patch_shortname_animtpl_bundles(patch_dir: Path, emotes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Append `emo_sf_* -> as_f_base_emo_sf_*` mappings to stock `shortname/animtpl/ch_*_skeleton*` bundles."""
+    UnityPy = _require_unitypy()
+    patched = 0
+    added_total = 0
+    for bh in SHORTNAME_ANIMTPL_BHS:
+        fn = f"{bh}.bundle"
+        if not (patch_dir / fn).exists():
+            continue
+        bk = _ensure_patch_backup(patch_dir, fn)
+        env = UnityPy.load(bk.read_bytes())
+        mb = next((o for o in env.objects if o.type.name == "MonoBehaviour"), None)
+        if mb is None:
+            continue
+        raw = mb.get_raw_data()
+        nlen = struct.unpack_from("<I", raw, 28)[0]
+        off = 32 + ((nlen + 3) & ~3)
+        c1 = struct.unpack_from("<I", raw, off)[0]
+        p = off + 4
+        arr1: list[str] = []
+        for _ in range(c1):
+            sl = struct.unpack_from("<I", raw, p)[0]
+            arr1.append(raw[p + 4 : p + 4 + sl].decode("utf-8", errors="replace"))
+            p += 4 + ((sl + 3) & ~3)
+        c2 = struct.unpack_from("<I", raw, p)[0]
+        p2 = p + 4
+        arr2: list[str] = []
+        for _ in range(c2):
+            sl = struct.unpack_from("<I", raw, p2)[0]
+            arr2.append(raw[p2 + 4 : p2 + 4 + sl].decode("utf-8", errors="replace"))
+            p2 += 4 + ((sl + 3) & ~3)
+        assert c1 == c2 and p2 == len(raw), f"Unexpected shortname/animtpl layout in {fn}: c1={c1} c2={c2} rem={len(raw)-p2}"
+
+        existing = set(arr1)
+        added = 0
+        for spec in emotes:
+            anim = str(spec.get("anim_name") or "").strip()
+            if not anim or anim in existing:
+                continue
+            arr1.append(anim)
+            arr2.append(f"as_f_base_{anim}")
+            existing.add(anim)
+            added += 1
+
+        new_raw = raw[:off] + _pack_unity_str_array(arr1) + _pack_unity_str_array(arr2)
+        mb.set_raw_data(new_raw)
+        (patch_dir / fn).write_bytes(_repack_stock_patch_bundle(env))
+        patched += 1
+        added_total += added
+    return {"bundles_patched": patched, "entries_added": added_total}
 
 
 def _pack_custom_bundles_into_pkg(game_root: Path, bundle_hashes: list[int]) -> dict[str, Any]:
@@ -1348,9 +1554,12 @@ def sync_cloud_pack(
         _patch_action_table(patch_dir, all_emotes_for_tables)
         _patch_emote_table(patch_dir, all_emotes_for_tables)
         _patch_animinfo_bundle(game_root, all_emotes_for_tables)
+        _patch_shortname_animtpl_bundles(patch_dir, all_emotes_for_tables)
     else:
         for fn in ("3413812338.bytes", "1218259662.bytes"):
             _restore_patch_file_safe(patch_dir, fn)
+        for st_bh in SHORTNAME_ANIMTPL_BHS:
+            _restore_patch_file_safe(patch_dir, f"{st_bh}.bundle")
         _restore_patch_file_safe(
             patch_dir,
             f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
@@ -1436,6 +1645,7 @@ def restore_stock_pack(
         f"{MODEL_LOD_CONFIG_BH}.bundle",
         f"{TEX_NAME_PC_CONFIG_BH}.bundle",
         f"{EQUIP_COLOR_CONFIG_BH}.bundle",
+        *(f"{st_bh}.bundle" for st_bh in SHORTNAME_ANIMTPL_BHS),
     ):
         if _restore_patch_file_safe(patch_dir, fn):
             restored_tables.append(fn)
@@ -1522,22 +1732,32 @@ def _build_standalone_emote_bundle(
     anim_name: str,
     bundle_hash: int,
     out_bundle_path: Path,
+    is_loop: bool = True,
 ) -> dict[str, Any]:
     UnityPy = _require_unitypy()
     hdr = core.parse_ecs_blob_header(ecsblob_bytes)
     if len(ecsblob_bytes) < 64 or float(hdr.get("duration") or 0) <= 0:
         raise ValueError(f"Invalid .ecsblob payload (len={len(ecsblob_bytes)}, hdr={hdr})")
 
-    clip_hash = hashlib.md5(f"starforge:emote:{action_id}:{anim_name}".encode("utf-8")).digest()
+    clip_f = f"as_f_base_{anim_name}"
+    clip_m = f"as_m_base_{anim_name}"
+    clip_hash = _xxh3_128(clip_f)
     stamped = bytearray(ecsblob_bytes)
     stamped[36:52] = clip_hash
+    if len(stamped) >= 96:
+        cur_flags = struct.unpack_from("<I", stamped, 92)[0]
+        loop_bit = 0x02 if is_loop else 0x00
+        if int(hdr.get("secondary_groups") or 0) == 0:
+            # Generic bone-transform clip (no root-motion secondary curves): never set 0x08!
+            new_flags = (cur_flags & ~0x0A) | loop_bit
+        else:
+            new_flags = (cur_flags & ~0x02) | loop_bit | 0x08
+        struct.pack_into("<I", stamped, 92, new_flags)
     stamped_bytes = bytes(stamped)
 
     tpl_backup = _ensure_patch_backup(core.container_dir(game_root) / "Patch", f"{core.ANIMINFO_BUNDLE_HASH}.bundle")
     env = UnityPy.load(tpl_backup.read_bytes())
 
-    clip_f = f"as_f_base_{anim_name}"
-    clip_m = f"as_m_base_{anim_name}"
     djb_f = djb2(f"bin/ecs/anim/{clip_f}")
     djb_m = djb2(f"bin/ecs/anim/{clip_m}")
 
@@ -1560,11 +1780,23 @@ def _build_standalone_emote_bundle(
             if not orig_cont:
                 raise RuntimeError("Template bundle 2080600840 has empty m_Container")
             asset_info = orig_cont[0][1]
-            tt["m_Container"] = [(str(djb_f), asset_info), (str(djb_m), asset_info)]
+            tt["m_Container"] = sorted(
+                [(str(djb_f), asset_info), (str(djb_m), asset_info)],
+                key=lambda pair: pair[0],
+            )
             obj.save_typetree(tt)
             break
 
-    bundle_bytes = _repack_stock_patch_bundle(env)
+    items = list(env.file.files.items())
+    _, cab_file = items[0]
+    cab_bytes = cab_file.save()
+    unique_cab = _deterministic_emote_cab(bundle_hash)
+    bundle_bytes, _, _ = core.pack_unityfs_exact(
+        cab_name=unique_cab,
+        cab_bytes=cab_bytes,
+        target_size=None,
+        engine_version="2022.3.59f1",
+    )
     out_bundle_path.parent.mkdir(parents=True, exist_ok=True)
     out_bundle_path.write_bytes(bundle_bytes)
     return {
@@ -1681,9 +1913,12 @@ def _rebuild_additive_tables_preserving_all(
         _patch_action_table(patch_dir, all_emotes)
         _patch_emote_table(patch_dir, all_emotes)
         _patch_animinfo_bundle(game_root, all_emotes)
+        _patch_shortname_animtpl_bundles(patch_dir, all_emotes)
     else:
         for fn in ("3413812338.bytes", "1218259662.bytes"):
             _restore_patch_file_safe(patch_dir, fn)
+        for st_bh in SHORTNAME_ANIMTPL_BHS:
+            _restore_patch_file_safe(patch_dir, f"{st_bh}.bundle")
         _restore_patch_file_safe(
             patch_dir,
             f"{core.ANIMINFO_BUNDLE_HASH}.bundle",
@@ -1777,6 +2012,7 @@ def add_local_emote_slot(
         anim_name=anim_name,
         bundle_hash=bh,
         out_bundle_path=patch_dir / f"{bh}.bundle",
+        is_loop=bool(is_loop),
     )
     entry = {
         "slot_num": slot_num,
