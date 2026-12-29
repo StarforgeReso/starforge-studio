@@ -21,8 +21,11 @@ local DEFAULT_CFG = {
   adaptive_presets = false,       -- Opt-in only: NEVER override user's stock in-game graphics settings by default
   default_tier = "low",           -- Default tier once adaptive_presets is opted into (low | medium | high | max)
   enforce_optimal_runtime = false,-- Legacy flag (handled per-tier by adaptive_presets)
+  write_telemetry = false,        -- Zero steady-state disk writes unless armed by benchmark or opted in
+  poll_config_disk = false,       -- Config updates run in-memory via SetConfig/ApplyTier/F4 (0 steady-state disk polls)
+  tune_job_workers = true,        -- Cap Unity JobWorkerCount (23 -> 11) on >12-thread dual-CCD CPUs in Low tier
 }
-local BUILD = "pacing4-maxfps"
+local BUILD = "pacing5-zerostutter"
 local readCurrentQualitySnapshot, startBeatProfile, startUnityProfile, runBurstDiag
 local applyTierProfile, restoreAll
 
@@ -129,6 +132,7 @@ local TIER_PROFILES = {
     gradeEnum = "ELow",
     targetFps = 300,
     aniso = "Disable",
+    jobWorkers = 11, -- Optimal physical-core worker cap for >12-thread dual-CCD CPUs (Ryzen 9 5900X)
     disablePasses = HEAVY_FPS_STRIP_PASSES,
     physics = {
       defaultSolverIterations = 2,
@@ -144,6 +148,7 @@ local TIER_PROFILES = {
       particleRaycastBudget = 0,
       softParticles = false,
       softVegetation = false,
+      streamingMipmapsActive = false,
       asyncUploadTimeSlice = 2,
     },
     quality = {
@@ -152,6 +157,10 @@ local TIER_PROFILES = {
       RenderScale = "E75Percent",
       ShadowGrade = "ENone",
       CSMShadowDistance = 0,
+      PostEffectGrade = "ELow",
+      SceneDetailGrade = "EMiddle",
+      CharDetailGrade = "EMiddle",
+      EffectDetailGrade = "EHigh", -- Preserve raid boss telegraphs & AoE readability
       TextureQuality = "EHigh",
       LodBias = 0.45,
       CharLimit = 5,
@@ -738,6 +747,8 @@ end
 -- Snapshot *before* calling any setters. Panda can update related Unity
 -- properties (including shadow distance and vSync) as a side effect.
 local pandaKeys = {
+  -- Apply coarse Panda grades FIRST so they never clobber fine overrides (LodBias, ShadowGrade, RenderScale, etc.)!
+  "PostEffectGrade", "SceneDetailGrade", "CharDetailGrade", "EffectDetailGrade",
   "SrpBatchSwitch", "ShadowGrade", "CSMShadowDistance", "LodBias", "TextureQuality",
   "CharLimit", "EnableAA", "UpScaleGrade", "RenderScale", "EnableOutline", "EnableBloom",
   "EnableBloomLensflare", "EnableMotionBlur", "EnableSsr", "EnableVolumeFog",
@@ -747,7 +758,7 @@ local unityKeys = {
   "shadows", "shadowDistance", "realtimeReflectionProbes",
   "lodBias", "anisotropicFiltering", "skinWeights", "vSyncCount",
   "pixelLightCount", "enableLODCrossFade", "particleRaycastBudget",
-  "softParticles", "softVegetation", "asyncUploadTimeSlice",
+  "softParticles", "softVegetation", "streamingMipmapsActive", "asyncUploadTimeSlice",
 }
 local physicsKeys = {
   "defaultSolverIterations", "reuseCollisionCallbacks",
@@ -984,15 +995,100 @@ local function applySettings(owner, wanted, report)
   rememberChanges(entries)
 end
 
+local cachedJobs = nil
+local function getJobsReflect()
+  if cachedJobs ~= nil then return cachedJobs end
+  local info = { ready = false }
+  pcall(function()
+    pcall(require, "tolua.reflection")
+    pcall(tolua.loadassembly, "UnityEngine.CoreModule")
+    local tJobs = typeof("Unity.Jobs.LowLevel.Unsafe.JobsUtility")
+    if tJobs then
+      info.tJobs = tJobs
+      info.prop = tolua.getproperty(tJobs, "JobWorkerCount")
+      info.getter = tolua.getmethod(tJobs, "get_JobWorkerCount")
+      info.setter = tolua.getmethod(tJobs, "set_JobWorkerCount", typeof("System.Int32"))
+      info.reset = tolua.getmethod(tJobs, "ResetJobWorkerCount")
+      info.ready = (info.prop ~= nil or info.getter ~= nil)
+    end
+  end)
+  if info.ready then cachedJobs = info end
+  return info
+end
+
+local function readJobWorkers(info)
+  if info.getter then
+    local ok, v = pcall(info.getter.Call, info.getter)
+    if ok and tonumber(v) then return math.floor(tonumber(v)) end
+  end
+  if info.prop then
+    local ok, v = pcall(info.prop.Get, info.prop, nil, nil)
+    if ok and tonumber(v) then return math.floor(tonumber(v)) end
+  end
+  return nil
+end
+
+local function writeJobWorkers(info, count)
+  if info.setter then
+    local ok = pcall(info.setter.Call, info.setter, count)
+    if ok then return true end
+  end
+  if info.prop then
+    local ok = pcall(info.prop.Set, info.prop, nil, count, nil)
+    if ok then return true end
+  end
+  return false
+end
+
+local function applyJobWorkers(owner, targetCount)
+  if not owner.cfg.tune_job_workers then return nil end
+  local info = getJobsReflect()
+  if not info or not info.ready then return nil end
+  local applied = nil
+  pcall(function()
+    local cur = readJobWorkers(info)
+    if not cur then return end
+    if owner.origJobWorkers == nil then owner.origJobWorkers = cur end
+    if targetCount and owner.origJobWorkers > 12 and cur ~= targetCount then
+      local clamped = math.max(4, math.min(owner.origJobWorkers, math.floor(targetCount)))
+      writeJobWorkers(info, clamped)
+      applied = readJobWorkers(info)
+    elseif (not targetCount) and owner.origJobWorkers and cur ~= owner.origJobWorkers then
+      if info.reset then pcall(info.reset.Call, info.reset) else writeJobWorkers(info, owner.origJobWorkers) end
+      applied = readJobWorkers(info)
+    end
+  end)
+  return applied
+end
+
+local function restoreJobWorkers(owner)
+  if owner.origJobWorkers == nil then return end
+  local info = getJobsReflect()
+  if info and info.ready then
+    pcall(function()
+      if info.reset then info.reset:Call() else writeJobWorkers(info, owner.origJobWorkers) end
+    end)
+  end
+  owner.origJobWorkers = nil
+end
+
 local function tuneLua(owner)
-  if owner.luaGc or _VERSION ~= "Lua 5.3" or not collectgarbage("isrunning") then return end
+  if owner.luaGc or _VERSION ~= "Lua 5.3" then return end
+  if not collectgarbage("isrunning") then
+    -- BPSR can temporarily pause Lua GC during startup/loading; arm deferred retry!
+    owner.pendingGcTune = true
+    owner.gcTuneAttempts = (owner.gcTuneAttempts or 0)
+    return
+  end
   local saved = {}
   owner.luaGc = saved
+  owner.pendingGcTune = false
   saved.pause = collectgarbage("setpause", 110)
   saved.step = collectgarbage("setstepmul", 240)
 end
 
 local function restoreGc(owner)
+  owner.pendingGcTune = false
   local saved = owner.luaGc
   if not saved then return end
   -- Lua 5.3 has no getter. Preserve a later change by a different owner.
@@ -1012,6 +1108,7 @@ restoreAll = function(owner)
   if owner.stopUnity then owner.stopUnity() end
   owner.capture = nil
   restoreGc(owner)
+  restoreJobWorkers(owner)
   restoreRenderPasses(owner)
   local entries = owner.settings
   if not entries then return true end
@@ -1102,6 +1199,8 @@ applyTierProfile = function(tierId, fromNativeSwitch)
     if q and type(q.applyLodBias) == "function" then q.applyLodBias() end
   end)
   report.passes = applyRenderPassesForTier(owner, prof.disablePasses)
+  local jw = applyJobWorkers(owner, prof.jobWorkers)
+  if jw ~= nil then report.job_workers = jw end
   local ok,why=pcall(tuneLua,owner)
   if not ok then report.errors.lua_gc=tostring(why) end
   if owner.luaGc then report.lua_gc={pause=110,stepmul=240} end
@@ -1815,6 +1914,19 @@ local function applyLiveQualityCommand(owner,cmd)
   if cmd.capture then applied.capture=startCapture(owner,cmd.capture) end
   if cmd.beatProfile then applied.beatProfile=beginProfiler(owner,startBeatProfile,cmd.beatProfile,"stopBeat") end
   if cmd.unityProfile then applied.unityProfile=beginProfiler(owner,startUnityProfile,cmd.unityProfile,"stopUnity") end
+  if cmd.jobWorkers ~= nil then
+    local jn = tonumber(cmd.jobWorkers)
+    if jn and jn >= 4 and jn <= 24 then
+      local orig = owner.cfg.tune_job_workers
+      owner.cfg.tune_job_workers = true
+      applied.jobWorkers = applyJobWorkers(owner, math.floor(jn))
+      owner.cfg.tune_job_workers = orig
+    elseif jn == 0 then
+      restoreJobWorkers(owner)
+      applied.jobWorkers = "restored"
+    end
+  end
+  owner.telemetryArmedUntil = owner.elapsed + 30
   return applied
 end
 
@@ -2082,14 +2194,30 @@ local function onFrame(owner)
   if owner.pendingSceneReapply then owner.pendingSceneReapply=owner.pendingSceneReapply-dt end
   -- Never do two disk operations, a tier change and a redraw on the same beat.
   if now>=owner.nextCmd then
-    owner.nextCmd=now+2.5
+    local benchActive = owner.capture ~= nil or owner._bpActive or owner._upActive or (owner.telemetryArmedUntil and now < owner.telemetryArmedUntil)
+    owner.nextCmd=now + (benchActive and 1.5 or 10.0)
     runMaintenance(owner,pollCommand,"pollCommand")
   elseif now>=owner.nextTelemetry then
     owner.nextTelemetry=now+3
-    runMaintenance(owner,telemetry,"telemetry")
+    if owner.cfg.write_telemetry == true or owner.capture ~= nil or owner._bpActive or owner._upActive
+        or (owner.telemetryArmedUntil and now < owner.telemetryArmedUntil) then
+      runMaintenance(owner,telemetry,"telemetry")
+    end
   elseif now>=owner.nextConfig then
-    owner.nextConfig=now+2.5
-    runMaintenance(owner,pollConfig,"pollConfig")
+    owner.nextConfig=now+5.0
+    if owner.cfg.poll_config_disk == true then
+      runMaintenance(owner,pollConfig,"pollConfig")
+    elseif owner.cfg.enabled and (owner.sw~=tonumber(UnityEngine.Screen.width) or owner.sh~=tonumber(UnityEngine.Screen.height)) then
+      runMaintenance(owner,pollConfig,"pollConfig")
+    end
+  elseif owner.pendingGcTune and now >= (owner.nextGcCheck or 0) then
+    owner.nextGcCheck = now + 1.0
+    owner.gcTuneAttempts = (owner.gcTuneAttempts or 0) + 1
+    if owner.gcTuneAttempts > 30 then
+      owner.pendingGcTune = false
+    else
+      pcall(tuneLua, owner)
+    end
   elseif now>=owner.nextGrade then
     owner.nextGrade=now+.35
     runMaintenance(owner,watchGrade,"watchGrade")

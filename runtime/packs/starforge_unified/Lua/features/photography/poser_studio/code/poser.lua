@@ -10592,9 +10592,15 @@ local function safeUpdate()
     firstTick = false
     plog.log("update loop running")
   end
+  if not Poser.enabled and next(Poser.states) == nil then
+    if not (K.toggle and keyboard.GetKeyDown(K.toggle)) then return end
+  end
   safeCall(Poser.Update)
 end
-local function safeLateUpdate() safeCall(Poser.LateUpdate) end
+local function safeLateUpdate()
+  if not Poser.enabled and next(Poser.states) == nil then return end
+  safeCall(Poser.LateUpdate)
+end
 
 -- Emote hooks. Picking an emote (expression VM, or the mod's play helper for
 -- other members) and dragging the action slider (both slider UIs) reset the

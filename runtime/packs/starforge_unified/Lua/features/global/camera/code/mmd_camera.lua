@@ -164,7 +164,20 @@ local function applyFrame(self, fIdx)
   end
 end
 
+local lastPhotoCheck = -1e9
+local cachedInPhoto = false
 function M:Update()
+  if not self.playing then
+    local now = (UnityEngine and UnityEngine.Time and UnityEngine.Time.realtimeSinceStartup) or 0
+    if (now - lastPhotoCheck) >= 0.4 then
+      lastPhotoCheck = now
+      local ok, active = pcall(function()
+        return Z and Z.UIMgr and (Z.UIMgr:IsActive("camerasys_main_pc") == true or Z.UIMgr:IsActive("camerasys") == true)
+      end)
+      cachedInPhoto = (ok and active == true)
+    end
+    if not cachedInPhoto then return end
+  end
   local alt = keyboard.GetKey(KeyCode.LeftAlt) or keyboard.GetKey(KeyCode.RightAlt)
   if alt and keyboard.GetKeyDown(KeyCode.F9) then
     if self.playing then self:StopPlayback() else self:StartPlayback() end

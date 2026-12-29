@@ -1,0 +1,203 @@
+-- StarForge FPS Lite — Single-Listener Runtime (`fps_lite.loader`)
+-- Exactly 1 UpdateBeat listener, 0 LateUpdateBeat listeners, 0 idle disk I/O, 0 per-frame table/closure allocs.
+
+local presets = require("fps_lite.presets")
+local bridge = require("fps_lite.bridge")
+local hud = require("fps_lite.hud")
+
+local M = {}
+
+local OWNER_KEY = "__STARFORGE_FPS_LITE_OWNER"
+local floor = math.floor
+
+local luaRoot = ""
+local activePreset = "raid"
+local activeBadge = "RAID"
+local hudVisible = true
+local listener = nil
+local alive = false
+
+-- Preallocated 240-sample ring buffer (zero per-frame allocations!)
+local samples = {}
+for i = 1, 240 do samples[i] = 0.0042 end
+local sampleIdx = 0
+local sampleCount = 0
+
+local elapsed = 0
+local nextHudAt = 0.25
+local nextSceneAt = 2.0
+local nextGcAt = 1.0
+local gcReady = false
+local gcAttempts = 0
+local lastSceneId = 0
+local pendingReapplyAt = -1
+
+local function clearSamples()
+  sampleIdx = 0
+  sampleCount = 0
+end
+
+local function computeHudStats()
+  if sampleCount == 0 then return 0, 0, 0 end
+  local sum, first, second, third = 0, 0, 0, 0
+  for i = 1, sampleCount do
+    local dt = samples[i]
+    sum = sum + dt
+    if dt >= first then
+      first, second, third = dt, first, second
+    elseif dt >= second then
+      second, third = dt, second
+    elseif dt > third then
+      third = dt
+    end
+  end
+  local rank = sampleCount - math.ceil(sampleCount * 0.99)
+  local p99 = (rank == 2 and third) or (rank == 1 and second) or first
+  local fps = floor(sampleCount / sum + 0.5)
+  local ftMs = (1000.0 * sum) / sampleCount
+  local low1 = p99 > 0 and floor(1.0 / p99 + 0.5) or 0
+  return fps, ftMs, low1
+end
+
+local function cyclePreset()
+  local curIdx = 1
+  for i = 1, #presets.ORDER do
+    if presets.ORDER[i] == activePreset then curIdx = i; break end
+  end
+  local nextId = presets.ORDER[(curIdx % #presets.ORDER) + 1]
+  local ok, prof = bridge.ApplyPreset(nextId)
+  if ok and prof then
+    activePreset = prof.id
+    activeBadge = prof.badge
+    clearSamples()
+    bridge.SaveState(luaRoot, activePreset, hudVisible)
+    bridge.Toast("Preset -> " .. prof.label)
+  end
+end
+
+local function reloadLite()
+  M.Stop(false)
+  for _, mod in ipairs({ "fps_lite.loader", "fps_lite.hud", "fps_lite.bridge", "fps_lite.presets" }) do
+    package.loaded[mod] = nil
+  end
+  local ok, err = xpcall(function()
+    require("fps_lite.loader").Start(luaRoot)
+  end, debug.traceback)
+  if ok then
+    bridge.Toast("Hot-reloaded FPS Lite cleanly")
+  elseif type(logError) == "function" then
+    pcall(logError, "[StarForge FPS Lite] reload error: " .. tostring(err))
+  end
+end
+
+-- Ultra-lean per-frame hot loop: 0 allocations, 0 require(), 0 disk I/O!
+local function onUpdate()
+  if not alive then return end
+
+  if bridge.IsKeyDown("F4") then
+    reloadLite()
+    return
+  end
+  if bridge.IsKeyDown("F8") then
+    cyclePreset()
+  elseif bridge.IsKeyDown("F9") then
+    hudVisible = not hudVisible
+    hud.SetVisible(hudVisible)
+    bridge.SaveState(luaRoot, activePreset, hudVisible)
+  end
+
+  local dt = UnityEngine.Time.unscaledDeltaTime
+  if not dt or dt <= 0 or dt >= 10 then return end
+
+  elapsed = elapsed + dt
+  if hudVisible then
+    sampleIdx = (sampleIdx % 240) + 1
+    samples[sampleIdx] = dt
+    if sampleCount < 240 then sampleCount = sampleCount + 1 end
+    if elapsed >= nextHudAt then
+      nextHudAt = elapsed + 0.25
+      local fps, ftMs, low1 = computeHudStats()
+      hud.Update(activeBadge, fps, ftMs, low1)
+    end
+  end
+
+  if (not gcReady) and elapsed >= nextGcAt then
+    nextGcAt = elapsed + 1.0
+    gcAttempts = gcAttempts + 1
+    if bridge.TryTuneLuaGC() or gcAttempts >= 30 then
+      gcReady = true
+    end
+  end
+
+  if pendingReapplyAt > 0 and elapsed >= pendingReapplyAt then
+    pendingReapplyAt = -1
+    bridge.ReapplyPassesOnly(activePreset)
+  elseif elapsed >= nextSceneAt then
+    nextSceneAt = elapsed + 2.0
+    local sid = bridge.ReadSceneKey()
+    if sid ~= 0 and sid ~= lastSceneId then
+      lastSceneId = sid
+      clearSamples()
+      if activePreset ~= "stock" then
+        pendingReapplyAt = elapsed + 1.5
+      end
+    end
+  end
+end
+
+function M.Stop(restoreSettings)
+  alive = false
+  if listener and UpdateBeat then
+    pcall(UpdateBeat.RemoveListener, UpdateBeat, listener)
+    listener = nil
+  end
+  hud.Destroy()
+  if restoreSettings then
+    pcall(bridge.RestoreAll)
+  end
+  if rawget(_G, OWNER_KEY) == M then
+    rawset(_G, OWNER_KEY, nil)
+  end
+end
+
+function M.Start(root)
+  local prev = rawget(_G, OWNER_KEY)
+  if type(prev) == "table" and prev ~= M and type(prev.Stop) == "function" then
+    pcall(prev.Stop, false)
+  end
+
+  luaRoot = root or rawget(_G, "__EXT_LUA_ROOT") or ""
+  bridge.Init()
+
+  local savedPreset, savedHud = bridge.LoadSavedState(luaRoot)
+  activePreset = savedPreset
+  hudVisible = savedHud
+
+  local ok, prof = bridge.ApplyPreset(activePreset)
+  if ok and prof then
+    activeBadge = prof.badge
+  else
+    activeBadge = "STOCK"
+  end
+
+  hud.Create(hudVisible)
+  lastSceneId = bridge.ReadSceneKey()
+  elapsed = 0
+  nextHudAt = 0.25
+  nextSceneAt = 2.0
+  nextGcAt = 1.0
+  gcReady = bridge.TryTuneLuaGC()
+  gcAttempts = 0
+  pendingReapplyAt = -1
+  clearSamples()
+
+  alive = true
+  if UpdateBeat then
+    listener = UpdateBeat:CreateListener(onUpdate, nil)
+    UpdateBeat:AddListener(listener)
+  end
+  rawset(_G, OWNER_KEY, M)
+  return true
+end
+
+return M

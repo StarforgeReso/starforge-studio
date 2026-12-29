@@ -1,0 +1,7 @@
+{
+  "name": "StarForge FPS Lite (Zero-Bloat Max FPS)",
+  "description": "Ultra-lean pure-Lua FPS & frame-pacing pack (~750 lines vs 190,000 lines in Unified; <1 MiB Lua heap, 1 UpdateBeat listener, 0 LateUpdateBeat, 0 idle disk I/O). Strips 43 heavy ZRenderPipeline passes, lowers unlowered Panda grades, caps Unity JobWorkerCount (11 on dual-CCD CPUs like 5900X), preserves all raid telegraphs & AoEs. Hotkeys: F8 cycle preset (Raid / Max FPS / Medium / High DLSS / Stock), F9 toggle HUD, F4 hot-reload.",
+  "version": "1.0.0",
+  "mode": "pure_lua",
+  "source": "StarForge FPS Lite"
+}
