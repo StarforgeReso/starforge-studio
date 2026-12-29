@@ -724,22 +724,38 @@ end
 local function playClientSideEmote(emoteId, broadcast)
   local id = tonumber(emoteId)
   if not id or id <= 0 then return false, "Invalid emote ID" end
-  local mdl = getPlayerModel()
-  if not mdl then return false, "Enter the world first" end
 
   local row = getEmoteRow(id)
   if not row then return false, "Emote #" .. tostring(id) .. " not installed" end
   local name = getEmoteName(id, row)
   local isFace = isFaceEmoteRow(row)
   local etype = isFace and 2 or 1
+
+  -- If in Camera Mode with ANOTHER member selected, play on that selected camera member!
+  local camMember = nil
+  local camOtherModel = nil
+  if isInCameraMode() then
+    pcall(function()
+      local cmvm = Z and Z.VMMgr and Z.VMMgr.GetVM("camera_member")
+      local sel = cmvm and type(cmvm.GetCurrentSelectedMemberData) == "function" and cmvm:GetCurrentSelectedMemberData() or nil
+      if sel and sel.baseData and sel.baseData.isSelf == false and sel.baseData.model ~= nil then
+        camMember = sel
+        camOtherModel = sel.baseData.model
+      end
+    end)
+  end
+
+  local mdl = camOtherModel or getPlayerModel()
+  if not mdl then return false, "Enter the world first" end
+  local isOtherCamTarget = (camOtherModel ~= nil)
   local played = false
 
   if isFace then
     local faceId = math.floor(tonumber(resolveFaceIdForModel(id, row, mdl)) or id)
     if Z and Z.ZAnimActionPlayMgr then
-      local ok1, res1 = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(faceId, false) end)
-      if ok1 and res1 ~= false then
-        played = true
+      if not isOtherCamTarget then
+        local ok1, res1 = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(faceId, false) end)
+        if ok1 and res1 ~= false then played = true end
       end
       if not played then
         local ok2, res2 = pcall(function() return Z.ZAnimActionPlayMgr:PlayEmote(mdl, faceId, false, 0) end)
@@ -750,7 +766,7 @@ local function playClientSideEmote(emoteId, broadcast)
         if ok2b and res2b ~= false then played = true end
       end
     end
-    if not played and type(origPlayEmote) == "function" then
+    if not played and not isOtherCamTarget and type(origPlayEmote) == "function" then
       local ok3, res3 = pcall(origPlayEmote, id, faceId, false, true)
       if ok3 and res3 ~= false then played = true end
     end
@@ -758,31 +774,41 @@ local function playClientSideEmote(emoteId, broadcast)
     local accId, fishSize = resolveActionAccessory(id, row)
     accId = math.floor(tonumber(accId) or 0)
     fishSize = math.floor(tonumber(fishSize) or 0)
-    if Z and Z.ZAnimActionPlayMgr then
-      pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
-      -- 1. Proven direct 11-arg Self C# overload (PoseActionCalls.PlaySelf, syncServer=false)
-      local ok1, res1 = pcall(function()
-        return Z.ZAnimActionPlayMgr:PlayAction(id, false, 0, -1, false, 0, false, true, accId, fishSize, false)
+    if isOtherCamTarget then
+      local okPh, resPh = pcall(function()
+        local ph = require("ext.camera.play_helper")
+        if type(ph) == "table" and type(ph.PlayModelAction) == "function" then
+          return ph.PlayModelAction(camMember, row)
+        end
+        return false
       end)
-      if ok1 and res1 ~= false then
-        played = true
-      end
-      -- 2. Proven direct 14-arg Model C# overload (PoseActionCalls.PlayModel, syncServer=false)
-      if not played then
-        local ok2, res2 = pcall(function()
-          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize, false, false, false)
+      if okPh and resPh ~= false then played = true end
+    end
+    if not played and Z and Z.ZAnimActionPlayMgr then
+      if not isOtherCamTarget then
+        pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
+        -- 1. Proven direct 11-arg Self C# overload (PoseActionCalls.PlaySelf, syncServer=false)
+        local ok1, res1 = pcall(function()
+          return Z.ZAnimActionPlayMgr:PlayAction(id, false, 0, -1, false, 0, false, true, accId, fishSize, false)
         end)
-        if ok2 and res2 ~= false then played = true end
+        if ok1 and res1 ~= false then played = true end
       end
-      -- 3. 11-arg Model overload fallback
+      -- 2. Proven direct 11-arg Model C# overload (Global 4.4 non-self standard)
       if not played then
         local ok3, res3 = pcall(function()
           return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize)
         end)
         if ok3 and res3 ~= false then played = true end
       end
+      -- 3. 14-arg Model overload fallback
+      if not played then
+        local ok2, res2 = pcall(function()
+          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize, false, false, false)
+        end)
+        if ok2 and res2 ~= false then played = true end
+      end
     end
-    if not played and isCustomEmoteId(id) then
+    if (not played or isOtherCamTarget) and isCustomEmoteId(id) then
       local clipName = nil
       pcall(function()
         local actMgr = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
@@ -800,36 +826,74 @@ local function playClientSideEmote(emoteId, broadcast)
         if clipName:sub(1, 10) ~= "as_f_base_" and clipName:sub(1, 10) ~= "as_m_base_" then
           clipName = "as_f_base_" .. clipName
         end
-        local okM = pcall(function()
-          local R = require("ext.utils.reflection")
-          local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
-          local controller = R.FieldInfo.GetValue:Call(
-            R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
-            comp
-          )
-          local layer_type = typeof("Panda.ZAnim.EAnimLayer")
-          local layer = System.Enum.Parse(layer_type, "BaseLayer")
-          local play = tolua.getmethod(
-            controller:GetType(), "PlayManualClip",
-            typeof("System.String"), layer_type,
-            typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
-            typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
-            typeof("System.Single"), typeof("System.Boolean")
-          )
-          tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
-          tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
-          play:Call(controller, clipName, layer, 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
-        end)
-        if okM then played = true end
+        local function runManualClip()
+          local okM = pcall(function()
+            local R = require("ext.utils.reflection")
+            local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
+            local controller = R.FieldInfo.GetValue:Call(
+              R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
+              comp
+            )
+            local layer_type = typeof("Panda.ZAnim.EAnimLayer")
+            local layer = System.Enum.Parse(layer_type, "BaseLayer")
+            local play = tolua.getmethod(
+              controller:GetType(), "PlayManualClip",
+              typeof("System.String"), layer_type,
+              typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
+              typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
+              typeof("System.Single"), typeof("System.Boolean")
+            )
+            tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
+            tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
+            play:Call(controller, clipName, layer, 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
+          end)
+          if not okM then
+            okM = pcall(function()
+              local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
+              local m = tolua.getmethod(
+                typeof("Panda.ZGame.AnimCompBase"), "PlayManualClip",
+                typeof("System.String"), typeof("Panda.ZAnim.EAnimLayer"),
+                typeof("System.Single"), typeof("System.Single"),
+                typeof("System.Boolean"), typeof("System.Boolean"),
+                typeof("System.Int32"), typeof("System.Single"), typeof("System.Double")
+              )
+              local layer = System.Enum.ToObject(typeof("Panda.ZAnim.EAnimLayer"), 0)
+              m:Call(comp, clipName, layer, 0.15, 0, false, true, -1, 1, -1)
+            end)
+          end
+          return okM
+        end
+        if not played then
+          if runManualClip() then played = true end
+        elseif isOtherCamTarget and UpdateBeat then
+          local ticks = 2
+          local h = nil
+          h = UpdateBeat:CreateListener(function()
+            ticks = ticks - 1
+            if ticks > 0 then return end
+            if h then pcall(UpdateBeat.RemoveListener, UpdateBeat, h) end
+            runManualClip()
+          end)
+          UpdateBeat:AddListener(h)
+        end
       end
     end
-    if not played and type(origPlayAction) == "function" then
+    if not played and not isOtherCamTarget and type(origPlayAction) == "function" then
       local ok4, res4 = pcall(origPlayAction, id, false, true)
       if ok4 and res4 ~= false then played = true end
     end
   end
 
   if played then
+    if isOtherCamTarget then
+      if camMember and camMember.baseData then camMember.baseData.isActionState = true end
+      if camMember and camMember.actionData then
+        camMember.actionData.actionId = id
+        camMember.actionData.actionPauseTime = 0
+      end
+      pcall(function() Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberActionIdUpdate) end)
+      return true, "Playing on camera member: " .. name
+    end
     pcall(function()
       local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
       if ed then
