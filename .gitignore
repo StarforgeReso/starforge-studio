@@ -23,6 +23,9 @@ screenshots/
 .env
 *.local.json
 hub_config.json
+tools/starforge_pc_backup.json
+tools/starforge_user_backup.json
+tools/last_boost_run.log
 runtime/packs/*/Lua/mmd_camera_active.lua
 *.bpsrdance
 *.ecsblob
