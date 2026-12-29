@@ -152,8 +152,16 @@ local function bindOnce()
     B.fnSetAttrGoLayer = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoLayer", 1)
     B.fnSetAttrPos = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoPosition", 1)
     B.fnSetAttrRot = interop.FindMethodByArity("Panda.ZGame.ZModel", "SetAttrGoRotation", 1)
-    B.fnSetAttrIgnoreAnim = interop.FindMethod("Panda.ZGame.EntityAttrExtensions", "SetAttrIgnoreAnimTemplate", "Panda.ZGame.ZModel", "System.Boolean")
+    B.fnSetAttrIgnoreAnim = tolua.getmethod(safeType("Panda.ZGame.EntityAttrExtensions"), "SetAttrIgnoreAnimTemplate", safeType("Panda.ZGame.ZModel"), safeType("System.Boolean"))
+      or interop.FindMethod("Panda.ZGame.EntityAttrExtensions", "SetAttrIgnoreAnimTemplate", "Panda.ZGame.ZModel", "System.Boolean")
     B.fnSetRenderMaskByType = interop.FindMethodByArity("Panda.ZGame.ZModelHelper", "SetRenderLayerMaskByRenderType", 3)
+    local tRes = safeType("ECSModel.ECSModelResourceManager")
+    local tUInt = safeType("System.UInt32")
+    local tInt = safeType("System.Int32")
+    local tStr = safeType("System.String")
+    B.fnEcsSetLayerDirect = (tRes and tUInt and tInt) and tolua.getmethod(tRes, "SetLayer", tUInt, tInt) or nil
+    B.fnEcsSetMaskDirect = (tRes and tUInt) and (tolua.getmethod(tRes, "SetRenderLayerMask", tUInt, tUInt) or tolua.getmethod(tRes, "SetRenderLayerMask", tUInt, tInt)) or nil
+    B.fnEcsHasTransformDirect = (tRes and tUInt and tStr) and tolua.getmethod(tRes, "HasTransform", tUInt, tStr) or nil
     B.fnEcsSetLayer = interop.FindMethodByArity("ECSModel.ECSModelResourceManager", "SetLayer", 2)
     B.fnEcsSetMask = interop.FindMethodByArity("ECSModel.ECSModelResourceManager", "SetRenderLayerMask", 2)
     B.fnEcsHasTransform = interop.FindMethodByArity("ECSModel.ECSModelResourceManager", "HasTransform", 2)
@@ -445,7 +453,10 @@ local function isCloneReady(model)
   end)
   if not hasVerts then return 0 end
   local hasHip = true
-  if B.fnEcsHasTransform then
+  if B.fnEcsHasTransformDirect then
+    local okH, res = pcall(B.fnEcsHasTransformDirect.Call, B.fnEcsHasTransformDirect, uid, "Hip_J")
+    if okH then hasHip = (res == true) end
+  elseif B.fnEcsHasTransform then
     local okH, res = pcall(function()
       return B.fnEcsHasTransform:Invoke(nil, tolua.toarray({ uid, "Hip_J" }, typeof(System.Object)))
     end)
@@ -478,12 +489,16 @@ local function applySummonVisibility(model, uid)
   end
 
   if uid and uid > 0 then
-    if B.fnEcsSetLayer then
+    if B.fnEcsSetLayerDirect then
+      pcall(B.fnEcsSetLayerDirect.Call, B.fnEcsSetLayerDirect, uid, layer)
+    elseif B.fnEcsSetLayer then
       pcall(function()
         B.fnEcsSetLayer:Invoke(nil, tolua.toarray({ uid, layer }, typeof(System.Object)))
       end)
     end
-    if B.fnEcsSetMask then
+    if B.fnEcsSetMaskDirect then
+      pcall(B.fnEcsSetMaskDirect.Call, B.fnEcsSetMaskDirect, uid, ecsMask)
+    elseif B.fnEcsSetMask then
       pcall(function()
         B.fnEcsSetMask:Invoke(nil, tolua.toarray({ uid, ecsMask }, typeof(System.Object)))
       end)
@@ -545,7 +560,12 @@ local function cloneWearListFromModel(model)
     if not src then return end
     local dst = ZUtil.Pool.Collections.ZList_Panda_ZGame_SingleWearData.Rent()
     for i = 0, src.Count - 1 do
-      dst:Add(src[i])
+      local item = src[i]
+      if item ~= nil and type(item.Clone) == "function" then
+        dst:Add(item:Clone())
+      else
+        dst:Add(item)
+      end
     end
     cloned = dst
   end)
@@ -575,16 +595,65 @@ local function dispatchCameraMemberUpdate()
     if Z and Z.EventMgr and Z.ConstValue and Z.ConstValue.CameraMember then
       Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberListUpdate)
       Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberDataUpdate)
+      if Z.ConstValue.CameraMember.CameraMemberSelectChange then
+        Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberSelectChange)
+      end
     end
   end)
 end
 
+local function selectCameraMemberCharId(cid, member)
+  pcall(function()
+    local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+    if cmd then
+      if type(cmd.SetSelectMemberCharId) == "function" then
+        pcall(cmd.SetSelectMemberCharId, cmd, cid)
+      end
+      if cmd.SelectMemberCharId ~= nil then cmd.SelectMemberCharId = cid end
+      if cmd.SelectMemberCharId_ ~= nil then cmd.SelectMemberCharId_ = cid end
+      if cmd.selectMemberCharId_ ~= nil then cmd.selectMemberCharId_ = cid end
+    end
+    local vm = Z and Z.VMMgr and Z.VMMgr.GetVM("camera_member")
+    if vm then
+      if type(vm.SetSelectMemberCharId) == "function" then
+        pcall(vm.SetSelectMemberCharId, vm, cid)
+      elseif type(vm.SelectMemberData) == "function" and member then
+        pcall(vm.SelectMemberData, vm, member)
+      end
+    end
+    local appearance = package.loaded["ext.camera_hooks.player_appearance"]
+    if type(appearance) == "table" and type(appearance.SetCurrentMember) == "function" and member then
+      pcall(appearance.SetCurrentMember, member)
+    end
+  end)
+  dispatchCameraMemberUpdate()
+end
+
+local function getSelectedCameraCharId()
+  local selCid = 0
+  pcall(function()
+    local ph = package.loaded["ext.camera.play_helper"]
+    local sel = ph and type(ph.ResolveSelectedCameraMember) == "function" and ph.ResolveSelectedCameraMember() or nil
+    if sel then
+      selCid = tonumber(sel.charId or (sel.baseData and sel.baseData.charId)) or 0
+    end
+    if selCid == 0 then
+      local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+      if cmd and type(cmd.GetSelectMemberCharId) == "function" then
+        selCid = tonumber(cmd:GetSelectMemberCharId()) or 0
+      end
+    end
+  end)
+  return selCid
+end
+
 -- Register a spawned model cleanly into Camera Mode's native `camerasys_member_data`
 -- so it ALWAYS appears in the Camera Mode member bar and supports Ctrl+Click Wardrobe,
--- Alt+Click Face, Emotes, Poser, and native Camera Mode removal!
+-- Alt+Click Face, Emotes (including custom emotes!), Poser, and native Camera Mode removal!
 local function attachToCameraMember(rec)
   if not (rec and rec.model) then return false end
   local attached = false
+  local memberRef = nil
   pcall(function()
     local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
     if not cmd then return end
@@ -608,13 +677,30 @@ local function attachToCameraMember(rec)
         cmd:SetMemberListData(cid, sd, false)
       end
     end
+    if type(cmd.MemberCharIdList) == "table" then
+      local foundId = false
+      for _, existing in ipairs(cmd.MemberCharIdList) do
+        if existing == cid then foundId = true; break end
+      end
+      if not foundId then
+        cmd.MemberCharIdList[#cmd.MemberCharIdList + 1] = cid
+      end
+    end
 
     local member = type(cmd.MemberListData) == "table" and cmd.MemberListData[cid] or nil
     if member and member.baseData then
+      member.charId = cid
+      member.socialData = sd
       member.baseData.model = rec.model
       member.baseData.isSelf = false
+      member.baseData.isNearby = true
       member.baseData.charId = cid
       member.baseData.socialData = sd
+      member.baseData.ecsUid = rec.ecsUid
+      member.baseData.isStarForgeUidSpawn = true
+      if member.actionData == nil then
+        member.actionData = { actionId = 0, actionPauseTime = 0 }
+      end
       local clonedWear = cloneWearListFromModel(rec.model)
       if clonedWear ~= nil then
         member.baseData.originalFashionData = clonedWear
@@ -623,17 +709,14 @@ local function attachToCameraMember(rec)
       if origFace ~= nil then
         member.baseData.originalFaceData = origFace
       end
+      memberRef = member
       attached = true
-    end
-
-    if type(cmd.SetSelectMemberCharId) == "function" then
-      pcall(cmd.SetSelectMemberCharId, cmd, cid)
     end
   end)
 
   if attached then
     rec.inCameraMember = true
-    dispatchCameraMemberUpdate()
+    selectCameraMemberCharId(rec.charId, memberRef)
   end
   return attached
 end
@@ -658,6 +741,13 @@ local function detachFromCameraMember(rec)
         cmd:RemoveMemberListData(cid)
       else
         cmd.MemberListData[cid] = nil
+      end
+      if type(cmd.MemberCharIdList) == "table" then
+        for i = #cmd.MemberCharIdList, 1, -1 do
+          if cmd.MemberCharIdList[i] == cid then
+            table.remove(cmd.MemberCharIdList, i)
+          end
+        end
       end
     end
   end)
@@ -740,6 +830,14 @@ local function removeBuild(rec, skipCameraDetach)
   if not rec then return end
   if S.placing and S.placing.build == rec then S.placing = nil end
   rec.step = "gone"
+  if rec.model then
+    pcall(function()
+      local ph = package.loaded["ext.camera.play_helper"]
+      if type(ph) == "table" and type(ph.StopCustomClipOnModel) == "function" then
+        ph.StopCustomClipOnModel(rec.model, false, nil)
+      end
+    end)
+  end
   if (not skipCameraDetach) and rec.inCameraMember then
     detachFromCameraMember(rec)
   else
@@ -1170,10 +1268,22 @@ local function pollBuilds(now)
         end
         if inCam and cmd and type(cmd.MemberListData) == "table" then
           if rec.inCameraMember then
+            local member = cmd.MemberListData[rec.charId]
             -- If user clicked Camera Mode's native Remove button, unload our model cleanly too!
-            if cmd.MemberListData[rec.charId] == nil then
+            if member == nil then
               removeBuild(rec, true)
               setStatus("Removed " .. rec.name .. " via Camera Mode.", "info")
+            elseif member.baseData then
+              -- Keep cross-map UID clone marked nearby & bound to our live ECS model/uid
+              member.charId = rec.charId
+              member.baseData.model = rec.model
+              member.baseData.isSelf = false
+              member.baseData.isNearby = true
+              member.baseData.ecsUid = rec.ecsUid
+              member.baseData.isStarForgeUidSpawn = true
+              if member.actionData == nil then
+                member.actionData = { actionId = 0, actionPauseTime = 0 }
+              end
             end
           else
             -- If spawned right before entering Camera Mode (or MemberListData initialized late), attach now!
@@ -1412,32 +1522,47 @@ local function paintStudioWindow(W, root, x, y, w, h)
   if S.tab == "spawned" then
     local first, last, pages = slice(S.builds)
     totalPages = pages
+    local selCid = getSelectedCameraCharId()
     if #S.builds == 0 then
       draw.Text(root, x + 14, ly + 16, w - 28, 24, "No players spawned yet. Enter a UID above or pick from Guild/Friends.", 11, C_MUTED, left)
     end
     for i = first, last do
       local rec = S.builds[i]
       local ry = ly + 8 + (i - first) * (rowH + 4)
+      local isSel = (selCid ~= 0 and selCid == rec.charId)
       draw.Box(root, x + 8, ry, w - 16, rowH, C_CARD2)
+      if isSel then
+        draw.Box(root, x + 8, ry, 3, rowH, C_OK)
+      end
       local stTxt = rec.step == "ready"
-        and string.format("UID %.0f · %s", rec.showId or rec.charId, rec.inCameraMember and "In Camera" or "Ready")
+        and string.format("UID %.0f · %s", rec.showId or rec.charId, isSel and "Selected" or (rec.inCameraMember and "In Camera" or "Ready"))
         or ("Loading: " .. rec.step .. "...")
-      draw.Text(root, x + 16, ry + 4, w - 290, 18, rec.name, 12, C_TEXT, left)
-      draw.Text(root, x + 16, ry + 22, w - 290, 16, stTxt, 10, rec.step == "ready" and C_OK or C_WARN, left)
+      draw.Text(root, x + 16, ry + 4, w - 332, 18, rec.name, 12, isSel and C_OK or C_TEXT, left)
+      draw.Text(root, x + 16, ry + 22, w - 332, 16, stTxt, 10, rec.step == "ready" and C_OK or C_WARN, left)
 
-      draw.Button(root, x + w - 274, ry + 7, 50, 28, "Place", function()
+      draw.Button(root, x + w - 318, ry + 7, 50, 28, isSel and "Target" or "Select", function()
+        if rec.step == "ready" and rec.model then
+          if not rec.inCameraMember then attachToCameraMember(rec) end
+          local cmd = Z and Z.DataMgr and Z.DataMgr.Get("camerasys_member_data")
+          local member = cmd and cmd.MemberListData and cmd.MemberListData[rec.charId] or nil
+          selectCameraMemberCharId(rec.charId, member)
+          setStatus("Selected " .. rec.name .. " for Camera emotes & poses.", "ok")
+        end
+      end, { size = 10, background = isSel and C_TEAL or C_CARD, textColor = C_TEXT, disabled = rec.step ~= "ready" })
+
+      draw.Button(root, x + w - 264, ry + 7, 48, 28, "Place", function()
         beginPlacement(rec)
       end, { size = 10, background = C_TEAL, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 220, ry + 7, 52, 28, "Outfit", function()
+      draw.Button(root, x + w - 212, ry + 7, 50, 28, "Outfit", function()
         openOutfitForBuild(rec)
       end, { size = 10, background = C_BLUE, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 164, ry + 7, 46, 28, "Face", function()
+      draw.Button(root, x + w - 158, ry + 7, 44, 28, "Face", function()
         openFaceForBuild(rec)
       end, { size = 10, background = C_PURP, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 114, ry + 7, 46, 28, "Here", function()
+      draw.Button(root, x + w - 110, ry + 7, 44, 28, "Here", function()
         if rec.step == "ready" and rec.model then
           rec.pos, rec.yaw = getDefaultSpawnPos(1)
           placeModel(rec.model, rec.pos, rec.yaw)
@@ -1445,7 +1570,7 @@ local function paintStudioWindow(W, root, x, y, w, h)
         end
       end, { size = 10, background = C_CARD, textColor = C_TEXT, disabled = rec.step ~= "ready" })
 
-      draw.Button(root, x + w - 64, ry + 7, 50, 28, "Del", function()
+      draw.Button(root, x + w - 62, ry + 7, 48, 28, "Del", function()
         removeBuild(rec, false)
         setStatus("Removed " .. rec.name .. ".", "info")
       end, { size = 10, background = C_RED, textColor = C_TEXT })

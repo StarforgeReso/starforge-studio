@@ -731,13 +731,23 @@ local function playClientSideEmote(emoteId, broadcast)
   local isFace = isFaceEmoteRow(row)
   local etype = isFace and 2 or 1
 
-  -- If in Camera Mode with ANOTHER member selected, play on that selected camera member!
+  -- If in Camera Mode with ANOTHER member selected (including cross-map UID spawns!), play on that member!
   local camMember = nil
   local camOtherModel = nil
+  local playHelper = nil
+  pcall(function()
+    local ph = require("ext.camera.play_helper")
+    if type(ph) == "table" then playHelper = ph end
+  end)
   if isInCameraMode() then
     pcall(function()
-      local cmvm = Z and Z.VMMgr and Z.VMMgr.GetVM("camera_member")
-      local sel = cmvm and type(cmvm.GetCurrentSelectedMemberData) == "function" and cmvm:GetCurrentSelectedMemberData() or nil
+      local sel = nil
+      if playHelper and type(playHelper.ResolveSelectedCameraMember) == "function" then
+        sel = playHelper.ResolveSelectedCameraMember()
+      else
+        local cmvm = Z and Z.VMMgr and Z.VMMgr.GetVM("camera_member")
+        sel = cmvm and type(cmvm.GetCurrentSelectedMemberData) == "function" and cmvm:GetCurrentSelectedMemberData() or nil
+      end
       if sel and sel.baseData and sel.baseData.isSelf == false and sel.baseData.model ~= nil then
         camMember = sel
         camOtherModel = sel.baseData.model
@@ -774,11 +784,20 @@ local function playClientSideEmote(emoteId, broadcast)
     local accId, fishSize = resolveActionAccessory(id, row)
     accId = math.floor(tonumber(accId) or 0)
     fishSize = math.floor(tonumber(fishSize) or 0)
-    if isOtherCamTarget then
+    -- Non-self Camera Mode custom emotes (including cross-map UID clones):
+    -- Route straight through ECSModelResourceManager.PlayClip per-frame scrub driver!
+    if isOtherCamTarget and isCustomEmoteId(id) and playHelper and type(playHelper.PlayCustomClipOnModel) == "function" then
+      local clipName = (type(playHelper.ResolveCustomClipName) == "function")
+        and playHelper.ResolveCustomClipName(id, row) or nil
+      if clipName and clipName ~= "" then
+        local okEcs, resEcs = pcall(playHelper.PlayCustomClipOnModel, mdl, clipName, camMember, true)
+        if okEcs and resEcs == true then played = true end
+      end
+    end
+    if not played and isOtherCamTarget then
       local okPh, resPh = pcall(function()
-        local ph = require("ext.camera.play_helper")
-        if type(ph) == "table" and type(ph.PlayModelAction) == "function" then
-          return ph.PlayModelAction(camMember, row)
+        if playHelper and type(playHelper.PlayModelAction) == "function" then
+          return playHelper.PlayModelAction(camMember, row)
         end
         return false
       end)
@@ -793,89 +812,25 @@ local function playClientSideEmote(emoteId, broadcast)
         end)
         if ok1 and res1 ~= false then played = true end
       end
-      -- 2. Proven direct 11-arg Model C# overload (Global 4.4 non-self standard)
-      if not played then
-        local ok3, res3 = pcall(function()
-          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize)
-        end)
-        if ok3 and res3 ~= false then played = true end
-      end
-      -- 3. 14-arg Model overload fallback
+      -- 2. Proven 14-arg Model C# overload (Stellar PoseActionCalls.PlayModel)
       if not played then
         local ok2, res2 = pcall(function()
           return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize, false, false, false)
         end)
         if ok2 and res2 ~= false then played = true end
       end
-    end
-    if (not played or isOtherCamTarget) and isCustomEmoteId(id) then
-      local clipName = nil
-      pcall(function()
-        local actMgr = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
-        local actRow = actMgr and actMgr.GetRow and actMgr.GetRow(id, true) or nil
-        if actRow then
-          local s = actRow.ActionName or actRow.AnimName or actRow.Action
-          if type(s) == "string" and s ~= "" then clipName = s end
-        end
-      end)
-      if not clipName then
-        local slot = id - 99000
-        if slot > 0 then clipName = string.format("emo_sf_%04d", slot) end
+      -- 3. Proven direct 11-arg Model C# overload (Global 4.4 non-self standard)
+      if not played then
+        local ok3, res3 = pcall(function()
+          return Z.ZAnimActionPlayMgr:PlayAction(mdl, id, false, 0, -1, true, 0, false, true, accId, fishSize)
+        end)
+        if ok3 and res3 ~= false then played = true end
       end
-      if clipName and clipName ~= "" then
-        if clipName:sub(1, 10) ~= "as_f_base_" and clipName:sub(1, 10) ~= "as_m_base_" then
-          clipName = "as_f_base_" .. clipName
-        end
-        local function runManualClip()
-          local okM = pcall(function()
-            local R = require("ext.utils.reflection")
-            local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
-            local controller = R.FieldInfo.GetValue:Call(
-              R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
-              comp
-            )
-            local layer_type = typeof("Panda.ZAnim.EAnimLayer")
-            local layer = System.Enum.Parse(layer_type, "BaseLayer")
-            local play = tolua.getmethod(
-              controller:GetType(), "PlayManualClip",
-              typeof("System.String"), layer_type,
-              typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
-              typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
-              typeof("System.Single"), typeof("System.Boolean")
-            )
-            tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
-            tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
-            play:Call(controller, clipName, layer, 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
-          end)
-          if not okM then
-            okM = pcall(function()
-              local comp = tolua.getmethod(mdl:GetType(), "get_AnimComp"):Call(mdl)
-              local m = tolua.getmethod(
-                typeof("Panda.ZGame.AnimCompBase"), "PlayManualClip",
-                typeof("System.String"), typeof("Panda.ZAnim.EAnimLayer"),
-                typeof("System.Single"), typeof("System.Single"),
-                typeof("System.Boolean"), typeof("System.Boolean"),
-                typeof("System.Int32"), typeof("System.Single"), typeof("System.Double")
-              )
-              local layer = System.Enum.ToObject(typeof("Panda.ZAnim.EAnimLayer"), 0)
-              m:Call(comp, clipName, layer, 0.15, 0, false, true, -1, 1, -1)
-            end)
-          end
-          return okM
-        end
-        if not played then
-          if runManualClip() then played = true end
-        elseif isOtherCamTarget and UpdateBeat then
-          local ticks = 2
-          local h = nil
-          h = UpdateBeat:CreateListener(function()
-            ticks = ticks - 1
-            if ticks > 0 then return end
-            if h then pcall(UpdateBeat.RemoveListener, UpdateBeat, h) end
-            runManualClip()
-          end)
-          UpdateBeat:AddListener(h)
-        end
+    end
+    if (not played) and isCustomEmoteId(id) and playHelper and type(playHelper.PlayManualClipFallback) == "function" then
+      local clipName = playHelper.ResolveCustomClipName and playHelper.ResolveCustomClipName(id, row) or nil
+      if clipName and playHelper.PlayManualClipFallback(mdl, clipName, 0.15) then
+        played = true
       end
     end
     if not played and not isOtherCamTarget and type(origPlayAction) == "function" then
@@ -892,7 +847,9 @@ local function playClientSideEmote(emoteId, broadcast)
         camMember.actionData.actionPauseTime = 0
       end
       pcall(function() Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberActionIdUpdate) end)
-      return true, "Playing on camera member: " .. name
+      local targetName = (camMember and camMember.socialData and camMember.socialData.basicData and camMember.socialData.basicData.name)
+        or "camera member"
+      return true, "Playing on " .. tostring(targetName) .. ": " .. name
     end
     pcall(function()
       local ed = Z and Z.DataMgr and Z.DataMgr.Get("expression_data")
@@ -915,6 +872,31 @@ local function playClientSideEmote(emoteId, broadcast)
 end
 
 local function stopLocalEmote()
+  local playHelper = nil
+  pcall(function()
+    local ph = require("ext.camera.play_helper")
+    if type(ph) == "table" then playHelper = ph end
+  end)
+  if isInCameraMode() and playHelper and type(playHelper.ResolveSelectedCameraMember) == "function" then
+    local sel = playHelper.ResolveSelectedCameraMember()
+    if sel and sel.baseData and sel.baseData.isSelf == false and sel.baseData.model ~= nil then
+      local mdl = sel.baseData.model
+      if type(playHelper.StopCustomClipOnModel) == "function" then
+        pcall(playHelper.StopCustomClipOnModel, mdl, true, sel)
+      end
+      if Z and Z.ZAnimActionPlayMgr then
+        pcall(function() Z.ZAnimActionPlayMgr:ResetAction(mdl, false) end)
+        pcall(function() Z.ZAnimActionPlayMgr:ResetEmote(mdl) end)
+      end
+      if type(playHelper.PlayIdleOnModel) == "function" then
+        pcall(playHelper.PlayIdleOnModel, mdl, sel)
+      end
+      sel.baseData.isActionState = false
+      if sel.actionData then sel.actionData.actionId = 0; sel.actionData.actionPauseTime = 0 end
+      pcall(function() Z.EventMgr:Dispatch(Z.ConstValue.CameraMember.CameraMemberActionIdUpdate) end)
+      return true, "Stopped emote on selected camera member"
+    end
+  end
   local mdl = getPlayerModel()
   if mdl and Z and Z.ZAnimActionPlayMgr then
     pcall(function() Z.ZAnimActionPlayMgr:SetActionPersistTime(-1) end)
@@ -1234,7 +1216,21 @@ local function paintPickerWindow(W, root, x, y, w, h)
   draw.Box(root, x + 1, y + 1, w - 2, 64, C_CARD)
   draw.Box(root, x + 1, y + 1, 3, 64, syncOn and C_TEAL or C_ACCENT)
 
-  local statusLine = (S.activeLocalEmoteName and ("Playing: " .. S.activeLocalEmoteName) or "Idle · Pick any emote below")
+  local camTargetLabel = nil
+  if isInCameraMode() then
+    pcall(function()
+      local ph = require("ext.camera.play_helper")
+      local sel = ph and type(ph.ResolveSelectedCameraMember) == "function" and ph.ResolveSelectedCameraMember() or nil
+      if sel and sel.baseData and sel.baseData.isSelf == false and sel.baseData.model ~= nil then
+        local nm = (sel.socialData and sel.socialData.basicData and sel.socialData.basicData.name)
+          or ("UID " .. tostring(sel.charId or sel.baseData.charId or "?"))
+        camTargetLabel = "Camera Target: " .. tostring(nm)
+      end
+    end)
+  end
+
+  local statusLine = (camTargetLabel and (camTargetLabel .. "   ·   ") or "")
+    .. (S.activeLocalEmoteName and ("Playing: " .. S.activeLocalEmoteName) or "Idle · Pick any emote below")
     .. "   ·   Supabase: " .. tostring(S.syncStateText or "Ready")
   draw.Text(root, x + 12, y + 6, w - 24, 20, statusLine, 12, S.lastSyncError and C_RED or C_OK, left)
 

@@ -87,10 +87,23 @@ local views = setmetatable({}, { __mode = "k" })
 local rendering = false
 local fallback_icon
 
+local function get_play_helper()
+  local ok, ph = pcall(require, "ext.camera.play_helper")
+  return (ok and type(ph) == "table") and ph or nil
+end
+
 local function selected_member()
+  local ph = get_play_helper()
+  if ph and type(ph.ResolveSelectedCameraMember) == "function" then
+    return ph.ResolveSelectedCameraMember()
+  end
   return Z.VMMgr.GetVM("camera_member"):GetCurrentSelectedMemberData()
 end
 local function resolve_custom_clip_name(customId, row)
+  local ph = get_play_helper()
+  if ph and type(ph.ResolveCustomClipName) == "function" then
+    return ph.ResolveCustomClipName(customId, row)
+  end
   local anim = nil
   pcall(function()
     local actMgr = Z and Z.TableMgr and Z.TableMgr.GetTable("ActionTableMgr")
@@ -116,46 +129,11 @@ local function resolve_custom_clip_name(customId, row)
   return "as_f_base_" .. anim
 end
 local function play_manual_clip_fallback(model, clipName, fade)
-  if not model or not clipName or clipName == "" then return false end
-  -- 1. Proven Stellar path: ECSAnimController.PlayManualClip (bypasses shortname/animtpl deltas!)
-  local ok1 = pcall(function()
-    local R = require("ext.utils.reflection")
-    local comp = tolua.getmethod(model:GetType(), "get_AnimComp"):Call(model)
-    if not comp then error("missing AnimComp") end
-    local controller = R.FieldInfo.GetValue:Call(
-      R.Type.GetField:Call(comp:GetType(), "animController_", System.Enum.ToObject(typeof("System.Reflection.BindingFlags"), 60)),
-      comp
-    )
-    if not controller then error("missing animController_") end
-    local layer_type = typeof("Panda.ZAnim.EAnimLayer")
-    local layer = System.Enum.Parse(layer_type, "BaseLayer")
-    local play = tolua.getmethod(
-      controller:GetType(), "PlayManualClip",
-      typeof("System.String"), layer_type,
-      typeof("System.Single"), typeof("System.Single"), typeof("System.Single"),
-      typeof("System.Boolean"), typeof("System.Boolean"), typeof("System.Int32"),
-      typeof("System.Single"), typeof("System.Boolean")
-    )
-    tolua.getmethod(comp:GetType(), "SetPersistTime", typeof("System.Single")):Call(comp, -1)
-    tolua.getmethod(comp:GetType(), "set_Speed", typeof("System.Single")):Call(comp, 1)
-    play:Call(controller, clipName, layer, fade or 0.15, 0.0, 0.0, false, false, 0, 1.0, false)
-  end)
-  if ok1 then return true end
-  -- 2. Proven Poser Studio path: AnimCompBase.PlayManualClip
-  local ok2 = pcall(function()
-    local comp = tolua.getmethod(model:GetType(), "get_AnimComp"):Call(model)
-    if not comp then error("missing AnimComp") end
-    local m = tolua.getmethod(
-      typeof("Panda.ZGame.AnimCompBase"), "PlayManualClip",
-      typeof("System.String"), typeof("Panda.ZAnim.EAnimLayer"),
-      typeof("System.Single"), typeof("System.Single"),
-      typeof("System.Boolean"), typeof("System.Boolean"),
-      typeof("System.Int32"), typeof("System.Single"), typeof("System.Double")
-    )
-    local layer = System.Enum.ToObject(typeof("Panda.ZAnim.EAnimLayer"), 0)
-    m:Call(comp, clipName, layer, fade or 0.15, 0, false, true, -1, 1, -1)
-  end)
-  return ok2 == true
+  local ph = get_play_helper()
+  if ph and type(ph.PlayManualClipFallback) == "function" then
+    return ph.PlayManualClipFallback(model, clipName, fade)
+  end
+  return false
 end
 
 local pending_manual_gen = setmetatable({}, { __mode = "k" })
@@ -165,33 +143,6 @@ local function cancel_pending_manual(model)
   if model then
     pending_manual_gen[model] = (pending_manual_gen[model] or 0) + 1
   end
-end
-
-local function schedule_manual_clip(model, clipName, delayFrames)
-  if not model or not clipName or clipName == "" then return end
-  local gen = (pending_manual_gen[model] or 0) + 1
-  pending_manual_gen[model] = gen
-  if not UpdateBeat then
-    play_manual_clip_fallback(model, clipName, 0.15)
-    return
-  end
-  local remaining = delayFrames or 2
-  local handle = nil
-  handle = UpdateBeat:CreateListener(function()
-    if not alive or pending_manual_gen[model] ~= gen then
-      if handle then pcall(UpdateBeat.RemoveListener, UpdateBeat, handle); pending_manual_listeners[handle] = nil end
-      return
-    end
-    remaining = remaining - 1
-    if remaining > 0 then return end
-    if handle then pcall(UpdateBeat.RemoveListener, UpdateBeat, handle); pending_manual_listeners[handle] = nil end
-    local loaded = false
-    pcall(function() loaded = model.Loaded == true end)
-    if not loaded then return end
-    play_manual_clip_fallback(model, clipName, 0.12)
-  end)
-  pending_manual_listeners[handle] = true
-  UpdateBeat:AddListener(handle)
 end
 
 local function stop_director_if_owned(member)
@@ -215,6 +166,10 @@ local function stop_custom_emote_on_member(member)
   end
   if not model then return false end
   cancel_pending_manual(model)
+  local ph = get_play_helper()
+  if not isSelf and ph and type(ph.StopCustomClipOnModel) == "function" then
+    pcall(ph.StopCustomClipOnModel, model, true, member)
+  end
   pcall(function()
     if isSelf then
       Z.ZAnimActionPlayMgr:SetActionPersistTime(-1)
@@ -230,6 +185,9 @@ local function stop_custom_emote_on_member(member)
       tolua.getmethod(comp:GetType(), "PlayCurrentState", typeof("System.Boolean"), typeof("System.Boolean")):Call(comp, false, true)
     end
   end)
+  if not isSelf and ph and type(ph.PlayIdleOnModel) == "function" then
+    pcall(ph.PlayIdleOnModel, model, member)
+  end
   if member.baseData ~= nil then member.baseData.isActionState = false end
   if member.actionData ~= nil then
     member.actionData.actionId = 0
@@ -254,6 +212,7 @@ local function play_custom_emote_in_camera(customId, row, member)
 
   local clipName = resolve_custom_clip_name(id, row)
   local played = false
+  local ph = get_play_helper()
 
   if isSelf then
     if Z and Z.ZAnimActionPlayMgr then
@@ -267,44 +226,28 @@ local function play_custom_emote_in_camera(customId, row, member)
       played = true
     end
   else
-    -- Non-self camera member (nearby player, friend, spawned UID clone, or partner):
-    -- 1. Ensure IgnoreAnimTemplate is cleared so animations drive the skeleton cleanly.
-    pcall(function()
-      if type(model.SetAttrIgnoreAnimTemplate) == "function" then
-        model:SetAttrIgnoreAnimTemplate(false)
+    -- Non-self camera member (cross-map UID-spawned ECS clone OR nearby photo copy):
+    -- Drive directly via ECSModelResourceManager.LoadClip + SetAnimatorLayerData + per-frame speed-0 PlayClip!
+    -- Works even when model has no ZEntity (model.Loaded == false / AnimComp inert / speed-1 frozen).
+    if clipName and ph and type(ph.PlayCustomClipOnModel) == "function" then
+      local okEcs, resEcs = pcall(ph.PlayCustomClipOnModel, model, clipName, member, true)
+      if okEcs and resEcs == true then
+        played = true
       end
-    end)
-    -- 2. Route through playHelper.PlayModelAction first so Poser releases bone locks,
-    --    sitting state clears, native 11-arg PlayAction runs, and Camera UI sliders bind.
-    local cfg = row
-    if type(cfg) ~= "table" and type(cfg) ~= "userdata" then
-      cfg = { Id = id, Type = (E and E.ExpressionType and E.ExpressionType.Action) or 1 }
     end
-    local okHelper, resHelper = pcall(function()
-      local ph = require("ext.camera.play_helper")
-      if type(ph) == "table" and type(ph.PlayModelAction) == "function" then
-        return ph.PlayModelAction(member, cfg)
+    -- Fallback if ECS clip driver was unavailable
+    if not played then
+      local cfg = row
+      if type(cfg) ~= "table" and type(cfg) ~= "userdata" then
+        cfg = { Id = id, Type = (E and E.ExpressionType and E.ExpressionType.Action) or 1 }
       end
-      return false
-    end)
-    if okHelper and resHelper ~= false then
-      played = true
-    end
-    -- 3. Fallback direct 11-arg PlayAction (proven Global 4.4 non-self overload) if helper didn't run.
-    if not played and Z and Z.ZAnimActionPlayMgr then
-      local ok3, res3 = pcall(function()
-        return Z.ZAnimActionPlayMgr:PlayAction(model, id, false, 0, -1, true, 0, false, true, 0, 0)
-      end)
-      if ok3 and res3 ~= false then played = true end
-    end
-    -- 4. Always trigger PlayManualClip on non-self (2 frames after PlayAction settles) so
-    --    characters on ANY skeleton delta (ch_f_skeleton_delta01..09 / ch_m_skeleton_delta01..06 /
-    --    spawned clones / nearby players) play `as_f_base_emo_sf_XXXX` 100% reliably!
-    if clipName then
-      if not played then
-        played = play_manual_clip_fallback(model, clipName, 0.15)
+      if ph and type(ph.PlayModelAction) == "function" then
+        local okH, resH = pcall(ph.PlayModelAction, member, cfg)
+        if okH and resH ~= false then played = true end
       end
-      schedule_manual_clip(model, clipName, 2)
+    end
+    if not played and clipName then
+      played = play_manual_clip_fallback(model, clipName, 0.15)
     end
   end
 
@@ -526,7 +469,19 @@ original_click = lifecycle.InstallHook(Item, "onBtnClicked", function(self, ...)
   if not key then
     local _,why,stopped=registry.StopSelected()
     if stopped==false then pcall(Z.TipsVM.OpenViewByContent,tostring(why));return end
+    if member and member.baseData and member.baseData.isSelf == false and member.baseData.model then
+      local ph = get_play_helper()
+      if ph and type(ph.StopCustomClipOnModel) == "function" then
+        pcall(ph.StopCustomClipOnModel, member.baseData.model, false, member)
+      end
+    end
     return original_click(self, ...)
+  end
+  if member and member.baseData and member.baseData.isSelf == false and member.baseData.model then
+    local ph = get_play_helper()
+    if ph and type(ph.StopCustomClipOnModel) == "function" then
+      pcall(ph.StopCustomClipOnModel, member.baseData.model, false, member)
+    end
   end
   local ok, err = cast.OpenEntry(key, member)
   if ok then self.parent:SetSelected(self.Index)
@@ -538,7 +493,8 @@ original_reset = lifecycle.InstallHook(View, "btnReset", function(self, ...)
   if self.localDanceTab_ and alive then
     if registry.StopSelected() then return end
     local member = selected_member()
-    if member and member.actionData and is_custom_emote_id(member.actionData.actionId) then
+    if member and ((member.actionData and is_custom_emote_id(member.actionData.actionId))
+        or (member.baseData and member.baseData.isSelf == false)) then
       stop_custom_emote_on_member(member)
       return
     end
@@ -555,10 +511,14 @@ end, "restore selected local dance or custom emote from native reset")
 local original_camera_exit
 original_camera_exit = lifecycle.InstallHook(Camera, "OnDeActive", function(self, ...)
   registry.StopAll()
+  local ph = get_play_helper()
+  if ph and type(ph.StopAllCustomClips) == "function" then
+    pcall(ph.StopAllCustomClips, true)
+  end
   self.localDanceSelected_ = false
   self.localDanceCategory_ = nil
   return original_camera_exit(self, ...)
-end, "restore local dances before photography exit")
+end, "restore local dances and custom ECS clips before photography exit")
 
 registry.on_changed = function()
   if rendering or not alive then return end
