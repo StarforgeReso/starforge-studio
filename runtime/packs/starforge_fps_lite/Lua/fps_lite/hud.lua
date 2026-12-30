@@ -165,7 +165,7 @@ function M.Create(visible)
     local sh = tonumber(UnityEngine.Screen.height) or 1080
     setRect(api, root, 0, 0, sw, sh)
 
-    local pillW, pillH = 344, 32
+    local pillW, pillH = 360, 32
     local pad = 14
     local px, py = sw - pillW - pad, pad
 
@@ -243,7 +243,7 @@ function M.Update(badge, fps, frametimeMs, low1pct)
     M.Create(true)
     if not ui.label then return end
   end
-  local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F7-F10)",
+  local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F6-F11)",
     badge, fps, frametimeMs, low1pct)
   if txt ~= ui.lastText then
     ui.label.text = txt

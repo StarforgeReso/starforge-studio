@@ -25,9 +25,24 @@ local DEFAULT_CFG = {
   poll_config_disk = false,       -- Config updates run in-memory via SetConfig/ApplyTier/F4 (0 steady-state disk polls)
   tune_job_workers = true,        -- Cap Unity JobWorkerCount (23 -> 11) on >12-thread dual-CCD CPUs in Low tier
 }
-local BUILD = "pacing6-lowlatency"
+local BUILD = "pacing7-combat"
 local readCurrentQualitySnapshot, startBeatProfile, startUnityProfile, runBurstDiag
 local applyTierProfile, restoreAll
+
+local cachedCombatBoost
+local function getCombatBoost()
+  if cachedCombatBoost ~= nil then return cachedCombatBoost or nil end
+  local ok, m = pcall(require, "ext.ui.combat_boost")
+  if not (ok and type(m) == "table") then
+    ok, m = pcall(require, "system.interface.f1.code.combat_boost")
+  end
+  if ok and type(m) == "table" then
+    cachedCombatBoost = m
+    return m
+  end
+  cachedCombatBoost = false
+  return nil
+end
 
 -- Heavy ZRenderPipeline passes disabled on Low (reversibly restored on Med/High/Max/Custom/teardown)
 local HEAVY_FPS_STRIP_PASSES = {
@@ -1249,6 +1264,8 @@ applyTierProfile = function(tierId, fromNativeSwitch)
   pcall(function()
     local q = qualitySettings()
     if q and type(q.applyLodBias) == "function" then q.applyLodBias() end
+    if q and type(q.applyEnableOutline) == "function" then q.applyEnableOutline() end
+    if q and type(q.applyEffectDetailGrade) == "function" then q.applyEffectDetailGrade() end
   end)
   report.passes = applyRenderPassesForTier(owner, effectiveDisablePasses(prof.disablePasses, wanted.UpScaleGrade))
   setBackgroundLoadLow(owner, prof.bgLoadLow == true)
@@ -2244,6 +2261,8 @@ local function onFrame(owner)
   if owner.capture then captureFrame(owner,dt) end
   local now=owner.elapsed+dt
   owner.elapsed=now
+  local cb = getCombatBoost()
+  if cb then cb.Tick(dt, now) end
   if owner.pendingSceneReapply then owner.pendingSceneReapply=owner.pendingSceneReapply-dt end
   -- Never do two disk operations, a tier change and a redraw on the same beat.
   if now>=owner.nextCmd then
@@ -2295,6 +2314,8 @@ function M.Destroy()
     if ok and removed~=false then owner.listener=nil end
   end
   removeUi(owner)
+  local cb = getCombatBoost()
+  if cb then pcall(cb.Destroy) end
   local ok,err=restoreAll(owner)
   if not ok then return false,err end
   if owner.listener then return false,"FPS listener removal pending" end
@@ -2367,6 +2388,8 @@ function M.DisablePresets()
   saveJson(path, cfg)
   if not owner then return true, "Stock graphics defaults saved" end
   local ok, err = restoreAll(owner)
+  local cb = getCombatBoost()
+  if cb then pcall(cb.RestoreAll) end
   if not ok then return false, err end
   owner.manualTier = nil
   owner.pendingSceneReapply, owner.retryTier = nil, nil
@@ -2376,6 +2399,17 @@ function M.DisablePresets()
   return true, "Restored stock in-game graphics (presets OFF)"
 end
 function M.GetTierProfiles() return TIER_PROFILES end
+
+function M.GetCombatBoost()
+  return getCombatBoost()
+end
+
+function M.StartCombatProfile(durationSec, onDone)
+  local cb = getCombatBoost()
+  if not cb then return false, "Combat boost module unavailable" end
+  local outPath = paths.Runtime("combat_profile.json")
+  return cb.StartCombatProfile(durationSec or 10.0, outPath, onDone)
+end
 
 function M.GetDisplaySummary()
   local out = { upScale = "ENone", renderScale = "E100Percent", fsMode = "FullScreenWindow", dlss = false }

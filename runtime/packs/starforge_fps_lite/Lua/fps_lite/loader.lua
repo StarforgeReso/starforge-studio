@@ -4,6 +4,7 @@
 local presets = require("fps_lite.presets")
 local bridge = require("fps_lite.bridge")
 local hud = require("fps_lite.hud")
+local combat = require("fps_lite.combat_boost")
 
 local M = {}
 
@@ -13,6 +14,7 @@ local floor = math.floor
 local luaRoot = ""
 local activePreset = "raid"
 local activeBadge = "RAID"
+local activeCombatPreset = "stock"
 local hudVisible = true
 local listener = nil
 local alive = false
@@ -74,6 +76,21 @@ local function computeHudStats()
   return fps, ftMs, low1, peak
 end
 
+local function cycleCombatPreset()
+  local order = combat.COMBAT_PRESET_ORDER
+  local curIdx = 1
+  for i = 1, #order do
+    if order[i] == activeCombatPreset then curIdx = i; break end
+  end
+  local nextId = order[(curIdx % #order) + 1]
+  local ok, p = combat.ApplyCombatPreset(nextId)
+  if ok and p then
+    activeCombatPreset = p.id
+    clearSamples()
+    bridge.Toast("Combat -> " .. p.label)
+  end
+end
+
 local function cyclePreset()
   local curIdx = 1
   for i = 1, #presets.ORDER do
@@ -84,6 +101,10 @@ local function cyclePreset()
   if ok and prof then
     activePreset = prof.id
     activeBadge = prof.badge
+    if prof.restoreOnly then
+      activeCombatPreset = "stock"
+      pcall(combat.RestoreAll)
+    end
     clearSamples()
     bridge.SaveState(luaRoot, activePreset, hudVisible)
     bridge.Toast("Preset -> " .. prof.label)
@@ -92,7 +113,7 @@ end
 
 local function reloadLite()
   M.Stop(false)
-  for _, mod in ipairs({ "fps_lite.loader", "fps_lite.hud", "fps_lite.bridge", "fps_lite.presets" }) do
+  for _, mod in ipairs({ "fps_lite.loader", "fps_lite.hud", "fps_lite.bridge", "fps_lite.presets", "fps_lite.combat_boost" }) do
     package.loaded[mod] = nil
   end
   local ok, err = xpcall(function()
@@ -113,7 +134,9 @@ local function onUpdate()
     reloadLite()
     return
   end
-  if bridge.IsKeyDown("F7") then
+  if bridge.IsKeyDown("F6") then
+    cycleCombatPreset()
+  elseif bridge.IsKeyDown("F7") then
     local ok, label = bridge.CycleUpscaler(activePreset)
     clearSamples()
     snapWritten = false
@@ -129,12 +152,25 @@ local function onUpdate()
     clearSamples()
     snapWritten = false
     bridge.Toast(ok and ("Display -> " .. tostring(mode)) or "Display toggle unavailable")
+  elseif bridge.IsKeyDown("F11") then
+    local cst = combat.GetStatus()
+    if cst.profActive then
+      local _, sum = combat.StopCombatProfile()
+      bridge.Toast("Combat Profile: " .. tostring(sum))
+    else
+      local outPath = (luaRoot ~= "" and (luaRoot .. "/fps_lite_combat_profile.json")) or nil
+      local _, msg = combat.StartCombatProfile(10.0, outPath, function(_, sum)
+        bridge.Toast("Combat Profile: " .. tostring(sum))
+      end)
+      bridge.Toast(tostring(msg))
+    end
   end
 
   local dt = UnityEngine.Time.unscaledDeltaTime
   if not dt or dt <= 0 or dt >= 10 then return end
 
   elapsed = elapsed + dt
+  combat.Tick(dt, elapsed)
   if hudVisible then
     sampleIdx = (sampleIdx % 240) + 1
     samples[sampleIdx] = dt
@@ -185,6 +221,7 @@ function M.Stop(restoreSettings)
   end
   hud.Destroy()
   if restoreSettings then
+    pcall(combat.Destroy)
     pcall(bridge.RestoreAll)
   end
   if rawget(_G, OWNER_KEY) == M then

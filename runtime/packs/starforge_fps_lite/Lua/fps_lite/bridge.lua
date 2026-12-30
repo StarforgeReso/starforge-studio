@@ -38,10 +38,12 @@ local function bindOnce()
     if tIn and tKc then
       B.mGetKeyDown = tolua.getmethod(tIn, "GetKeyDown", tKc)
       B.kcF4 = System.Enum.ToObject(tKc, 285)
+      B.kcF6 = System.Enum.ToObject(tKc, 287)
       B.kcF7 = System.Enum.ToObject(tKc, 288)
       B.kcF8 = System.Enum.ToObject(tKc, 289)
       B.kcF9 = System.Enum.ToObject(tKc, 290)
       B.kcF10 = System.Enum.ToObject(tKc, 291)
+      B.kcF11 = System.Enum.ToObject(tKc, 292)
     end
   end)
 
@@ -128,10 +130,12 @@ end
 function M.IsKeyDown(name)
   if not B.mGetKeyDown then return false end
   local kc = (name == "F4" and B.kcF4)
+    or (name == "F6" and B.kcF6)
     or (name == "F7" and B.kcF7)
     or (name == "F8" and B.kcF8)
     or (name == "F9" and B.kcF9)
     or (name == "F10" and B.kcF10)
+    or (name == "F11" and B.kcF11)
   if not kc then return false end
   local ok, v = pcall(B.mGetKeyDown.Call, B.mGetKeyDown, kc)
   return ok and v == true
@@ -416,6 +420,8 @@ function M.RestoreAll()
       pcall(function() q[k] = v end)
     end
     pcall(function() if type(q.applyLodBias) == "function" then q.applyLodBias() end end)
+    pcall(function() if type(q.applyEnableOutline) == "function" then q.applyEnableOutline() end end)
+    pcall(function() if type(q.applyEffectDetailGrade) == "function" then q.applyEffectDetailGrade() end end)
   end
   for k, v in pairs(origStore.unity) do setQsProp(k, v) end
   for k, v in pairs(origStore.physics) do setPhysProp(k, v) end
@@ -467,6 +473,8 @@ function M.ApplyPreset(presetId)
     end
     pcall(function() q.EnableVSync = false end)
     pcall(function() if type(q.applyLodBias) == "function" then q.applyLodBias() end end)
+    pcall(function() if type(q.applyEnableOutline) == "function" then q.applyEnableOutline() end end)
+    pcall(function() if type(q.applyEffectDetailGrade) == "function" then q.applyEffectDetailGrade() end end)
   end
 
   if type(prof.unity) == "table" then

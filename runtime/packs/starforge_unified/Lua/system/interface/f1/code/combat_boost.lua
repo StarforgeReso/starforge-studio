@@ -1,0 +1,1506 @@
+-- StarForge Combat & Raid Optimizer + Release-IL2CPP 10s Live Combat Profiler
+-- Shared pure-Lua / Unity reflection core for both `starforge_unified` (`ext.ui.combat_boost`)
+-- and `starforge_fps_lite` (`fps_lite.combat_boost`).
+--
+-- Design contract:
+--   * 100% opt-in and 100% reversible (captures stock originals once in _G across reloads).
+--   * Layer A (Combat Safe, telegraph-safe):
+--       - HudMgr floating damage-number filter (`IsHudNumberOnlyPlayer` / `IsHudNumberClose`).
+--       - Remote-player-only DOTS/ECS cloth throttling/culling (`ECSModel.DynamicbonejobComponent`),
+--         strictly excluding self, bosses, monsters, NPCs, and mechanic entities.
+--   * Layer B (Combat VFX Budget, opt-in verify-first):
+--       - Stepped `QualityGradeSetting.EffectDetailGrade` (`EHigh` / `EMiddle` / `ELow`) + `applyEffectDetailGrade()`.
+--       - Optional `Outline` + `SobelOutlineFinal` pass strip + `applyEnableOutline()`.
+--   * Release-IL2CPP 6-Tier 10-Second Live Combat Profiler:
+--       - Preallocated 4,096-frame ring buffer (0 per-frame table allocs during capture).
+--       - Frame distribution (mean, P50, P95, P99, 1% low, max, >8.33/11.11/16.67ms spikes).
+--       - 5 Hz combat counters (`ZEffectManager.EffectDict.Count`, `DOTween.TotalPlayingTweens`, GC/Lua heap).
+--       - Auto-probed `Unity.Profiling.ProfilerRecorder` counters (Draw/SetPass/Batches/Triangles/Main/Render/Memory).
+--       - `UnityEngine.FrameTimingManager` CPU/Render/GPU split with 4-frame latency deduplication & drain.
+--       - One-shot `ZEffectManager` / `QualityGradeSetting` / `HudMgr` / `E.SettingID` combat introspection dump.
+
+local M = {}
+
+local ORIG_KEY = "__STARFORGE_COMBAT_BOOST_ORIG"
+local orig = rawget(_G, ORIG_KEY)
+if type(orig) ~= "table" then
+  orig = {
+    hudCaptured = false,
+    hudOnlyPlayer = nil,
+    hudClose = nil,
+    effectGradeCaptured = false,
+    effectGrade = nil,
+    outlineCaptured = false,
+    enableOutline = nil,
+    outlinePasses = {},
+    ecsCloth = {}, -- [jobKey] = { entity=e, rigKey=rk, origEnabled=bool, origRate=num }
+  }
+  rawset(_G, ORIG_KEY, orig)
+end
+
+local STATE = {
+  numbersMode = "stock",       -- "stock" | "mine" | "off"
+  remoteClothMode = "stock",   -- "stock" | "throttle" | "cull"
+  effectGradeMode = "stock",   -- "stock" | "EMiddle" | "ELow"
+  stripOutlinePasses = false,
+  ecsLastScanAt = 0,
+  ecsAffected = 0,
+  ecsRemotePlayers = 0,
+  ecsError = nil,
+  lastActionNote = "Stock combat settings active",
+}
+
+-- Cached reflection handles (bound lazily once)
+local R = {
+  bound = false,
+  hudBound = false,
+  fxBound = false,
+  tweenBound = false,
+  passBound = false,
+  ecsBound = false,
+  ecsFailed = false,
+  ecsCtx = nil,
+}
+
+local function safeType(name)
+  local ok, t = pcall(typeof, name)
+  return (ok and t ~= nil) and t or nil
+end
+
+local function optionalMethod(t, name, ...)
+  if not t then return nil end
+  local ok, m = pcall(tolua.getmethod, t, name, ...)
+  return (ok and m ~= nil) and m or nil
+end
+
+local function optionalProp(t, name)
+  if not t then return nil end
+  local ok, p = pcall(tolua.getproperty, t, name)
+  return (ok and p ~= nil) and p or nil
+end
+
+local function ensureBase()
+  if R.bound then return end
+  R.bound = true
+  pcall(require, "tolua.reflection")
+  pcall(tolua.loadassembly, "mscorlib")
+  pcall(tolua.loadassembly, "UnityEngine")
+  pcall(tolua.loadassembly, "UnityEngine.CoreModule")
+  pcall(tolua.loadassembly, "ZRenderPipeline")
+end
+
+local function pandaQuality()
+  return Panda and Panda.Utility and Panda.Utility.Quality and Panda.Utility.Quality.QualityGradeSetting or nil
+end
+
+local function parseEffectGradeEnum(name)
+  if type(name) == "userdata" then return name end
+  local nm = tostring(name)
+  local pq = Panda and Panda.Utility and Panda.Utility.Quality
+  if pq and pq.EEffectDetailGrade then
+    local ok, v = pcall(function() return pq.EEffectDetailGrade[nm] end)
+    if ok and v ~= nil then return v end
+  end
+  local t = safeType("Panda.Utility.Quality.EEffectDetailGrade")
+  if t then
+    local ok, v = pcall(System.Enum.Parse, t, nm, false)
+    if ok and v ~= nil then return v end
+  end
+  return nil
+end
+
+-- ============================================================================
+-- 1. HudMgr Floating Damage Number Controls (100% Reversible, Telegraph-Safe)
+-- ============================================================================
+
+local function bindHud()
+  if R.hudBound then return R.hudType ~= nil end
+  R.hudBound = true
+  ensureBase()
+  local t = safeType("Panda.Hud.HudMgr")
+  if not t then return false end
+  R.hudType = t
+  local tBool = safeType("System.Boolean")
+  R.hudGetOnly = optionalMethod(t, "get_IsHudNumberOnlyPlayer")
+  R.hudSetOnly = optionalMethod(t, "set_IsHudNumberOnlyPlayer", tBool)
+  R.hudFnOnly = optionalMethod(t, "SetNumberOnlyPlayer", tBool)
+  R.hudGetClose = optionalMethod(t, "get_IsHudNumberClose")
+  R.hudSetClose = optionalMethod(t, "set_IsHudNumberClose", tBool)
+  R.hudFnClose = optionalMethod(t, "SetNumberIsClose", tBool)
+  pcall(function()
+    local bt = optionalMethod(safeType("System.Type"), "get_BaseType")
+    local base = bt and bt:Call(t) or nil
+    R.hudGetInst = optionalMethod(t, "get_Instance") or (base and optionalMethod(base, "get_Instance")) or nil
+  end)
+  return true
+end
+
+local function getHudInstance()
+  if not bindHud() then return nil end
+  local inst = nil
+  pcall(function()
+    if Panda and Panda.Hud and Panda.Hud.HudMgr then
+      inst = Panda.Hud.HudMgr.Instance
+    end
+  end)
+  if inst ~= nil then return inst end
+  if R.hudGetInst then
+    local ok, v = pcall(R.hudGetInst.Call, R.hudGetInst)
+    if ok and v ~= nil then return v end
+  end
+  return nil
+end
+
+local function readHudNumbers()
+  local inst = getHudInstance()
+  if not inst then return nil, nil end
+  local onlyP, isClose = nil, nil
+  if R.hudGetOnly then
+    local ok, v = pcall(R.hudGetOnly.Call, R.hudGetOnly, inst)
+    if ok then onlyP = (v == true) end
+  else
+    pcall(function() onlyP = (inst.IsHudNumberOnlyPlayer == true) end)
+  end
+  if R.hudGetClose then
+    local ok, v = pcall(R.hudGetClose.Call, R.hudGetClose, inst)
+    if ok then isClose = (v == true) end
+  else
+    pcall(function() isClose = (inst.IsHudNumberClose == true) end)
+  end
+  return onlyP, isClose
+end
+
+local function writeHudNumbers(onlyP, isClose)
+  local inst = getHudInstance()
+  if not inst then return false, "HudMgr instance unavailable" end
+  if onlyP ~= nil then
+    local ok = false
+    if R.hudFnOnly then ok = pcall(R.hudFnOnly.Call, R.hudFnOnly, inst, onlyP) end
+    if R.hudSetOnly then
+      local ok2 = pcall(R.hudSetOnly.Call, R.hudSetOnly, inst, onlyP)
+      ok = ok or ok2
+    end
+    if not ok then pcall(function() inst.IsHudNumberOnlyPlayer = onlyP end) end
+  end
+  if isClose ~= nil then
+    local ok = false
+    if R.hudFnClose then ok = pcall(R.hudFnClose.Call, R.hudFnClose, inst, isClose) end
+    if R.hudSetClose then
+      local ok2 = pcall(R.hudSetClose.Call, R.hudSetClose, inst, isClose)
+      ok = ok or ok2
+    end
+    if not ok then pcall(function() inst.IsHudNumberClose = isClose end) end
+  end
+  local rOnly, rClose = readHudNumbers()
+  return true, rOnly, rClose
+end
+
+function M.SetDamageNumbersMode(mode)
+  mode = tostring(mode or "stock"):lower()
+  if mode ~= "stock" and mode ~= "mine" and mode ~= "off" then
+    return false, "Invalid damage numbers mode: " .. mode
+  end
+  local curOnly, curClose = readHudNumbers()
+  if curOnly == nil and curClose == nil then
+    STATE.numbersMode = mode
+    return false, "HudMgr not ready yet (enter world first)"
+  end
+  if not orig.hudCaptured then
+    orig.hudOnlyPlayer = curOnly
+    orig.hudClose = curClose
+    orig.hudCaptured = true
+  end
+
+  local wantOnly, wantClose
+  if mode == "stock" then
+    wantOnly = orig.hudOnlyPlayer
+    wantClose = orig.hudClose
+  elseif mode == "mine" then
+    wantOnly = true
+    wantClose = false
+  else -- "off"
+    wantOnly = orig.hudOnlyPlayer
+    wantClose = true
+  end
+
+  local ok, rOnly, rClose = writeHudNumbers(wantOnly, wantClose)
+  if not ok then return false, tostring(rOnly) end
+  STATE.numbersMode = mode
+  local label = (mode == "mine" and "Damage Numbers -> Mine Only (Raid Safe)")
+    or (mode == "off" and "Damage Numbers -> Off")
+    or "Damage Numbers -> Stock"
+  STATE.lastActionNote = string.format("%s [only=%s close=%s]", label, tostring(rOnly), tostring(rClose))
+  return true, STATE.lastActionNote
+end
+
+-- ============================================================================
+-- 2. Remote-Player-Only DOTS/ECS Cloth Physics (`ECSModel.DynamicbonejobComponent`)
+--    Strictly protects self, bosses, monsters, NPCs, and mechanic entities!
+-- ============================================================================
+
+local function bindEcsCloth()
+  if R.ecsBound then return R.ecsCtx ~= nil end
+  R.ecsBound = true
+  if R.ecsFailed then return false end
+  ensureBase()
+
+  local ok, ctxOrErr = pcall(function()
+    local O = safeType("System.Object")
+    local T = safeType("System.Type")
+    local S = safeType("System.String")
+    local B = safeType("System.Boolean")
+    local I = safeType("System.Int32")
+    local D = safeType("System.Double")
+    local FT = safeType("System.Reflection.BindingFlags")
+    if not (O and T and S and B and I and FT) then error("core CLR types missing") end
+
+    local parseEnumM = assert(optionalMethod(safeType("System.Enum"), "Parse", T, S))
+    local flags = parseEnumM:Call(FT, "Instance, Static, Public, NonPublic, DeclaredOnly")
+    local mGetType = assert(optionalMethod(O, "GetType"))
+    local mToString = assert(optionalMethod(O, "ToString"))
+    local mRefEq = assert(optionalMethod(O, "ReferenceEquals", O, O))
+    local mGetField = assert(optionalMethod(T, "GetField", S, FT))
+    local mGetMethods = assert(optionalMethod(T, "GetMethods", FT))
+    local mBaseType = assert(optionalMethod(T, "get_BaseType"))
+    local mFieldGet = assert(optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", O))
+    local mFieldType = assert(optionalMethod(safeType("System.Reflection.FieldInfo"), "get_FieldType"))
+    local mMemberName = assert(optionalMethod(safeType("System.Reflection.MemberInfo"), "get_Name"))
+    local mGetParams = assert(optionalMethod(safeType("System.Reflection.MethodBase"), "GetParameters"))
+    local mIsGenDef = assert(optionalMethod(safeType("System.Reflection.MethodBase"), "get_IsGenericMethodDefinition"))
+    local mParamType = assert(optionalMethod(safeType("System.Reflection.ParameterInfo"), "get_ParameterType"))
+    local mRetType = assert(optionalMethod(safeType("System.Reflection.MethodInfo"), "get_ReturnType"))
+    local mMakeGeneric = assert(optionalMethod(safeType("System.Reflection.MethodInfo"), "MakeGenericMethod", T:MakeArrayType()))
+    local mTypeAsm = assert(optionalMethod(T, "get_Assembly"))
+    local mAsmGetType = assert(optionalMethod(safeType("System.Reflection.Assembly"), "GetType", S, B))
+    local mGenArgs = assert(optionalMethod(T, "GetGenericArguments"))
+    local mMakeGenType = assert(optionalMethod(T, "MakeGenericType", T:MakeArrayType()))
+
+    local function ty(v) return mGetType:Call(v) end
+    local function tn(t) return tostring(mToString:Call(t)) end
+    local function same(a, b) return mRefEq:Call(a, b) == true end
+
+    local fieldCache = {}
+    local function findField(t, n)
+      local g = fieldCache[t]
+      if not g then g = {}; fieldCache[t] = g end
+      if g[n] ~= nil then return g[n] or nil end
+      local cur = t
+      for _ = 1, 12 do
+        if not cur then break end
+        local f = mGetField:Call(cur, n, flags)
+        if f then g[n] = f; return f end
+        cur = mBaseType:Call(cur)
+      end
+      g[n] = false
+      return nil
+    end
+
+    local function getFieldVal(obj, n)
+      if obj == nil then return nil end
+      local f = findField(ty(obj), n)
+      return f and mFieldGet:Call(f, obj) or nil
+    end
+
+    local function findMethodInfo(owner, n, sig, isGen)
+      local ms = mGetMethods:Call(owner, flags)
+      if not ms then return nil end
+      for i = 0, ms.Length - 1 do
+        local m = ms[i]
+        if tostring(mMemberName:Call(m)) == n then
+          local ps = mGetParams:Call(m)
+          if ps.Length == #sig and (mIsGenDef:Call(m) == isGen) then
+            local match = true
+            for j = 0, ps.Length - 1 do
+              if tn(mParamType:Call(ps[j])) ~= sig[j + 1] then match = false; break end
+            end
+            if match then return m end
+          end
+        end
+      end
+      return nil
+    end
+
+    local luaMethodType = ty(mToString)
+    local lmCtor = assert(tolua.getconstructor(luaMethodType, safeType("System.Reflection.MethodInfo"), T, T:MakeArrayType()))
+    local lfCtor = assert(tolua.getconstructor(safeType("LuaInterface.LuaField"), safeType("System.Reflection.FieldInfo"), T))
+
+    local function wrapMethod(owner, mi)
+      assert(mi, "missing MethodInfo")
+      local ps = mGetParams:Call(mi)
+      local pts = {}
+      for i = 0, ps.Length - 1 do pts[#pts + 1] = mParamType:Call(ps[i]) end
+      return assert(lmCtor:Call(mi, owner, tolua.toarray(pts, T))), mRetType:Call(mi)
+    end
+
+    local function closedMethod(owner, mi, typeArg)
+      local closed = mMakeGeneric:Call(mi, tolua.toarray({ typeArg }, T))
+      return wrapMethod(owner, closed)
+    end
+
+    local function fieldSetter(ownerT, name)
+      local f = assert(findField(ownerT, name), "missing field " .. name)
+      local lf = assert(lfCtor:Call(f, ownerT))
+      return function(inst, val) lf:Set(inst, val) end
+    end
+
+    local function fieldGetter(ownerT, name)
+      local f = assert(findField(ownerT, name), "missing field " .. name)
+      return function(inst) return mFieldGet:Call(f, inst) end
+    end
+
+    local managerT = assert(safeType("ECSModel.ECSModelResourceManager"), "ECSModelResourceManager missing")
+    local ecsAsm = mTypeAsm:Call(managerT)
+    local function ecsType(n) return assert(mAsmGetType:Call(ecsAsm, n, false), n) end
+
+    local syncT = ecsType("ECSModel.ECSModelSyncSystem")
+    local resQueryF = assert(findField(managerT, "resourceDataQuery_"))
+    local entAsm = mTypeAsm:Call(mFieldType:Call(resQueryF))
+    local function entType(n) return assert(mAsmGetType:Call(entAsm, n, false), n) end
+
+    local worldT = entType("Unity.Entities.World")
+    local mGetWorld = assert(optionalMethod(worldT, "get_DefaultGameObjectInjectionWorld"))
+    local world = assert(mGetWorld:Call(), "ECS World not ready")
+    local mWorldCreated = assert(optionalMethod(worldT, "get_IsCreated"))
+    local mGetSys = assert(optionalMethod(ty(world), "GetExistingSystemManaged", T))
+    local system = assert(mGetSys:Call(world, syncT), "ECSModelSyncSystem not ready")
+    local em = assert(optionalMethod(syncT, "get_EntityManager"):Call(system))
+    local emT = ty(em)
+
+    local mBuildMap, mapT = wrapMethod(syncT, assert(findMethodInfo(syncT, "BuildModelEntityMap", {}, false)))
+    local mDisposeMap = wrapMethod(mapT, assert(findMethodInfo(mapT, "Dispose", {}, false)))
+    local mapArgs = mGenArgs:Call(mapT)
+    local U, E = mapArgs[0], mapArgs[1]
+    local mMapContains = assert(optionalMethod(mapT, "ContainsKey", U))
+    local mMapItem = assert(optionalMethod(mapT, "get_Item", U))
+    local mExists = assert(optionalMethod(emT, "Exists", E))
+
+    local jt = ecsType("ECSModel.DynamicbonejobComponent")
+    local mt = ecsType("ECSModel.ECSModelComponent")
+    local miHas = assert(findMethodInfo(emT, "HasComponent", { "Unity.Entities.Entity" }, true))
+    local miGet = assert(findMethodInfo(emT, "GetComponentData", { "Unity.Entities.Entity" }, true))
+    local miSet = assert(findMethodInfo(emT, "SetComponentData", { "Unity.Entities.Entity", "T" }, true))
+    local miIsEn = assert(findMethodInfo(emT, "IsComponentEnabled", { "Unity.Entities.Entity" }, true))
+    local miSetEn = findMethodInfo(emT, "SetComponentEnabled", { "Unity.Entities.Entity", "System.Boolean" }, true)
+
+    local mHasJob = closedMethod(emT, miHas, jt)
+    local mGetJob = closedMethod(emT, miGet, jt)
+    local mSetJob = closedMethod(emT, miSet, jt)
+    local mIsJobEnabled = closedMethod(emT, miIsEn, jt)
+    local mSetJobEnabled = miSetEn and closedMethod(emT, miSetEn, jt) or nil
+    local mHasModel = closedMethod(emT, miHas, mt)
+    local mGetModel = closedMethod(emT, miGet, mt)
+
+    local helpersT = assert(mAsmGetType:Call(mTypeAsm:Call(O), "System.Runtime.CompilerServices.RuntimeHelpers", false))
+    local mClone = assert(optionalMethod(helpersT, "GetObjectValue", O))
+    local mToUInt32 = assert(optionalMethod(safeType("System.Convert"), "ToUInt32", D))
+
+    local headT = mFieldType:Call(assert(findField(jt, "headInfo")))
+    local gRig = fieldGetter(jt, "rigEntity")
+    local gHead = fieldGetter(jt, "headInfo")
+    local gRate = fieldGetter(headT, "m_UpdateRate")
+    local sHead = fieldSetter(jt, "headInfo")
+    local sRate = fieldSetter(headT, "m_UpdateRate")
+    local gIdx = fieldGetter(E, "Index")
+    local gVer = fieldGetter(E, "Version")
+    local gUid = fieldGetter(mt, "uid")
+
+    -- Create reusable EntityQuery for DynamicbonejobComponent
+    local compT = entType("Unity.Entities.ComponentType")
+    local typeMgrT = entType("Unity.Entities.TypeManager")
+    local typeIdxT = entType("Unity.Entities.TypeIndex")
+    local typeIdx = assert(optionalMethod(typeMgrT, "GetTypeIndex", T)):Call(jt)
+    local roComp = assert(optionalMethod(compT, "ReadOnly", typeIdxT)):Call(typeIdx)
+    local miCreateQ = assert(findMethodInfo(emT, "CreateEntityQuery", { "Unity.Entities.ComponentType[]" }, false))
+    local mCreateQ, qT = wrapMethod(emT, miCreateQ)
+    local mDisposeQ = wrapMethod(qT, assert(findMethodInfo(qT, "Dispose", {}, false)))
+    local listGenT = mMakeGenType:Call(safeType("System.Collections.Generic.List`1"), tolua.toarray({ compT }, T))
+    local listObj = assert(tolua.getconstructor(listGenT, I)):Call(1)
+    assert(optionalMethod(listGenT, "Add", compT)):Call(listObj, roComp)
+    local mListToArr = wrapMethod(listGenT, assert(findMethodInfo(listGenT, "ToArray", {}, false)))
+    local query = assert(mCreateQ:Call(em, mListToArr:Call(listObj)))
+
+    local miToArr = findMethodInfo(qT, "ToEntityArray", { "Unity.Collections.Allocator" }, false)
+      or assert(findMethodInfo(qT, "ToEntityArray", { "Unity.Collections.AllocatorManager+AllocatorHandle" }, false))
+    local allocParamT = mParamType:Call(mGetParams:Call(miToArr)[0])
+    local allocEnumT = (tn(allocParamT) == "Unity.Collections.Allocator") and allocParamT or safeType("Unity.Collections.Allocator")
+    if not allocEnumT then
+      local curDom = optionalMethod(safeType("System.AppDomain"), "get_CurrentDomain"):Call()
+      local asms = optionalMethod(safeType("System.AppDomain"), "GetAssemblies"):Call(curDom)
+      for i = 0, asms.Length - 1 do
+        allocEnumT = mAsmGetType:Call(asms[i], "Unity.Collections.Allocator", false)
+        if allocEnumT then break end
+      end
+    end
+    assert(allocEnumT, "Unity.Collections.Allocator missing")
+    local allocVal = parseEnumM:Call(allocEnumT, "Temp")
+    if tn(allocParamT) ~= "Unity.Collections.Allocator" then
+      local opImp = optionalMethod(allocParamT, "op_Implicit", allocEnumT)
+      if opImp then allocVal = opImp:Call(allocVal) end
+    end
+    local mToArr, arrT = wrapMethod(qT, miToArr)
+    local mDisposeArr = wrapMethod(arrT, assert(findMethodInfo(arrT, "Dispose", {}, false)))
+    local mArrLen = assert(optionalMethod(arrT, "get_Length"))
+    local mArrItem = assert(optionalMethod(arrT, "get_Item", I))
+
+    -- EntityMgr CharDict reflection (for discovering confirmed remote players cleanly!)
+    local tEntMgr = safeType("Panda.ZGame.ZEntityMgr")
+    local mCharDict = tEntMgr and optionalMethod(tEntMgr, "get_CharDict") or nil
+
+    return {
+      world = world,
+      mGetWorld = mGetWorld,
+      mWorldCreated = mWorldCreated,
+      same = same,
+      system = system,
+      em = em,
+      query = query,
+      mDisposeQ = mDisposeQ,
+      mBuildMap = mBuildMap,
+      mDisposeMap = mDisposeMap,
+      mMapContains = mMapContains,
+      mMapItem = mMapItem,
+      mExists = mExists,
+      mHasJob = mHasJob,
+      mGetJob = mGetJob,
+      mSetJob = mSetJob,
+      mIsJobEnabled = mIsJobEnabled,
+      mSetJobEnabled = mSetJobEnabled,
+      mHasModel = mHasModel,
+      mGetModel = mGetModel,
+      mClone = mClone,
+      mToUInt32 = mToUInt32,
+      mToArr = mToArr,
+      mDisposeArr = mDisposeArr,
+      mArrLen = mArrLen,
+      mArrItem = mArrItem,
+      allocVal = allocVal,
+      gRig = gRig,
+      gHead = gHead,
+      gRate = gRate,
+      sHead = sHead,
+      sRate = sRate,
+      gIdx = gIdx,
+      gVer = gVer,
+      gUid = gUid,
+      getFieldVal = getFieldVal,
+      mCharDict = mCharDict,
+      ty = ty,
+      entKey = function(e) return tostring(tonumber(gIdx(e))) .. ":" .. tostring(tonumber(gVer(e))) end,
+    }
+  end)
+
+  if not ok or type(ctxOrErr) ~= "table" then
+    R.ecsFailed = true
+    STATE.ecsError = tostring(ctxOrErr)
+    return false
+  end
+  R.ecsCtx = ctxOrErr
+  STATE.ecsError = nil
+  return true
+end
+
+local function ecsAlive(ctx)
+  if not ctx then return false end
+  local ok, alive = pcall(function()
+    if ctx.mWorldCreated:Call(ctx.world) ~= true then return false end
+    local cur = ctx.mGetWorld:Call()
+    return cur ~= nil and ctx.same(cur, ctx.world)
+  end)
+  return ok and alive == true
+end
+
+local function collectModelEcsUids(ctx, model, outSet)
+  if not model then return end
+  pcall(function()
+    local rc = model.RenderComp
+    if not rc then return end
+    local renderers = ctx.getFieldVal(rc, "renderers_")
+    if not renderers then return end
+    local count = nil
+    local getter = nil
+    local okLen, l = pcall(function() return tonumber(renderers.Length) end)
+    if okLen and l then
+      count = l
+      getter = function(i) return renderers[i] end
+    else
+      local rt = ctx.ty(renderers)
+      local mCnt = optionalMethod(rt, "get_Count")
+      local mIt = optionalMethod(rt, "get_Item", safeType("System.Int32"))
+      if mCnt and mIt then
+        count = tonumber(mCnt:Call(renderers)) or 0
+        getter = function(i) return mIt:Call(renderers, i) end
+      end
+    end
+    if not count or count <= 0 or count > 256 then return end
+    for i = 0, count - 1 do
+      local wrap = getter(i)
+      if wrap then
+        local native = ctx.getFieldVal(wrap, "zModelGameObjectBase_")
+        if native then
+          local uid = tonumber(ctx.getFieldVal(native, "ecsUid_"))
+          if uid and uid > 0 then outSet[uid] = true end
+        end
+      end
+    end
+  end)
+end
+
+local function collectRemotePlayerEntities()
+  local list = {}
+  local seen = {}
+  local selfEnt = Z and Z.EntityMgr and Z.EntityMgr.PlayerEnt or nil
+  local selfUuid = selfEnt and tostring(selfEnt.Uuid) or ""
+  local selfCharId = ""
+  pcall(function()
+    selfCharId = tostring(Z.ContainerMgr.CharSerialize.charBase.charId)
+  end)
+
+  local function addChar(ent)
+    if not ent then return end
+    local uk = tostring(ent.Uuid or "")
+    if uk == "" or uk == selfUuid or seen[uk] then return end
+    seen[uk] = true
+    list[#list + 1] = ent
+  end
+
+  -- 1. Party / Raid roster (fast, guaranteed remote players!)
+  pcall(function()
+    local team = Z and Z.DataMgr and Z.DataMgr.Get("team_data")
+    local members = team and team.TeamInfo and team.TeamInfo.members
+    if type(members) == "table" and Z.EntityMgr then
+      for k, m in pairs(members) do
+        local cid = (type(m) == "table" and m.charId) or k
+        if cid ~= nil and tostring(cid) ~= selfCharId then
+          local okE, ent = pcall(Z.EntityMgr.GetCharEntity, Z.EntityMgr, cid)
+          if okE and ent then addChar(ent) end
+        end
+      end
+    end
+  end)
+
+  -- 2. Nearby visible remote players in ZEntityMgr.CharDict (never monsters/bosses/NPCs!)
+  pcall(function()
+    local ctx = R.ecsCtx
+    if not (ctx and ctx.mCharDict and Z and Z.EntityMgr) then return end
+    local dict = ctx.mCharDict:Call(Z.EntityMgr)
+    if not dict then return end
+    local dt = ctx.ty(dict)
+    local mVals = optionalMethod(dt, "get_Values")
+    local vals = mVals and mVals:Call(dict) or nil
+    if not vals then return end
+    local vt = ctx.ty(vals)
+    local mEnum = optionalMethod(vt, "GetEnumerator")
+    local en = mEnum and mEnum:Call(vals) or nil
+    if not en then return end
+    local et = ctx.ty(en)
+    local mMove = optionalMethod(et, "MoveNext")
+    local mCur = optionalMethod(et, "get_Current")
+    local mDisp = optionalMethod(et, "Dispose")
+    local guard = 0
+    if mMove and mCur then
+      pcall(function()
+        while mMove:Call(en) and guard < 128 do
+          guard = guard + 1
+          addChar(mCur:Call(en))
+        end
+      end)
+    end
+    if mDisp then pcall(mDisp.Call, mDisp, en) end
+  end)
+
+  return list, selfEnt
+end
+
+local function restoreEcsCloth()
+  local ctx = R.ecsCtx
+  if not ecsAlive(ctx) then
+    orig.ecsCloth = {}
+    STATE.ecsAffected = 0
+    return true
+  end
+  local restored = 0
+  for jk, rec in pairs(orig.ecsCloth) do
+    pcall(function()
+      local e = rec.entity
+      if e and ctx.mExists:Call(ctx.em, e) == true and ctx.mHasJob:Call(ctx.em, e) == true then
+        if ctx.mSetJobEnabled and rec.origEnabled ~= nil then
+          ctx.mSetJobEnabled:Call(ctx.em, e, rec.origEnabled)
+        end
+        if rec.origRate ~= nil then
+          local comp = ctx.mClone:Call(ctx.mGetJob:Call(ctx.em, e))
+          local head = ctx.mClone:Call(ctx.gHead(comp))
+          ctx.sRate(head, rec.origRate)
+          ctx.sHead(comp, head)
+          ctx.mSetJob:Call(ctx.em, e, comp)
+        end
+        restored = restored + 1
+      end
+    end)
+    orig.ecsCloth[jk] = nil
+  end
+  STATE.ecsAffected = 0
+  return true, restored
+end
+
+local function reconcileRemoteEcsCloth()
+  if STATE.remoteClothMode == "stock" then return end
+  if not bindEcsCloth() then return end
+  local ctx = R.ecsCtx
+  if not ecsAlive(ctx) then
+    R.ecsBound = false
+    R.ecsCtx = nil
+    orig.ecsCloth = {}
+    return
+  end
+
+  local ok, err = pcall(function()
+    local remoteChars, selfEnt = collectRemotePlayerEntities()
+    STATE.ecsRemotePlayers = #remoteChars
+    if #remoteChars == 0 then return end
+
+    local selfUids = {}
+    if selfEnt and selfEnt.Model then
+      collectModelEcsUids(ctx, selfEnt.Model, selfUids)
+    end
+
+    local remoteUids = {}
+    for _, ent in ipairs(remoteChars) do
+      if ent.Model then collectModelEcsUids(ctx, ent.Model, remoteUids) end
+    end
+    for uid in pairs(selfUids) do remoteUids[uid] = nil end
+    if not next(remoteUids) then return end
+
+    -- Map confirmed remote player UIDs -> ECS rig entity keys
+    local remoteRigKeys = {}
+    local map = ctx.mBuildMap:Call(ctx.system)
+    local okM, errM = pcall(function()
+      for uid in pairs(remoteUids) do
+        local k = ctx.mToUInt32:Call(uid)
+        if ctx.mMapContains:Call(map, k) == true then
+          local e = ctx.mClone:Call(ctx.mMapItem:Call(map, k))
+          if ctx.mExists:Call(ctx.em, e) == true and ctx.mHasModel:Call(ctx.em, e) == true then
+            remoteRigKeys[ctx.entKey(e)] = true
+          end
+        end
+      end
+    end)
+    pcall(ctx.mDisposeMap.Call, ctx.mDisposeMap, map)
+    if not okM then error(errM) end
+    if not next(remoteRigKeys) then return end
+
+    -- Apply strictly to DynamicbonejobComponent chains attached to confirmed remote-player rigs!
+    local arr = ctx.mToArr:Call(ctx.query, ctx.allocVal)
+    local affected = 0
+    local okJ, errJ = pcall(function()
+      local n = tonumber(ctx.mArrLen:Call(arr)) or 0
+      if n > 32768 then return end
+      for i = 0, n - 1 do
+        local job = ctx.mArrItem:Call(arr, i)
+        if ctx.mExists:Call(ctx.em, job) == true and ctx.mHasJob:Call(ctx.em, job) == true then
+          local data = ctx.mGetJob:Call(ctx.em, job)
+          local rk = ctx.entKey(ctx.gRig(data))
+          if remoteRigKeys[rk] then
+            local jk = ctx.entKey(job)
+            local rec = orig.ecsCloth[jk]
+            if not rec then
+              local clonedJob = ctx.mClone:Call(job)
+              local curEn = ctx.mIsJobEnabled:Call(ctx.em, clonedJob) == true
+              local curRate = tonumber(ctx.gRate(ctx.gHead(data))) or 60
+              rec = { entity = clonedJob, rigKey = rk, origEnabled = curEn, origRate = curRate }
+              orig.ecsCloth[jk] = rec
+            end
+
+            if STATE.remoteClothMode == "cull" and ctx.mSetJobEnabled then
+              if ctx.mIsJobEnabled:Call(ctx.em, job) == true then
+                ctx.mSetJobEnabled:Call(ctx.em, job, false)
+              end
+              affected = affected + 1
+            else
+              -- Throttle mode (or fallback if SetComponentEnabled unavailable): drop remote cloth to 15 Hz
+              if ctx.mSetJobEnabled and rec.origEnabled == true and ctx.mIsJobEnabled:Call(ctx.em, job) ~= true then
+                ctx.mSetJobEnabled:Call(ctx.em, job, true)
+              end
+              local targetRate = math.min(rec.origRate, 15)
+              local curRate = tonumber(ctx.gRate(ctx.gHead(data))) or targetRate
+              if math.abs(curRate - targetRate) > 0.5 then
+                local comp = ctx.mClone:Call(data)
+                local head = ctx.mClone:Call(ctx.gHead(comp))
+                ctx.sRate(head, targetRate)
+                ctx.sHead(comp, head)
+                ctx.mSetJob:Call(ctx.em, job, comp)
+              end
+              affected = affected + 1
+            end
+          end
+        end
+      end
+    end)
+    pcall(ctx.mDisposeArr.Call, ctx.mDisposeArr, arr)
+    if not okJ then error(errJ) end
+
+    -- Prune stale destroyed entities from orig.ecsCloth
+    for jk, rec in pairs(orig.ecsCloth) do
+      local stillAlive = false
+      pcall(function() stillAlive = (ctx.mExists:Call(ctx.em, rec.entity) == true) end)
+      if not stillAlive then orig.ecsCloth[jk] = nil end
+    end
+    STATE.ecsAffected = affected
+  end)
+
+  if not ok then
+    STATE.ecsError = tostring(err)
+  else
+    STATE.ecsError = nil
+  end
+end
+
+function M.SetRemoteClothMode(mode)
+  mode = tostring(mode or "stock"):lower()
+  if mode ~= "stock" and mode ~= "throttle" and mode ~= "cull" then
+    return false, "Invalid remote cloth mode: " .. mode
+  end
+  STATE.remoteClothMode = mode
+  if mode == "stock" then
+    local ok, n = restoreEcsCloth()
+    STATE.lastActionNote = string.format("Remote ECS Cloth -> Stock (restored %d chains)", tonumber(n) or 0)
+    return ok, STATE.lastActionNote
+  end
+  reconcileRemoteEcsCloth()
+  if STATE.ecsError then
+    return false, "ECS Cloth error: " .. tostring(STATE.ecsError)
+  end
+  local lbl = (mode == "cull") and "Remote ECS Cloth -> Culled (Self/Boss Untouched)" or "Remote ECS Cloth -> Throttled 15Hz"
+  STATE.lastActionNote = string.format("%s [%d players · %d chains]", lbl, STATE.ecsRemotePlayers, STATE.ecsAffected)
+  return true, STATE.lastActionNote
+end
+
+-- ============================================================================
+-- 3. Layer B — Combat VFX Budget & Outline Pass Strip (Opt-In, Reversible)
+-- ============================================================================
+
+function M.SetEffectGradeMode(mode)
+  mode = tostring(mode or "stock")
+  if mode ~= "stock" and mode ~= "EMiddle" and mode ~= "ELow" then
+    return false, "Invalid EffectDetailGrade mode: " .. mode
+  end
+  local q = pandaQuality()
+  if not q then return false, "QualityGradeSetting unavailable" end
+  if not orig.effectGradeCaptured then
+    local okG, v = pcall(function() return q.EffectDetailGrade end)
+    if okG and v ~= nil then
+      orig.effectGrade = v
+      orig.effectGradeCaptured = true
+    end
+  end
+
+  local target = (mode == "stock") and orig.effectGrade or parseEffectGradeEnum(mode)
+  if target == nil then return false, "EffectDetailGrade enum unavailable" end
+  local okW, errW = pcall(function()
+    q.EffectDetailGrade = target
+    if type(q.applyEffectDetailGrade) == "function" then q.applyEffectDetailGrade() end
+  end)
+  if not okW then return false, tostring(errW) end
+  STATE.effectGradeMode = mode
+
+  local rb, bullets, maxP = "?", -1, -1
+  pcall(function()
+    rb = tostring(q.EffectDetailGrade):gsub("^.*%.", "")
+    bullets = tonumber(q.BulletLimit) or -1
+    maxP = tonumber(q.MaxParticleCount) or -1
+  end)
+  STATE.lastActionNote = string.format("Combat VFX Grade -> %s (bullets=%d maxP=%d)", rb, bullets, maxP)
+  return true, STATE.lastActionNote
+end
+
+local function bindOutlinePasses()
+  if R.passBound then return R.tPass ~= nil end
+  R.passBound = true
+  ensureBase()
+  pcall(function()
+    local tPass = nil
+    pcall(function()
+      if Bokura and Bokura.Rendering and Bokura.Rendering.ZScriptableRendererPass then
+        tPass = typeof(Bokura.Rendering.ZScriptableRendererPass)
+      end
+    end)
+    tPass = tPass or safeType("Bokura.Rendering.ZScriptableRendererPass")
+    if not tPass then return end
+    local tType = typeof(System.Type)
+    local tBF = safeType("System.Reflection.BindingFlags")
+    local bfAll = System.Enum.ToObject(tBF, 62)
+    local mGetF = optionalMethod(tType, "GetField", safeType("System.String"), tBF)
+    local lfCtor = tolua.getconstructor(safeType("LuaInterface.LuaField"), safeType("System.Reflection.FieldInfo"), tType)
+    local function wrapF(nm)
+      local fi = mGetF and mGetF:Call(tPass, nm, bfAll)
+      return (fi and lfCtor) and lfCtor:Call(fi, tPass) or nil
+    end
+    R.tPass = tPass
+    R.lfPassActive = wrapF("m_RuntimeActive") or wrapF("m_Active")
+    R.mPassSetActive = optionalMethod(tPass, "SetActive", safeType("System.Boolean"))
+    R.mFindAll = optionalMethod(safeType("UnityEngine.Resources"), "FindObjectsOfTypeAll", tType)
+  end)
+  return R.tPass ~= nil
+end
+
+function M.SetStripOutlinePasses(enable)
+  enable = (enable == true)
+  local q = pandaQuality()
+  if q then
+    if not orig.outlineCaptured then
+      local okG, v = pcall(function() return q.EnableOutline end)
+      if okG and v ~= nil then orig.enableOutline = (v == true); orig.outlineCaptured = true end
+    end
+    pcall(function()
+      if enable then
+        q.EnableOutline = false
+      else
+        q.EnableOutline = orig.enableOutline
+      end
+      if type(q.applyEnableOutline) == "function" then q.applyEnableOutline() end
+    end)
+  end
+  local toggled = 0
+  if bindOutlinePasses() and R.mFindAll then
+    pcall(function()
+      local objs = R.mFindAll:Call(R.tPass)
+      if not objs then return end
+      for i = 0, objs.Length - 1 do
+        local p = objs[i]
+        local nm = p and tostring(p.name or "") or ""
+        if nm == "Outline" or nm == "SobelOutlineFinal" then
+          if orig.outlinePasses[nm] == nil and R.lfPassActive then
+            local okG, v = pcall(R.lfPassActive.Get, R.lfPassActive, p)
+            if okG and v ~= nil then orig.outlinePasses[nm] = (v == true) end
+          end
+          local want
+          if enable then
+            want = false
+          else
+            want = (orig.outlinePasses[nm] ~= false)
+          end
+          local okS = R.lfPassActive and pcall(R.lfPassActive.Set, R.lfPassActive, p, want) or false
+          if not okS and R.mPassSetActive then okS = pcall(R.mPassSetActive.Call, R.mPassSetActive, p, want) end
+          if okS then toggled = toggled + 1 end
+        end
+      end
+    end)
+  end
+  STATE.stripOutlinePasses = enable
+  STATE.lastActionNote = enable
+    and string.format("Outline + SobelOutlineFinal -> Stripped (%d passes)", toggled)
+    or string.format("Outline + SobelOutlineFinal -> Restored (%d passes)", toggled)
+  return true, STATE.lastActionNote
+end
+
+-- Convenience compound Combat Mode presets (used by FPS Lite F6 & Unified 1-click buttons)
+M.COMBAT_PRESETS = {
+  stock = { id = "stock", label = "Stock Combat", numbers = "stock", cloth = "stock", effect = "stock", outline = false },
+  raid_safe = { id = "raid_safe", label = "Raid Safe (My Numbers + Remote Cloth Cull)", numbers = "mine", cloth = "cull", effect = "stock", outline = false },
+  combat_med = { id = "combat_med", label = "Combat Budget Med (Safe + VFX Med + No Outline)", numbers = "mine", cloth = "cull", effect = "EMiddle", outline = true },
+  solo_max = { id = "solo_max", label = "Solo Max Test (No Numbers + Remote Cloth + VFX Low)", numbers = "off", cloth = "cull", effect = "ELow", outline = true },
+}
+M.COMBAT_PRESET_ORDER = { "stock", "raid_safe", "combat_med", "solo_max" }
+
+function M.ApplyCombatPreset(presetId)
+  local p = M.COMBAT_PRESETS[tostring(presetId or "stock")]
+  if not p then return false, "Unknown combat preset" end
+  M.SetDamageNumbersMode(p.numbers)
+  M.SetRemoteClothMode(p.cloth)
+  M.SetEffectGradeMode(p.effect)
+  M.SetStripOutlinePasses(p.outline)
+  STATE.lastActionNote = p.label
+  return true, p
+end
+
+function M.RestoreAll()
+  pcall(M.SetDamageNumbersMode, "stock")
+  pcall(M.SetRemoteClothMode, "stock")
+  pcall(M.SetEffectGradeMode, "stock")
+  pcall(M.SetStripOutlinePasses, false)
+  STATE.lastActionNote = "All combat settings restored to stock"
+  return true, STATE.lastActionNote
+end
+
+-- ============================================================================
+-- 4. Release-IL2CPP 6-Tier Live 10-Second Combat Profiler
+--    Zero idle overhead! Preallocated 4,096-frame ring buffer.
+-- ============================================================================
+
+local MAX_PROF_FRAMES = 4096
+local profDt = {}
+for i = 1, MAX_PROF_FRAMES do profDt[i] = 0 end
+
+local PROF = {
+  active = false,
+  draining = false,
+  drainLeft = 0,
+  duration = 10.0,
+  elapsed = 0,
+  frames = 0,
+  nextSampleAt = 0,
+  outPath = nil,
+  onDone = nil,
+  -- Workload aggregates
+  fxSum = 0, fxPeak = 0, fxSamples = 0,
+  twActiveSum = 0, twPlaySum = 0, twPeak = 0, twSamples = 0,
+  luaStartKb = 0, luaEndKb = 0,
+  gc0Start = -1, gc0End = -1,
+  csMemStartMb = -1, csMemEndMb = -1,
+  -- Release ProfilerRecorder slots
+  recorders = {},
+  unavailableRecorders = {},
+  -- FrameTimingManager state (handles 4-frame latency ring!)
+  ftm = nil,
+  ftmSeenTs = {},
+  ftmSamples = 0,
+  ftmMainSum = 0, ftmRenderSum = 0, ftmWaitSum = 0, ftmGpuSum = 0,
+  ftmMainPeak = 0, ftmGpuPeak = 0,
+  -- Final report
+  lastReport = nil,
+  lastSummary = "Idle (click Run 10s Profile or press F11 in combat)",
+}
+
+local function readEffectCountAndInfo(includeIntrospection)
+  local count = -1
+  local info = includeIntrospection and {} or nil
+  pcall(function()
+    local mgr = nil
+    pcall(function() mgr = Panda.ZEffect.ZEffectManager.Instance end)
+    if not mgr then
+      local t = safeType("Panda.ZEffect.ZEffectManager")
+      local bt = t and optionalMethod(safeType("System.Type"), "get_BaseType"):Call(t)
+      local gi = (t and optionalMethod(t, "get_Instance")) or (bt and optionalMethod(bt, "get_Instance"))
+      if gi then mgr = gi:Call() end
+    end
+    if not mgr then return end
+    local dict = nil
+    pcall(function() dict = mgr.EffectDict end)
+    if dict ~= nil then
+      pcall(function() count = tonumber(dict.Count) or -1 end)
+    end
+    if includeIntrospection then
+      pcall(function() info.lodEnabled = mgr.lodEnabled_ end)
+      pcall(function() info.isEnabled = mgr.IsEnabled end)
+      pcall(function() info.deActiveOnClose = mgr.IsDeActiveOnCloseGrade end)
+      pcall(function() info.countMonitor = mgr.EffectCountMonitor end)
+      -- Probe method parameter counts for SetEffectGradeLimit / GetEffectLimitGradeGroup
+      local t = safeType("Panda.ZEffect.ZEffectManager")
+      if t then
+        local tBF = safeType("System.Reflection.BindingFlags")
+        local flags = System.Enum.ToObject(tBF, 60)
+        local ms = optionalMethod(safeType("System.Type"), "GetMethods", tBF):Call(t, flags)
+        local mName = optionalMethod(safeType("System.Reflection.MemberInfo"), "get_Name")
+        local mParams = optionalMethod(safeType("System.Reflection.MethodBase"), "GetParameters")
+        local mPType = optionalMethod(safeType("System.Reflection.ParameterInfo"), "get_ParameterType")
+        local sigs = {}
+        for i = 0, (ms and ms.Length or 0) - 1 do
+          local mi = ms[i]
+          local nm = tostring(mName:Call(mi))
+          if nm == "SetEffectGradeLimit" or nm == "GetEffectGradeLimit" or nm == "GetEffectLimitGradeGroup" or nm == "GetEffectLimitGrade" then
+            local ps = mParams:Call(mi)
+            local pList = {}
+            for j = 0, ps.Length - 1 do pList[#pList + 1] = tostring(mPType:Call(ps[j])) end
+            sigs[#sigs + 1] = nm .. "(" .. table.concat(pList, ", ") .. ")"
+          end
+        end
+        info.limitSignatures = sigs
+      end
+    end
+  end)
+  return count, info
+end
+
+local function readTweenCounts()
+  local act, play = -1, -1
+  pcall(function()
+    if DG and DG.Tweening and DG.Tweening.DOTween then
+      act = tonumber(DG.Tweening.DOTween.TotalActiveTweens()) or -1
+      play = tonumber(DG.Tweening.DOTween.TotalPlayingTweens()) or -1
+    end
+  end)
+  if act < 0 then
+    pcall(function()
+      local t = safeType("DG.Tweening.DOTween")
+      if not t then return end
+      local ma = optionalMethod(t, "TotalActiveTweens")
+      local mp = optionalMethod(t, "TotalPlayingTweens")
+      if ma then act = tonumber(ma:Call()) or -1 end
+      if mp then play = tonumber(mp:Call()) or -1 end
+    end)
+  end
+  return act, play
+end
+
+local function readGcSnapshot()
+  local g0, memMb = -1, -1
+  pcall(function()
+    local tGc = safeType("System.GC")
+    if not tGc then return end
+    local mC = optionalMethod(tGc, "CollectionCount", safeType("System.Int32"))
+    local mM = optionalMethod(tGc, "GetTotalMemory", safeType("System.Boolean"))
+    if mC then g0 = tonumber(mC:Call(0)) or -1 end
+    if mM then memMb = (tonumber(mM:Call(false)) or 0) / (1024.0 * 1024.0) end
+  end)
+  return g0, memMb
+end
+
+local function startReleaseRecorders()
+  local activeList, unavail = {}, {}
+  ensureBase()
+  local tRec = safeType("Unity.Profiling.ProfilerRecorder")
+  local tCat = safeType("Unity.Profiling.ProfilerCategory")
+  if not (tRec and tCat) then
+    unavail.ProfilerRecorder = "CLR type unavailable in Release IL2CPP"
+    return activeList, unavail
+  end
+  local tStr = safeType("System.String")
+  local tInt = safeType("System.Int32")
+  local tOpt = safeType("Unity.Profiling.ProfilerRecorderOptions")
+  local mStart4 = tOpt and optionalMethod(tRec, "StartNew", tCat, tStr, tInt, tOpt) or nil
+  local mStart3 = optionalMethod(tRec, "StartNew", tCat, tStr, tInt)
+  local mStart2 = optionalMethod(tRec, "StartNew", tCat, tStr)
+  local pValid = optionalProp(tRec, "Valid") or optionalMethod(tRec, "get_Valid")
+  local pLast = optionalProp(tRec, "LastValue") or optionalMethod(tRec, "get_LastValue")
+  local pCount = optionalProp(tRec, "Count") or optionalMethod(tRec, "get_Count")
+  local mDispose = optionalMethod(tRec, "Dispose")
+  local optDefault = nil
+  if tOpt and System and System.Enum then
+    local okO, v = pcall(System.Enum.ToObject, tOpt, 24)
+    if okO then optDefault = v end
+  end
+
+  local cats = {}
+  for _, cn in ipairs({ "Render", "Internal", "Memory", "Scripts" }) do
+    pcall(function()
+      local m = optionalMethod(tCat, "get_" .. cn)
+      if m then cats[cn] = m:Call()
+      else
+        local p = optionalProp(tCat, cn)
+        if p then cats[cn] = p:Get(nil, nil) end
+      end
+    end)
+  end
+
+  local specs = {
+    { cat = "Render",   name = "Draw Calls Count",       scale = 1 },
+    { cat = "Render",   name = "SetPass Calls Count",    scale = 1 },
+    { cat = "Render",   name = "Batches Count",          scale = 1 },
+    { cat = "Render",   name = "Triangles Count",        scale = 1 },
+    { cat = "Render",   name = "Vertices Count",         scale = 1 },
+    { cat = "Internal", name = "Main Thread",            scale = 1e-6 }, -- ns -> ms
+    { cat = "Internal", name = "Render Thread",          scale = 1e-6 }, -- ns -> ms
+    { cat = "Memory",   name = "GC Allocated In Frame",  scale = 1 / 1024.0 }, -- bytes -> KiB
+    { cat = "Memory",   name = "GC Used Memory",         scale = 1 / (1024.0 * 1024.0) }, -- MiB
+    { cat = "Memory",   name = "Total Used Memory",      scale = 1 / (1024.0 * 1024.0) }, -- MiB
+  }
+
+  local function readProp(obj, getter)
+    if not getter then return nil end
+    local ok, v = pcall(function()
+      if type(getter.Call) == "function" then return getter:Call(obj) end
+      return getter:Get(obj, nil)
+    end)
+    return ok and v or nil
+  end
+
+  for _, sp in ipairs(specs) do
+    local catObj = cats[sp.cat]
+    if not catObj then
+      unavail[sp.name] = "category unavailable"
+    else
+      local okR, rec = pcall(function()
+        if mStart4 and optDefault then return mStart4:Call(catObj, sp.name, 1, optDefault) end
+        if mStart3 then return mStart3:Call(catObj, sp.name, 1) end
+        if mStart2 then return mStart2:Call(catObj, sp.name) end
+        return nil
+      end)
+      local valid = okR and rec ~= nil and (readProp(rec, pValid) == true)
+      if valid then
+        activeList[#activeList + 1] = {
+          name = sp.name, scale = sp.scale, rec = rec,
+          pLast = pLast, pCount = pCount, mDispose = mDispose,
+          sum = 0, peak = 0, samples = 0,
+        }
+      else
+        if okR and rec ~= nil and mDispose then pcall(mDispose.Call, mDispose, rec) end
+        unavail[sp.name] = "not valid in Release build"
+      end
+    end
+  end
+  return activeList, unavail
+end
+
+local function initFrameTimingManager()
+  local ctx = nil
+  pcall(function()
+    local tFtm = safeType("UnityEngine.FrameTimingManager")
+    local tFt = safeType("UnityEngine.FrameTiming")
+    if not (tFtm and tFt) then return end
+    local mEn = optionalMethod(tFtm, "IsFeatureEnabled")
+    if mEn and mEn:Call() ~= true then return end
+    local mCap = optionalMethod(tFtm, "CaptureFrameTimings")
+    local mGet = optionalMethod(tFtm, "GetLatestTimings", safeType("System.UInt32"), tFt:MakeArrayType())
+    if not (mCap and mGet) then return end
+    local arr = System.Array.CreateInstance(tFt, 8)
+    local tBF = safeType("System.Reflection.BindingFlags")
+    local bf = System.Enum.ToObject(tBF, 20) -- Instance | Public
+    local mGetF = optionalMethod(safeType("System.Type"), "GetField", safeType("System.String"), tBF)
+    local mVal = optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", safeType("System.Object"))
+    local function f(nm) return mGetF and mGetF:Call(tFt, nm, bf) or nil end
+    ctx = {
+      mCap = mCap, mGet = mGet, arr = arr, mVal = mVal,
+      fTs = f("frameStartTimestamp"),
+      fMain = f("cpuMainThreadFrameTime") or f("cpuFrameTime"),
+      fRender = f("cpuRenderThreadFrameTime"),
+      fWait = f("cpuMainThreadPresentWaitTime"),
+      fGpu = f("gpuFrameTime"),
+    }
+  end)
+  return ctx
+end
+
+local function pollFrameTimingManager()
+  local ftm = PROF.ftm
+  if not ftm then return end
+  pcall(function()
+    ftm.mCap:Call()
+    local n = tonumber(ftm.mGet:Call(4, ftm.arr)) or 0
+    for i = 0, math.min(n, 8) - 1 do
+      local item = ftm.arr[i]
+      if item then
+        local ts = ftm.fTs and tostring(ftm.mVal:Call(ftm.fTs, item)) or tostring(PROF.frames .. ":" .. i)
+        if not PROF.ftmSeenTs[ts] then
+          PROF.ftmSeenTs[ts] = true
+          local mainMs = ftm.fMain and tonumber(ftm.mVal:Call(ftm.fMain, item)) or 0
+          local rendMs = ftm.fRender and tonumber(ftm.mVal:Call(ftm.fRender, item)) or 0
+          local waitMs = ftm.fWait and tonumber(ftm.mVal:Call(ftm.fWait, item)) or 0
+          local gpuMs = ftm.fGpu and tonumber(ftm.mVal:Call(ftm.fGpu, item)) or 0
+          if mainMs > 0 or gpuMs > 0 then
+            PROF.ftmSamples = PROF.ftmSamples + 1
+            PROF.ftmMainSum = PROF.ftmMainSum + mainMs
+            PROF.ftmRenderSum = PROF.ftmRenderSum + rendMs
+            PROF.ftmWaitSum = PROF.ftmWaitSum + waitMs
+            PROF.ftmGpuSum = PROF.ftmGpuSum + gpuMs
+            if mainMs > PROF.ftmMainPeak then PROF.ftmMainPeak = mainMs end
+            if gpuMs > PROF.ftmGpuPeak then PROF.ftmGpuPeak = gpuMs end
+          end
+        end
+      end
+    end
+  end)
+end
+
+local function encodeSimpleJson(val, depth)
+  local okC, cjson = pcall(require, "cjson")
+  if okC and cjson and type(cjson.encode) == "function" then
+    local okE, s = pcall(cjson.encode, val)
+    if okE then return s end
+  end
+  depth = depth or 0
+  if depth > 6 then return "null" end
+  local tv = type(val)
+  if tv == "nil" then return "null"
+  elseif tv == "boolean" then return val and "true" or "false"
+  elseif tv == "number" then
+    if val ~= val or val == math.huge or val == -math.huge then return "0" end
+    return string.format("%.4g", val)
+  elseif tv == "string" then
+    return string.format("%q", val)
+  elseif tv == "table" then
+    local isArr = (#val > 0)
+    local parts = {}
+    if isArr then
+      for i = 1, #val do parts[#parts + 1] = encodeSimpleJson(val[i], depth + 1) end
+      return "[" .. table.concat(parts, ",") .. "]"
+    else
+      for k, v in pairs(val) do
+        parts[#parts + 1] = string.format("%q:%s", tostring(k), encodeSimpleJson(v, depth + 1))
+      end
+      return "{" .. table.concat(parts, ",") .. "}"
+    end
+  end
+  return string.format("%q", tostring(val))
+end
+
+local function finishProfile()
+  PROF.active = false
+  PROF.draining = false
+
+  for _, r in ipairs(PROF.recorders) do
+    if r.mDispose then pcall(r.mDispose.Call, r.mDispose, r.rec) end
+  end
+
+  local n = PROF.frames
+  if n <= 0 then
+    PROF.lastSummary = "No frames captured"
+    return nil
+  end
+
+  local sorted = {}
+  local sumMs, sp8, sp11, sp16 = 0, 0, 0, 0
+  for i = 1, n do
+    local ms = profDt[i] * 1000.0
+    sorted[i] = ms
+    sumMs = sumMs + ms
+    if ms >= 8.33 then sp8 = sp8 + 1 end
+    if ms >= 11.11 then sp11 = sp11 + 1 end
+    if ms >= 16.67 then sp16 = sp16 + 1 end
+  end
+  table.sort(sorted)
+  local meanMs = sumMs / n
+  local p50 = sorted[math.max(1, math.ceil(n * 0.50))]
+  local p95 = sorted[math.max(1, math.ceil(n * 0.95))]
+  local p99 = sorted[math.max(1, math.ceil(n * 0.99))]
+  local maxMs = sorted[n]
+
+  PROF.luaEndKb = math.floor(collectgarbage("count"))
+  PROF.gc0End, PROF.csMemEndMb = readGcSnapshot()
+  local _, fxIntrospect = readEffectCountAndInfo(true)
+
+  local recOut = {}
+  for _, r in ipairs(PROF.recorders) do
+    if r.samples > 0 then
+      recOut[r.name] = {
+        avg = tonumber(string.format("%.2f", (r.sum / r.samples) * r.scale)),
+        peak = tonumber(string.format("%.2f", r.peak * r.scale)),
+        samples = r.samples,
+      }
+    else
+      recOut[r.name] = "0 samples"
+    end
+  end
+
+  local qSnap = {}
+  local q = pandaQuality()
+  if q then
+    pcall(function()
+      qSnap.EffectDetailGrade = tostring(q.EffectDetailGrade):gsub("^.*%.", "")
+      qSnap.EnableOutline = (q.EnableOutline == true)
+      qSnap.EnableAA = (q.EnableAA == true)
+      qSnap.CharLimit = tonumber(q.CharLimit) or -1
+      qSnap.BulletLimit = tonumber(q.BulletLimit) or -1
+      qSnap.MaxParticleCount = tonumber(q.MaxParticleCount) or -1
+      qSnap.NpcLimit = tonumber(q.NpcLimit) or -1
+      qSnap.UpScaleGrade = tostring(q.UpScaleGrade):gsub("^.*%.", "")
+      qSnap.RenderScale = tostring(q.RenderScale):gsub("^.*%.", "")
+      qSnap.SrpBatchSwitch = (q.SrpBatchSwitch == true)
+    end)
+  end
+  local hOnly, hClose = readHudNumbers()
+
+  local report = {
+    captured_at = os.date("%Y-%m-%d %H:%M:%S"),
+    elapsed_s = tonumber(string.format("%.2f", PROF.elapsed)),
+    frames = n,
+    avg_fps = tonumber(string.format("%.1f", 1000.0 / math.max(0.01, meanMs))),
+    mean_ms = tonumber(string.format("%.2f", meanMs)),
+    p50_ms = tonumber(string.format("%.2f", p50)),
+    p95_ms = tonumber(string.format("%.2f", p95)),
+    p99_ms = tonumber(string.format("%.2f", p99)),
+    low_1pct_fps = tonumber(string.format("%.1f", 1000.0 / math.max(0.01, p99))),
+    max_ms = tonumber(string.format("%.2f", maxMs)),
+    spikes_over_8_33ms = sp8,
+    spikes_over_11_11ms = sp11,
+    spikes_over_16_67ms = sp16,
+    combat_modes = {
+      numbers = STATE.numbersMode,
+      remote_cloth = STATE.remoteClothMode,
+      effect_grade = STATE.effectGradeMode,
+      strip_outline = STATE.stripOutlinePasses,
+      hud_only_player = hOnly,
+      hud_number_close = hClose,
+      ecs_remote_players = STATE.ecsRemotePlayers,
+      ecs_affected_chains = STATE.ecsAffected,
+    },
+    workload = {
+      effects_avg = PROF.fxSamples > 0 and tonumber(string.format("%.1f", PROF.fxSum / PROF.fxSamples)) or -1,
+      effects_peak = PROF.fxPeak,
+      tweens_active_avg = PROF.twSamples > 0 and tonumber(string.format("%.1f", PROF.twActiveSum / PROF.twSamples)) or -1,
+      tweens_playing_avg = PROF.twSamples > 0 and tonumber(string.format("%.1f", PROF.twPlaySum / PROF.twSamples)) or -1,
+      tweens_peak = PROF.twPeak,
+      lua_kb_start = PROF.luaStartKb,
+      lua_kb_end = PROF.luaEndKb,
+      lua_kb_delta = PROF.luaEndKb - PROF.luaStartKb,
+      cs_gc_gen0_delta = (PROF.gc0Start >= 0 and PROF.gc0End >= 0) and (PROF.gc0End - PROF.gc0Start) or -1,
+      cs_mem_start_mb = tonumber(string.format("%.1f", PROF.csMemStartMb)),
+      cs_mem_end_mb = tonumber(string.format("%.1f", PROF.csMemEndMb)),
+    },
+    frame_timing = PROF.ftmSamples > 0 and {
+      samples = PROF.ftmSamples,
+      cpu_main_avg_ms = tonumber(string.format("%.2f", PROF.ftmMainSum / PROF.ftmSamples)),
+      cpu_render_avg_ms = tonumber(string.format("%.2f", PROF.ftmRenderSum / PROF.ftmSamples)),
+      cpu_wait_avg_ms = tonumber(string.format("%.2f", PROF.ftmWaitSum / PROF.ftmSamples)),
+      gpu_avg_ms = tonumber(string.format("%.2f", PROF.ftmGpuSum / PROF.ftmSamples)),
+      cpu_main_peak_ms = tonumber(string.format("%.2f", PROF.ftmMainPeak)),
+      gpu_peak_ms = tonumber(string.format("%.2f", PROF.ftmGpuPeak)),
+    } or "unavailable_in_release_build",
+    profiler_recorders = recOut,
+    unavailable_recorders = PROF.unavailableRecorders,
+    quality = qSnap,
+    effect_manager_introspect = fxIntrospect,
+  }
+
+  PROF.lastReport = report
+  local dcStr = type(recOut["Draw Calls Count"]) == "table" and tostring(math.floor(recOut["Draw Calls Count"].avg)) or "N/A"
+  local spStr = type(recOut["SetPass Calls Count"]) == "table" and tostring(math.floor(recOut["SetPass Calls Count"].avg)) or "N/A"
+  local ftStr = (type(report.frame_timing) == "table")
+    and string.format("Main %.1f / GPU %.1f ms", report.frame_timing.cpu_main_avg_ms, report.frame_timing.gpu_avg_ms)
+    or "FTM N/A"
+  PROF.lastSummary = string.format(
+    "%.0f FPS (%.1f ms · 1%% %.0f) | FX %.0f (pk %d) | Tw %.0f | DC %s / SP %s | %s",
+    report.avg_fps, report.mean_ms, report.low_1pct_fps,
+    report.workload.effects_avg, report.workload.effects_peak,
+    report.workload.tweens_playing_avg, dcStr, spStr, ftStr
+  )
+
+  if PROF.outPath and PROF.outPath ~= "" then
+    pcall(function()
+      local f = io.open(PROF.outPath, "wb")
+      if f then f:write(encodeSimpleJson(report) .. "\n"); f:close() end
+    end)
+  end
+
+  local cb = PROF.onDone
+  PROF.onDone = nil
+  if type(cb) == "function" then pcall(cb, report, PROF.lastSummary) end
+  return report
+end
+
+function M.StartCombatProfile(durationSec, outPath, onDone)
+  if PROF.active or PROF.draining then
+    return false, "Combat profiler already running (" .. string.format("%.1fs", math.max(0, PROF.duration - PROF.elapsed)) .. " left)"
+  end
+  PROF.duration = math.max(3.0, math.min(30.0, tonumber(durationSec) or 10.0))
+  PROF.elapsed = 0
+  PROF.frames = 0
+  PROF.nextSampleAt = 0
+  PROF.outPath = outPath
+  PROF.onDone = onDone
+  PROF.fxSum, PROF.fxPeak, PROF.fxSamples = 0, 0, 0
+  PROF.twActiveSum, PROF.twPlaySum, PROF.twPeak, PROF.twSamples = 0, 0, 0, 0
+  PROF.luaStartKb = math.floor(collectgarbage("count"))
+  PROF.gc0Start, PROF.csMemStartMb = readGcSnapshot()
+  PROF.recorders, PROF.unavailableRecorders = startReleaseRecorders()
+  PROF.ftm = initFrameTimingManager()
+  PROF.ftmSeenTs = {}
+  PROF.ftmSamples = 0
+  PROF.ftmMainSum, PROF.ftmRenderSum, PROF.ftmWaitSum, PROF.ftmGpuSum = 0, 0, 0, 0
+  PROF.ftmMainPeak, PROF.ftmGpuPeak = 0, 0
+  PROF.active = true
+  PROF.draining = false
+  PROF.drainLeft = 0
+  PROF.lastSummary = string.format("Capturing %.0fs combat sample... Fight normally!", PROF.duration)
+  return true, PROF.lastSummary
+end
+
+function M.StopCombatProfile()
+  if not (PROF.active or PROF.draining) then return false, "Not running" end
+  local rep = finishProfile()
+  return true, PROF.lastSummary, rep
+end
+
+-- Called from existing UpdateBeat loop (zero extra listeners!). Zero cost when idle!
+function M.Tick(dt, now)
+  -- 1. Periodic remote-player ECS cloth reconciliation (only every 2.0s when active!)
+  if STATE.remoteClothMode ~= "stock" and now >= (STATE.ecsLastScanAt + 2.0) then
+    STATE.ecsLastScanAt = now
+    reconcileRemoteEcsCloth()
+  end
+
+  -- 2. Live 10-second Combat Profiler (0 cost when inactive!)
+  if not (PROF.active or PROF.draining) then return end
+
+  if PROF.draining then
+    pollFrameTimingManager()
+    PROF.drainLeft = PROF.drainLeft - 1
+    if PROF.drainLeft <= 0 then finishProfile() end
+    return
+  end
+
+  if dt and dt > 0 and dt < 5.0 then
+    PROF.elapsed = PROF.elapsed + dt
+    if PROF.frames < MAX_PROF_FRAMES then
+      PROF.frames = PROF.frames + 1
+      profDt[PROF.frames] = dt
+    end
+  end
+
+  pollFrameTimingManager()
+
+  -- Sample Release ProfilerRecorders per frame (only valid ones!)
+  for _, r in ipairs(PROF.recorders) do
+    pcall(function()
+      local cnt = r.pCount and (type(r.pCount.Call) == "function" and r.pCount:Call(r.rec) or r.pCount:Get(r.rec, nil)) or 1
+      if tonumber(cnt) and tonumber(cnt) > 0 then
+        local v = type(r.pLast.Call) == "function" and r.pLast:Call(r.rec) or r.pLast:Get(r.rec, nil)
+        local nv = tonumber(v)
+        if nv and nv >= 0 then
+          r.sum = r.sum + nv
+          if nv > r.peak then r.peak = nv end
+          r.samples = r.samples + 1
+        end
+      end
+    end)
+  end
+
+  -- Sample heavier workload counters at 5 Hz (every 0.2s)
+  if PROF.elapsed >= PROF.nextSampleAt then
+    PROF.nextSampleAt = PROF.elapsed + 0.2
+    local fx = readEffectCountAndInfo(false)
+    if fx >= 0 then
+      PROF.fxSum = PROF.fxSum + fx
+      if fx > PROF.fxPeak then PROF.fxPeak = fx end
+      PROF.fxSamples = PROF.fxSamples + 1
+    end
+    local ta, tp = readTweenCounts()
+    if ta >= 0 then
+      PROF.twActiveSum = PROF.twActiveSum + ta
+      PROF.twPlaySum = PROF.twPlaySum + math.max(0, tp)
+      if tp > PROF.twPeak then PROF.twPeak = tp end
+      PROF.twSamples = PROF.twSamples + 1
+    end
+  end
+
+  if PROF.elapsed >= PROF.duration or PROF.frames >= MAX_PROF_FRAMES then
+    PROF.active = false
+    if PROF.ftm then
+      -- Drain 6 trailing frames for FrameTimingManager's 4-frame latency ring!
+      PROF.draining = true
+      PROF.drainLeft = 6
+    else
+      finishProfile()
+    end
+  end
+end
+
+function M.GetStatus()
+  return {
+    numbersMode = STATE.numbersMode,
+    remoteClothMode = STATE.remoteClothMode,
+    effectGradeMode = STATE.effectGradeMode,
+    stripOutlinePasses = STATE.stripOutlinePasses,
+    ecsRemotePlayers = STATE.ecsRemotePlayers,
+    ecsAffected = STATE.ecsAffected,
+    ecsError = STATE.ecsError,
+    lastActionNote = STATE.lastActionNote,
+    profActive = PROF.active or PROF.draining,
+    profRemaining = (PROF.active and math.max(0, PROF.duration - PROF.elapsed)) or 0,
+    profSummary = PROF.lastSummary,
+    profReport = PROF.lastReport,
+  }
+end
+
+function M.Destroy()
+  if PROF.active or PROF.draining then
+    pcall(finishProfile)
+  end
+  pcall(M.RestoreAll)
+  if R.ecsCtx and ecsAlive(R.ecsCtx) then
+    pcall(R.ecsCtx.mDisposeQ.Call, R.ecsCtx.mDisposeQ, R.ecsCtx.query)
+  end
+  R.ecsCtx = nil
+  R.ecsBound = false
+  return true
+end
+
+return M
