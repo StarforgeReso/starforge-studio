@@ -1,20 +1,129 @@
 -- StarForge FPS Lite — Zero-Bloat Minimal FPS Pill HUD (`fps_lite.hud`)
--- Fixed layout, no layout groups, raycastTarget = false, updated at 4 Hz ONLY when text changes.
+-- Uses BPSR's proven ToLua reflection API (same as ext.ui.core), raycastTarget = false,
+-- updated at 4 Hz ONLY when text changes.
 
 local M = {}
 
 local ui = {
+  api = nil,
   root = nil,
   label = nil,
   accentImg = nil,
   visible = true,
   lastText = "",
   lastBucket = "",
+  sw = 0,
+  sh = 0,
 }
 
-local function safeType(name)
-  local ok, t = pcall(typeof, name)
-  return (ok and t ~= nil) and t or nil
+local function optionalMethod(t, name, ...)
+  local ok, m = pcall(tolua.getmethod, t, name, ...)
+  return ok and m or nil
+end
+
+local function ensureApi()
+  if ui.api ~= nil then return ui.api end
+  local ok, apiOrErr = pcall(function()
+    pcall(require, "tolua.reflection")
+    pcall(tolua.loadassembly, "UnityEngine")
+    pcall(tolua.loadassembly, "UnityEngine.CoreModule")
+    pcall(tolua.loadassembly, "UnityEngine.UI")
+    pcall(tolua.loadassembly, "UnityEngine.UIModule")
+    pcall(tolua.loadassembly, "UnityEngine.TextRenderingModule")
+
+    local api = {}
+    api.tGo = typeof("UnityEngine.GameObject")
+    api.tRect = typeof("UnityEngine.RectTransform")
+    api.tCanvas = typeof("UnityEngine.Canvas")
+    api.tScaler = typeof("UnityEngine.UI.CanvasScaler")
+    api.tImg = typeof("UnityEngine.UI.Image")
+    api.tTxt = typeof("UnityEngine.UI.Text")
+    api.tFont = typeof("UnityEngine.Font")
+
+    api.gameObjectCtor = tolua.getconstructor(api.tGo, typeof(System.String))
+    api.rectGameObjectCtor = tolua.getconstructor(api.tGo, typeof(System.String), typeof(System.Type):MakeArrayType())
+    api.rectTransformTypes = tolua.toarray({ api.tRect }, typeof(System.Type))
+    api.addComponent = tolua.getmethod(api.tGo, "AddComponent", typeof(System.Type))
+    api.getBuiltinResource = tolua.getmethod(
+      typeof("UnityEngine.Resources"),
+      "GetBuiltinResource",
+      typeof(System.Type),
+      typeof(System.String)
+    )
+
+    pcall(function() api.font = api.getBuiltinResource:Call(api.tFont, "Arial.ttf") end)
+    if not api.font then
+      pcall(function() api.font = api.getBuiltinResource:Call(api.tFont, "LegacyRuntime.ttf") end)
+    end
+    pcall(function()
+      api.mono = UnityEngine.Font.CreateDynamicFontFromOSFont("Consolas", 13)
+    end)
+
+    local renderModeType = typeof("UnityEngine.RenderMode")
+    local scaleModeType = typeof("UnityEngine.UI.CanvasScaler+ScaleMode")
+    local anchorType = typeof("UnityEngine.TextAnchor")
+
+    api.overlay = System.Enum.ToObject(renderModeType, 0)
+    api.constantPixel = System.Enum.ToObject(scaleModeType, 0)
+    api.center = System.Enum.ToObject(anchorType, 4)
+
+    api.setCanvasRenderMode = optionalMethod(api.tCanvas, "set_renderMode", renderModeType)
+    api.setCanvasOverrideSorting = optionalMethod(api.tCanvas, "set_overrideSorting", typeof("System.Boolean"))
+    api.setCanvasSortingOrder = optionalMethod(api.tCanvas, "set_sortingOrder", typeof("System.Int32"))
+    api.setCanvasScaleMode = optionalMethod(api.tScaler, "set_uiScaleMode", scaleModeType)
+    return api
+  end)
+  if not ok or type(apiOrErr) ~= "table" then
+    if type(logError) == "function" then
+      pcall(logError, "[StarForge FPS Lite HUD] api init failed: " .. tostring(apiOrErr))
+    end
+    return nil
+  end
+  ui.api = apiOrErr
+  return ui.api
+end
+
+local function newObj(api, name)
+  local ok, obj = pcall(function() return api.rectGameObjectCtor:Call(name, api.rectTransformTypes) end)
+  if not ok or obj == nil then
+    ok, obj = pcall(function() return api.gameObjectCtor:Call(name) end)
+  end
+  if ok and obj ~= nil then
+    pcall(function() obj.layer = 5 end)
+    return obj
+  end
+  return nil
+end
+
+local function addComp(api, obj, t)
+  if not obj or not t then return nil end
+  local ok, comp = pcall(function() return api.addComponent:Call(obj, t) end)
+  return (ok and comp ~= nil) and comp or nil
+end
+
+local function setProp(target, setter, propName, val)
+  if not target then return false end
+  if setter then
+    local ok = pcall(function() setter:Call(target, val) end)
+    if ok then return true end
+  end
+  return pcall(function() target[propName] = val end)
+end
+
+local function setRect(api, obj, x, y, w, h)
+  local ok, rt = pcall(function() return obj:GetComponent(api.tRect) end)
+  if not ok or rt == nil then rt = addComp(api, obj, api.tRect) end
+  if not rt then return nil end
+  rt.anchorMin = Vector2.New(0, 1)
+  rt.anchorMax = Vector2.New(0, 1)
+  rt.pivot = Vector2.New(0, 1)
+  rt.anchoredPosition = Vector2.New(x, -y)
+  rt.sizeDelta = Vector2.New(w, h)
+  return rt
+end
+
+local function colour(r, g, b, a)
+  return UnityEngine.Color.New(r, g, b, a or 1)
 end
 
 function M.Destroy()
@@ -33,79 +142,80 @@ function M.Create(visible)
   M.Destroy()
   ui.visible = (visible ~= false)
 
-  local ok = pcall(function()
-    pcall(tolua.loadassembly, "UnityEngine.UI")
-    pcall(tolua.loadassembly, "UnityEngine.UIModule")
-    pcall(tolua.loadassembly, "UnityEngine.TextRenderingModule")
+  local api = ensureApi()
+  if not api then return false end
 
-    local tGo = safeType("UnityEngine.GameObject")
-    local tRect = safeType("UnityEngine.RectTransform")
-    local tCanvas = safeType("UnityEngine.Canvas")
-    local tScaler = safeType("UnityEngine.UI.CanvasScaler")
-    local tImg = safeType("UnityEngine.UI.Image")
-    local tTxt = safeType("UnityEngine.UI.Text")
-    if not (tGo and tCanvas and tImg and tTxt) then return end
+  local ok, err = pcall(function()
+    local root = newObj(api, "StarForgeFpsLiteHUD")
+    if not root then error("failed to create root GameObject") end
+    pcall(UnityEngine.Object.DontDestroyOnLoad, root)
 
-    local root = UnityEngine.GameObject.New("StarForgeFpsLiteHUD")
-    UnityEngine.Object.DontDestroyOnLoad(root)
-
-    local canvas = root:AddComponent(tCanvas)
-    canvas.renderMode = UnityEngine.RenderMode.ScreenSpaceOverlay
-    canvas.overrideSorting = true
-    canvas.sortingOrder = 32750
-
-    if tScaler then
-      local sc = root:AddComponent(tScaler)
-      sc.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ConstantPixelSize
+    local canvas = addComp(api, root, api.tCanvas)
+    if canvas then
+      setProp(canvas, api.setCanvasRenderMode, "renderMode", api.overlay)
+      setProp(canvas, api.setCanvasOverrideSorting, "overrideSorting", true)
+      setProp(canvas, api.setCanvasSortingOrder, "sortingOrder", 32750)
+    end
+    local scaler = addComp(api, root, api.tScaler)
+    if scaler then
+      setProp(scaler, api.setCanvasScaleMode, "uiScaleMode", api.constantPixel)
     end
 
-    local function makeBox(parent, name, x, y, w, h, color)
-      local go = UnityEngine.GameObject.New(name)
-      go.transform:SetParent(parent.transform, false)
-      local rt = go:AddComponent(tRect)
-      rt.anchorMin = Vector2.New(1, 1)
-      rt.anchorMax = Vector2.New(1, 1)
-      rt.pivot = Vector2.New(1, 1)
-      rt.anchoredPosition = Vector2.New(-x, -y)
-      rt.sizeDelta = Vector2.New(w, h)
-      local img = go:AddComponent(tImg)
-      img.color = color
-      img.raycastTarget = false
+    local sw = tonumber(UnityEngine.Screen.width) or 1920
+    local sh = tonumber(UnityEngine.Screen.height) or 1080
+    setRect(api, root, 0, 0, sw, sh)
+
+    local pillW, pillH = 344, 32
+    local pad = 14
+    local px, py = sw - pillW - pad, pad
+
+    local function makeBox(name, x, y, w, h, col)
+      local go = newObj(api, name)
+      if not go then return nil, nil end
+      go.transform:SetParent(root.transform, false)
+      setRect(api, go, x, y, w, h)
+      local img = addComp(api, go, api.tImg)
+      if img then
+        img.color = col
+        img.raycastTarget = false
+      end
       return go, img
     end
 
-    local pillW, pillH = 330, 30
-    local pad = 14
-    makeBox(root, "Border", pad - 1, pad - 1, pillW + 2, pillH + 2, Color.New(0.22, 0.25, 0.32, 0.90))
-    makeBox(root, "Bg", pad, pad, pillW, pillH, Color.New(0.06, 0.07, 0.10, 0.86))
-    local _, accentImg = makeBox(root, "Accent", pad + pillW - 3, pad, 3, pillH, Color.New(0.24, 0.88, 0.62, 1.0))
+    makeBox("Border", px - 1, py - 1, pillW + 2, pillH + 2, colour(0.24, 0.28, 0.36, 0.90))
+    makeBox("Bg", px, py, pillW, pillH, colour(0.06, 0.07, 0.10, 0.86))
+    local _, accentImg = makeBox("Accent", px, py, 3, pillH, colour(0.24, 0.88, 0.62, 1.0))
 
-    local txtGo = UnityEngine.GameObject.New("Label")
+    local txtGo = newObj(api, "Label")
+    if not txtGo then error("failed to create Label GameObject") end
     txtGo.transform:SetParent(root.transform, false)
-    local trt = txtGo:AddComponent(tRect)
-    trt.anchorMin = Vector2.New(1, 1)
-    trt.anchorMax = Vector2.New(1, 1)
-    trt.pivot = Vector2.New(1, 1)
-    trt.anchoredPosition = Vector2.New(-(pad + 6), -pad)
-    trt.sizeDelta = Vector2.New(pillW - 12, pillH)
-
-    local lbl = txtGo:AddComponent(tTxt)
-    lbl.raycastTarget = false
+    setRect(api, txtGo, px + 8, py, pillW - 14, pillH)
+    local lbl = addComp(api, txtGo, api.tTxt)
+    if not lbl then error("failed to add UnityEngine.UI.Text") end
+    lbl.text = "FPS LITE  -- FPS"
+    lbl.font = api.mono or api.font
     lbl.fontSize = 13
-    lbl.alignment = UnityEngine.TextAnchor.MiddleCenter
-    lbl.color = Color.New(0.95, 0.96, 0.98, 1.0)
-    pcall(function()
-      lbl.font = UnityEngine.Resources.GetBuiltinResource(typeof("UnityEngine.Font"), "Arial.ttf")
-    end)
-    lbl.text = "FPS LITE · -- FPS"
+    lbl.color = colour(0.95, 0.96, 0.98, 1.0)
+    lbl.alignment = api.center
+    lbl.supportRichText = false
+    lbl.raycastTarget = false
 
     root:SetActive(ui.visible)
     ui.root = root
     ui.label = lbl
     ui.accentImg = accentImg
+    ui.sw = sw
+    ui.sh = sh
   end)
 
-  return ok and ui.root ~= nil
+  if not ok then
+    if type(logError) == "function" then
+      pcall(logError, "[StarForge FPS Lite HUD] Create failed: " .. tostring(err))
+    end
+    M.Destroy()
+    return false
+  end
+  return ui.root ~= nil
 end
 
 function M.SetVisible(v)
@@ -122,7 +232,17 @@ function M.IsVisible()
 end
 
 function M.Update(badge, fps, frametimeMs, low1pct)
-  if not ui.visible or not ui.label then return end
+  if not ui.visible then return end
+  if not ui.label then
+    M.Create(true)
+    if not ui.label then return end
+  end
+  local sw = tonumber(UnityEngine.Screen.width) or ui.sw
+  local sh = tonumber(UnityEngine.Screen.height) or ui.sh
+  if sw ~= ui.sw or sh ~= ui.sh then
+    M.Create(true)
+    if not ui.label then return end
+  end
   local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F8/F9)",
     badge, fps, frametimeMs, low1pct)
   if txt ~= ui.lastText then
@@ -133,10 +253,10 @@ function M.Update(badge, fps, frametimeMs, low1pct)
     local bucket = (fps >= 180 and "hi") or (fps >= 110 and "mid") or (fps >= 60 and "warn") or "low"
     if bucket ~= ui.lastBucket then
       ui.lastBucket = bucket
-      if bucket == "hi" then ui.accentImg.color = Color.New(0.24, 0.88, 0.62, 1.0)
-      elseif bucket == "mid" then ui.accentImg.color = Color.New(0.32, 0.68, 0.98, 1.0)
-      elseif bucket == "warn" then ui.accentImg.color = Color.New(0.96, 0.74, 0.24, 1.0)
-      else ui.accentImg.color = Color.New(0.95, 0.30, 0.32, 1.0) end
+      if bucket == "hi" then ui.accentImg.color = colour(0.24, 0.88, 0.62, 1.0)
+      elseif bucket == "mid" then ui.accentImg.color = colour(0.32, 0.68, 0.98, 1.0)
+      elseif bucket == "warn" then ui.accentImg.color = colour(0.96, 0.74, 0.24, 1.0)
+      else ui.accentImg.color = colour(0.95, 0.30, 0.32, 1.0) end
     end
   end
 end

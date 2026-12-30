@@ -31,6 +31,17 @@ local gcReady = false
 local gcAttempts = 0
 local lastSceneId = 0
 local pendingReapplyAt = -1
+local snapWritten = false
+
+local function writeOneShotSnap(fps, ftMs, low1)
+  if not luaRoot or luaRoot == "" then return end
+  local f = io.open(luaRoot .. "/fps_lite_snap.txt", "wb")
+  if not f then return end
+  f:write(string.format("preset=%s\nbadge=%s\nhud=%s\nfps=%d\nft_ms=%.2f\nlow_1pct=%d\nsamples=%d\nlua_kb=%d\nscene=%s\ntime=%d\n",
+    tostring(activePreset), tostring(activeBadge), tostring(hudVisible),
+    fps or 0, ftMs or 0, low1 or 0, sampleCount, floor(collectgarbage("count")), tostring(lastSceneId), os.time()))
+  f:close()
+end
 
 local function clearSamples()
   sampleIdx = 0
@@ -118,6 +129,10 @@ local function onUpdate()
       nextHudAt = elapsed + 0.25
       local fps, ftMs, low1 = computeHudStats()
       hud.Update(activeBadge, fps, ftMs, low1)
+      if (not snapWritten) and sampleCount >= 180 then
+        snapWritten = true
+        pcall(writeOneShotSnap, fps, ftMs, low1)
+      end
     end
   end
 
@@ -189,6 +204,7 @@ function M.Start(root)
   gcReady = bridge.TryTuneLuaGC()
   gcAttempts = 0
   pendingReapplyAt = -1
+  snapWritten = false
   clearSamples()
 
   alive = true
