@@ -243,7 +243,7 @@ function M.Update(badge, fps, frametimeMs, low1pct)
     M.Create(true)
     if not ui.label then return end
   end
-  local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F8/F9)",
+  local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F8/F9/F10)",
     badge, fps, frametimeMs, low1pct)
   if txt ~= ui.lastText then
     ui.label.text = txt

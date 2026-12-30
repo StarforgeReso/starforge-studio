@@ -119,6 +119,11 @@ local function onUpdate()
     hudVisible = not hudVisible
     hud.SetVisible(hudVisible)
     bridge.SaveState(luaRoot, activePreset, hudVisible)
+  elseif bridge.IsKeyDown("F10") then
+    local ok, mode = bridge.ToggleExclusiveFullscreen()
+    clearSamples()
+    snapWritten = false
+    bridge.Toast(ok and ("Display -> " .. tostring(mode)) or "Display toggle unavailable")
   end
 
   local dt = UnityEngine.Time.unscaledDeltaTime

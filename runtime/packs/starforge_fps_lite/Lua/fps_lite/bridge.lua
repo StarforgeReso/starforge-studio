@@ -40,6 +40,21 @@ local function bindOnce()
       B.kcF4 = System.Enum.ToObject(tKc, 285)
       B.kcF8 = System.Enum.ToObject(tKc, 289)
       B.kcF9 = System.Enum.ToObject(tKc, 290)
+      B.kcF10 = System.Enum.ToObject(tKc, 291)
+    end
+  end)
+
+  -- Unity Screen.fullScreenMode reflection (for F10 Exclusive Fullscreen <-> Borderless toggle)
+  pcall(function()
+    local tScr = safeType("UnityEngine.Screen")
+    local tFsm = safeType("UnityEngine.FullScreenMode")
+    if tScr and tFsm then
+      B.tScr = tScr
+      B.tFsm = tFsm
+      B.pFsMode = tolua.getproperty(tScr, "fullScreenMode")
+      B.mSetRes = tolua.getmethod(tScr, "SetResolution", typeof("System.Int32"), typeof("System.Int32"), tFsm)
+      B.fsmExclusive = System.Enum.ToObject(tFsm, 0) -- ExclusiveFullScreen
+      B.fsmBorderless = System.Enum.ToObject(tFsm, 1) -- FullScreenWindow
     end
   end)
 
@@ -111,10 +126,37 @@ end
 
 function M.IsKeyDown(name)
   if not B.mGetKeyDown then return false end
-  local kc = (name == "F4" and B.kcF4) or (name == "F8" and B.kcF8) or (name == "F9" and B.kcF9)
+  local kc = (name == "F4" and B.kcF4)
+    or (name == "F8" and B.kcF8)
+    or (name == "F9" and B.kcF9)
+    or (name == "F10" and B.kcF10)
   if not kc then return false end
   local ok, v = pcall(B.mGetKeyDown.Call, B.mGetKeyDown, kc)
   return ok and v == true
+end
+
+function M.ToggleExclusiveFullscreen()
+  bindOnce()
+  local cur = "?"
+  pcall(function() cur = tostring(UnityEngine.Screen.fullScreenMode) end)
+  local wantExclusive = (cur ~= "ExclusiveFullScreen")
+  local targetEnum = wantExclusive and B.fsmExclusive or B.fsmBorderless
+  if not targetEnum then return false, cur end
+  local sw = tonumber(UnityEngine.Screen.width) or 2560
+  local sh = tonumber(UnityEngine.Screen.height) or 1440
+  local ok = false
+  if B.mSetRes then
+    ok = pcall(B.mSetRes.Call, B.mSetRes, sw, sh, targetEnum)
+  end
+  if (not ok) and B.pFsMode then
+    ok = pcall(B.pFsMode.Set, B.pFsMode, nil, targetEnum, nil)
+  end
+  if not ok then
+    ok = pcall(function() UnityEngine.Screen.fullScreenMode = targetEnum end)
+  end
+  local after = "?"
+  pcall(function() after = tostring(UnityEngine.Screen.fullScreenMode) end)
+  return ok, after
 end
 
 function M.Toast(msg)
