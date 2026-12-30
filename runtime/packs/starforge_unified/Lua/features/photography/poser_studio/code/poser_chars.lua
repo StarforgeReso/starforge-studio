@@ -106,7 +106,7 @@ function M.ReadLook(model)
   local skip = skipSet()
   local look = {attrs = {}, floats = {}, extra = {}}
   local failed = 0
-  for _, info in pairs(Attr.List) do
+  for _, info in pairs((type(Attr) == "table" and Attr.List) or {}) do
     local id = info[1]
     if id ~= nil and not skip[id] then
       local ok, v = pcall(function()
@@ -145,16 +145,19 @@ end
 
 -- Attr.List in its own order (it may have gaps)
 local function inOrder()
+  local list = type(Attr) == "table" and Attr.List or nil
+  if type(list) ~= "table" then return {} end
   local keys, out = {}, {}
-  for k in pairs(Attr.List) do keys[#keys + 1] = k end
+  for k in pairs(list) do keys[#keys + 1] = k end
   table.sort(keys)
-  for i, k in ipairs(keys) do out[i] = Attr.List[k] end
+  for i, k in ipairs(keys) do out[i] = list[k] end
   return out
 end
 
 -- the named parts (clothes, hair...) that aren't on the model as saved
 function M.Missing(model, look)
   local out = {}
+  if type(look) ~= "table" or type(look.attrs) ~= "table" or next(look.attrs) == nil then return out end
   for _, info in ipairs(inOrder()) do
     local id = info[1]
     local v = id ~= nil and look.attrs[tostring(id)]
@@ -167,33 +170,41 @@ function M.Missing(model, look)
 end
 
 function M.WriteLook(model, look)
+  if type(look) ~= "table" then return 0, nil end
+  local hasAttrs = type(look.attrs) == "table" and next(look.attrs) ~= nil
+  local hasExtra = type(look.extra) == "table" and next(look.extra) ~= nil
+  if not hasAttrs and not hasExtra then return 0, nil end
   local skip = skipSet()
   local failed, first = 0, nil
   local function try(id, f)
     local ok, err = pcall(f)
     if not ok then failed = failed + 1; first = first or (tostring(id) .. ": " .. tostring(err)) end
   end
-  for _, info in ipairs(inOrder()) do
-    local id = info[1]
-    local v
-    if id ~= nil and not skip[id] then v = look.attrs[tostring(id)] end
-    if emptyWear(id, v) then v = nil end
-    if v ~= nil then
-      if type(v) == "number" then
-        if look.floats and look.floats[tostring(id)] then v = v + 0.0 else v = toInt(v) end
-      elseif type(v) == "table" then
-        if type(v[1]) == "table" and v[1].FashionID ~= nil then wears(v)
-        elseif type(v[1]) == "number" then v = ints(v) end
+  if hasAttrs then
+    for _, info in ipairs(inOrder()) do
+      local id = info[1]
+      local v
+      if id ~= nil and not skip[id] then v = look.attrs[tostring(id)] end
+      if emptyWear(id, v) then v = nil end
+      if v ~= nil then
+        if type(v) == "number" then
+          if look.floats and look.floats[tostring(id)] then v = v + 0.0 else v = toInt(v) end
+        elseif type(v) == "table" then
+          if type(v[1]) == "table" and v[1].FashionID ~= nil then wears(v)
+          elseif type(v[1]) == "number" then v = ints(v) end
+        end
+        try(id, function() info[3](model, id, v) end)
       end
-      try(id, function() info[3](model, id, v) end)
     end
   end
-  for name, v in pairs(look.extra or {}) do
-    local id = extraId(name)
-    if id ~= nil then
-      try(name, function()
-        if type(v) == "number" then model:SetLuaIntAttr(id, toInt(v)) else model:SetLuaAttr(id, v) end
-      end)
+  if hasExtra then
+    for name, v in pairs(look.extra) do
+      local id = extraId(name)
+      if id ~= nil then
+        try(name, function()
+          if type(v) == "number" then model:SetLuaIntAttr(id, toInt(v)) else model:SetLuaAttr(id, v) end
+        end)
+      end
     end
   end
   return failed, first
