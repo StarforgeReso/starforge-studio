@@ -92,6 +92,7 @@ local function bindOnce()
   local pq = Panda and Panda.Utility and Panda.Utility.Quality or {}
   local pc = Panda and Panda.Core or {}
   B.enums = {
+    FrameRate = { tbl = pq.EFrameRate, clr = "Panda.Utility.Quality.EFrameRate" },
     ShadowGrade = { tbl = pq.EShadowGrade, clr = "Panda.Utility.Quality.EShadowGrade" },
     PostEffectGrade = { tbl = pq.EPostEffectGrade, clr = "Panda.Utility.Quality.EPostEffectGrade" },
     SceneDetailGrade = { tbl = pq.ESceneDetailGrade, clr = "Panda.Utility.Quality.ESceneDetailGrade" },
@@ -217,7 +218,7 @@ local function captureOriginalsOnce()
   local q = pandaSettings()
   if q then
     local pKeys = {
-      "SrpBatchSwitch", "UpScaleGrade", "RenderScale", "ShadowGrade", "CSMShadowDistance",
+      "FrameRate", "SrpBatchSwitch", "UpScaleGrade", "RenderScale", "ShadowGrade", "CSMShadowDistance",
       "PostEffectGrade", "SceneDetailGrade", "CharDetailGrade", "EffectDetailGrade",
       "TextureQuality", "LodBias", "CharLimit", "EnableOutline", "EnableAA", "EnableBloom",
       "EnableBloomLensflare", "EnableMotionBlur", "EnableSsr", "EnableVolumeFog",
@@ -366,7 +367,7 @@ function M.ApplyPreset(presetId)
     -- Ordered application: coarse Panda grades FIRST so they never clobber fine overrides (LodBias, RenderScale, etc.)!
     local orderedKeys = {
       "PostEffectGrade", "SceneDetailGrade", "CharDetailGrade", "EffectDetailGrade",
-      "SrpBatchSwitch", "UpScaleGrade", "RenderScale", "ShadowGrade", "CSMShadowDistance",
+      "FrameRate", "SrpBatchSwitch", "UpScaleGrade", "RenderScale", "ShadowGrade", "CSMShadowDistance",
       "TextureQuality", "LodBias", "CharLimit", "EnableOutline", "EnableAA", "EnableBloom",
       "EnableBloomLensflare", "EnableMotionBlur", "EnableSsr", "EnableVolumeFog",
       "EnableLightScattering", "ApplySharpness",
@@ -435,6 +436,57 @@ function M.ReapplyPassesOnly(presetId)
   local prof = presets.PROFILES[presetId]
   if not prof or prof.restoreOnly then return end
   applyRenderPasses(prof.disablePasses)
+  M.EnforceUncap(presetId)
+end
+
+-- Lightweight drift guard (called at 2s cadence, never per-frame): keeps game from re-enabling VSync or 120 FPS cap
+function M.EnforceUncap(presetId)
+  local prof = presets.PROFILES[presetId]
+  if not prof or prof.restoreOnly then return end
+  local target = prof.targetFps
+  local needFix = false
+  pcall(function()
+    if target ~= nil and UnityEngine and UnityEngine.Application and UnityEngine.Application.targetFrameRate ~= target then
+      needFix = true
+    end
+  end)
+  if not needFix then
+    local vs = getQsProp("vSyncCount")
+    if vs ~= nil and vs ~= 0 then needFix = true end
+  end
+  if not needFix then
+    local q = pandaSettings()
+    if q then
+      pcall(function() if q.EnableVSync == true then needFix = true end end)
+    end
+  end
+  if not needFix then return end
+  local q = pandaSettings()
+  if q then
+    local unlim = parseEnum(B.enums.FrameRate, "EUnlimit")
+    if unlim ~= nil then pcall(function() q.FrameRate = unlim end) end
+    pcall(function() q.EnableVSync = false end)
+  end
+  setQsProp("vSyncCount", 0)
+  pcall(function()
+    if target ~= nil and UnityEngine and UnityEngine.Application then
+      UnityEngine.Application.targetFrameRate = target
+    end
+  end)
+end
+
+function M.ReadCapStatus()
+  local st = { targetFps = "?", vSync = "?", pandaVSync = "?", pandaRate = "?", fsMode = "?" }
+  pcall(function() st.targetFps = tostring(UnityEngine.Application.targetFrameRate) end)
+  local vs = getQsProp("vSyncCount")
+  if vs ~= nil then st.vSync = tostring(vs) end
+  local q = pandaSettings()
+  if q then
+    pcall(function() st.pandaVSync = tostring(q.EnableVSync) end)
+    pcall(function() st.pandaRate = tostring(q.FrameRate) end)
+  end
+  pcall(function() st.fsMode = tostring(UnityEngine.Screen.fullScreenMode) end)
+  return st
 end
 
 -- Simple state persistence (called ONLY when user explicitly presses F8 / F9 — ZERO idle disk I/O!)

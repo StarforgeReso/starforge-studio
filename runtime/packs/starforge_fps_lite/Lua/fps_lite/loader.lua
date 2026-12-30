@@ -33,13 +33,15 @@ local lastSceneId = 0
 local pendingReapplyAt = -1
 local snapWritten = false
 
-local function writeOneShotSnap(fps, ftMs, low1)
+local function writeOneShotSnap(fps, ftMs, low1, peakFps)
   if not luaRoot or luaRoot == "" then return end
   local f = io.open(luaRoot .. "/fps_lite_snap.txt", "wb")
   if not f then return end
-  f:write(string.format("preset=%s\nbadge=%s\nhud=%s\nfps=%d\nft_ms=%.2f\nlow_1pct=%d\nsamples=%d\nlua_kb=%d\nscene=%s\ntime=%d\n",
+  local cap = bridge.ReadCapStatus()
+  f:write(string.format("preset=%s\nbadge=%s\nhud=%s\nfps=%d\npeak_fps=%d\nft_ms=%.2f\nlow_1pct=%d\nsamples=%d\nlua_kb=%d\nscene=%s\ntargetFps=%s\nvSyncCount=%s\npandaVSync=%s\npandaFrameRate=%s\nfsMode=%s\ntime=%d\n",
     tostring(activePreset), tostring(activeBadge), tostring(hudVisible),
-    fps or 0, ftMs or 0, low1 or 0, sampleCount, floor(collectgarbage("count")), tostring(lastSceneId), os.time()))
+    fps or 0, peakFps or 0, ftMs or 0, low1 or 0, sampleCount, floor(collectgarbage("count")), tostring(lastSceneId),
+    cap.targetFps, cap.vSync, cap.pandaVSync, cap.pandaRate, cap.fsMode, os.time()))
   f:close()
 end
 
@@ -49,11 +51,12 @@ local function clearSamples()
 end
 
 local function computeHudStats()
-  if sampleCount == 0 then return 0, 0, 0 end
-  local sum, first, second, third = 0, 0, 0, 0
+  if sampleCount == 0 then return 0, 0, 0, 0 end
+  local sum, first, second, third, minDt = 0, 0, 0, 0, 999
   for i = 1, sampleCount do
     local dt = samples[i]
     sum = sum + dt
+    if dt < minDt then minDt = dt end
     if dt >= first then
       first, second, third = dt, first, second
     elseif dt >= second then
@@ -67,7 +70,8 @@ local function computeHudStats()
   local fps = floor(sampleCount / sum + 0.5)
   local ftMs = (1000.0 * sum) / sampleCount
   local low1 = p99 > 0 and floor(1.0 / p99 + 0.5) or 0
-  return fps, ftMs, low1
+  local peak = (minDt > 0 and minDt < 999) and floor(1.0 / minDt + 0.5) or 0
+  return fps, ftMs, low1, peak
 end
 
 local function cyclePreset()
@@ -127,11 +131,11 @@ local function onUpdate()
     if sampleCount < 240 then sampleCount = sampleCount + 1 end
     if elapsed >= nextHudAt then
       nextHudAt = elapsed + 0.25
-      local fps, ftMs, low1 = computeHudStats()
+      local fps, ftMs, low1, peak = computeHudStats()
       hud.Update(activeBadge, fps, ftMs, low1)
       if (not snapWritten) and sampleCount >= 180 then
         snapWritten = true
-        pcall(writeOneShotSnap, fps, ftMs, low1)
+        pcall(writeOneShotSnap, fps, ftMs, low1, peak)
       end
     end
   end
@@ -149,6 +153,9 @@ local function onUpdate()
     bridge.ReapplyPassesOnly(activePreset)
   elseif elapsed >= nextSceneAt then
     nextSceneAt = elapsed + 2.0
+    if activePreset ~= "stock" then
+      bridge.EnforceUncap(activePreset)
+    end
     local sid = bridge.ReadSceneKey()
     if sid ~= 0 and sid ~= lastSceneId then
       lastSceneId = sid
