@@ -38,6 +38,7 @@ local function bindOnce()
     if tIn and tKc then
       B.mGetKeyDown = tolua.getmethod(tIn, "GetKeyDown", tKc)
       B.kcF4 = System.Enum.ToObject(tKc, 285)
+      B.kcF7 = System.Enum.ToObject(tKc, 288)
       B.kcF8 = System.Enum.ToObject(tKc, 289)
       B.kcF9 = System.Enum.ToObject(tKc, 290)
       B.kcF10 = System.Enum.ToObject(tKc, 291)
@@ -127,6 +128,7 @@ end
 function M.IsKeyDown(name)
   if not B.mGetKeyDown then return false end
   local kc = (name == "F4" and B.kcF4)
+    or (name == "F7" and B.kcF7)
     or (name == "F8" and B.kcF8)
     or (name == "F9" and B.kcF9)
     or (name == "F10" and B.kcF10)
@@ -272,17 +274,22 @@ local function captureOriginalsOnce()
     end
   end
   for _, k in ipairs({
-    "realtimeReflectionProbes", "shadowDistance", "shadows", "skinWeights", "pixelLightCount",
-    "enableLODCrossFade", "particleRaycastBudget", "softParticles", "softVegetation",
-    "streamingMipmapsActive", "asyncUploadTimeSlice", "anisotropicFiltering", "lodBias", "vSyncCount",
+    "realtimeReflectionProbes", "shadowDistance", "shadowCascades", "shadows", "skinWeights", "pixelLightCount",
+    "enableLODCrossFade", "billboardsFaceCameraPosition", "particleRaycastBudget", "softParticles", "softVegetation",
+    "streamingMipmapsActive", "asyncUploadTimeSlice", "anisotropicFiltering", "lodBias", "vSyncCount", "maxQueuedFrames",
   }) do
     local v = getQsProp(k)
     if v ~= nil then origStore.unity[k] = v end
   end
-  for _, k in ipairs({ "defaultSolverIterations", "reuseCollisionCallbacks" }) do
+  for _, k in ipairs({ "defaultSolverIterations", "defaultSolverVelocityIterations", "reuseCollisionCallbacks" }) do
     local v = getPhysProp(k)
     if v ~= nil then origStore.physics[k] = v end
   end
+  pcall(function()
+    local tApp = safeType("UnityEngine.Application")
+    local p = tApp and tolua.getproperty(tApp, "backgroundLoadingPriority") or nil
+    if p then origStore.app.bgLoadPriority = p:Get(nil, nil) end
+  end)
   pcall(function()
     if UnityEngine and UnityEngine.Application then
       origStore.app.targetFrameRate = UnityEngine.Application.targetFrameRate
@@ -361,9 +368,40 @@ function M.RestoreLuaGC()
   origStore.gc = nil
 end
 
+local function setBackgroundLoadLow(enableLow)
+  pcall(function()
+    local tApp = safeType("UnityEngine.Application")
+    local tPrio = safeType("UnityEngine.ThreadPriority")
+    local p = tApp and tolua.getproperty(tApp, "backgroundLoadingPriority") or nil
+    if not (p and tPrio) then return end
+    if enableLow then
+      p:Set(nil, System.Enum.ToObject(tPrio, 0), nil)
+    elseif origStore.app.bgLoadPriority ~= nil then
+      p:Set(nil, origStore.app.bgLoadPriority, nil)
+    end
+  end)
+end
+
+local function effectiveDisablePasses(baseMap, upScaleName)
+  if type(baseMap) ~= "table" then return baseMap end
+  local needDlss = (upScaleName == "EDLSS")
+  local needFsr3 = (upScaleName == "EFSR3")
+  if not needDlss and not needFsr3 then return baseMap end
+  local out = {}
+  for k, v in pairs(baseMap) do out[k] = v end
+  if needDlss then
+    out.DLSSRenderPass = nil
+    out.DLSSCameraMatrixPass = nil
+  elseif needFsr3 then
+    out.FSR3CameraMatrixPass = nil
+  end
+  return out
+end
+
 function M.RestoreAll()
   bindOnce()
   M.RestoreLuaGC()
+  setBackgroundLoadLow(false)
   applyRenderPasses(nil)
   if (B.mSetJobWorkers or B.pJobWorkers) and origStore.jobWorkers then
     pcall(function()
@@ -469,15 +507,46 @@ function M.ApplyPreset(presetId)
     end)
   end
 
-  applyRenderPasses(prof.disablePasses)
+  applyRenderPasses(effectiveDisablePasses(prof.disablePasses, prof.panda and prof.panda.UpScaleGrade))
+  setBackgroundLoadLow(prof.bgLoadLow == true)
   M.TryTuneLuaGC()
   return true, prof
+end
+
+function M.CycleUpscaler(presetId)
+  bindOnce()
+  local q = pandaSettings()
+  if not q then return false, "Quality unavailable" end
+  local cur = "ENone"
+  pcall(function() cur = tostring(q.UpScaleGrade or "ENone"):gsub("^.*%.", "") end)
+  local dlssOk = false
+  pcall(function() dlssOk = (q.IsSupportDLSS == true) end)
+  local order = presets.UPSCALER_ORDER
+  local idx = 1
+  for i = 1, #order do if order[i] == cur then idx = i; break end end
+  local nextKey = order[(idx % #order) + 1]
+  if nextKey == "EDLSS" and not dlssOk then
+    nextKey = order[((idx + 1) % #order) + 1]
+  end
+  local enumVal = parseEnum(B.enums.UpScaleGrade, nextKey)
+  if enumVal == nil then return false, "Unsupported upscaler: " .. nextKey end
+  pcall(function() q.UpScaleGrade = enumVal end)
+  local prof = presets.PROFILES[presetId]
+  if prof and not prof.restoreOnly and prof.disablePasses then
+    applyRenderPasses(effectiveDisablePasses(prof.disablePasses, nextKey))
+  end
+  return true, presets.UPSCALER_LABELS[nextKey] or nextKey
 end
 
 function M.ReapplyPassesOnly(presetId)
   local prof = presets.PROFILES[presetId]
   if not prof or prof.restoreOnly then return end
-  applyRenderPasses(prof.disablePasses)
+  local curUp = nil
+  pcall(function()
+    local q = pandaSettings()
+    if q then curUp = tostring(q.UpScaleGrade or ""):gsub("^.*%.", "") end
+  end)
+  applyRenderPasses(effectiveDisablePasses(prof.disablePasses, curUp))
   M.EnforceUncap(presetId)
 end
 

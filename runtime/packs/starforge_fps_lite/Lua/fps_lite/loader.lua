@@ -113,7 +113,12 @@ local function onUpdate()
     reloadLite()
     return
   end
-  if bridge.IsKeyDown("F8") then
+  if bridge.IsKeyDown("F7") then
+    local ok, label = bridge.CycleUpscaler(activePreset)
+    clearSamples()
+    snapWritten = false
+    bridge.Toast(ok and ("Upscaler -> " .. tostring(label)) or tostring(label))
+  elseif bridge.IsKeyDown("F8") then
     cyclePreset()
   elseif bridge.IsKeyDown("F9") then
     hudVisible = not hudVisible

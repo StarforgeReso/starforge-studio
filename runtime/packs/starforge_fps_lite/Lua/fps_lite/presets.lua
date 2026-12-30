@@ -93,6 +93,15 @@ M.ALWAYS_KEEP_PASSES = {
 }
 
 M.ORDER = { "raid", "max_fps", "medium", "high_dlss", "stock" }
+M.UPSCALER_ORDER = { "ENone", "ESGSR", "EEASU", "EDLSS", "EFSR3", "EXESS" }
+M.UPSCALER_LABELS = {
+  ENone = "Off (Zero Lag)",
+  ESGSR = "SGSR Spatial",
+  EEASU = "FSR1 Spatial",
+  EDLSS = "DLSS 4",
+  EFSR3 = "FSR 3",
+  EXESS = "XeSS",
+}
 
 M.PROFILES = {
   stock = {
@@ -109,21 +118,26 @@ M.PROFILES = {
     jobWorkers = 11,
     aniso = "Disable",
     disablePasses = M.HEAVY_STRIP_PASSES,
+    bgLoadLow = true,
     physics = {
       defaultSolverIterations = 2,
+      defaultSolverVelocityIterations = 1,
       reuseCollisionCallbacks = true,
     },
     unity = {
       realtimeReflectionProbes = false,
       shadowDistance = 0.0,
+      shadowCascades = 0,
       shadows = "Disable",
       skinWeights = "TwoBones",
       pixelLightCount = 0,
       enableLODCrossFade = false,
+      billboardsFaceCameraPosition = false,
       particleRaycastBudget = 0,
       softParticles = false,
       softVegetation = false,
       asyncUploadTimeSlice = 2,
+      maxQueuedFrames = 1,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -158,21 +172,26 @@ M.PROFILES = {
     jobWorkers = 11,
     aniso = "Disable",
     disablePasses = M.HEAVY_STRIP_PASSES,
+    bgLoadLow = true,
     physics = {
       defaultSolverIterations = 2,
+      defaultSolverVelocityIterations = 1,
       reuseCollisionCallbacks = true,
     },
     unity = {
       realtimeReflectionProbes = false,
       shadowDistance = 0.0,
+      shadowCascades = 0,
       shadows = "Disable",
       skinWeights = "TwoBones",
       pixelLightCount = 0,
       enableLODCrossFade = false,
+      billboardsFaceCameraPosition = false,
       particleRaycastBudget = 0,
       softParticles = false,
       softVegetation = false,
       asyncUploadTimeSlice = 2,
+      maxQueuedFrames = 1,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -207,6 +226,7 @@ M.PROFILES = {
     jobWorkers = 11,
     aniso = "Enable",
     disablePasses = M.MEDIUM_STRIP_PASSES,
+    bgLoadLow = true,
     physics = {
       defaultSolverIterations = 4,
     },
@@ -219,6 +239,7 @@ M.PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 64,
       softParticles = true,
+      maxQueuedFrames = 1,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -265,6 +286,7 @@ M.PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 256,
       softParticles = true,
+      maxQueuedFrames = 1,
     },
     panda = {
       FrameRate = "EUnlimit",

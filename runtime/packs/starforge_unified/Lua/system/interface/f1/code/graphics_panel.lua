@@ -5,10 +5,25 @@ local M = {}
 
 local PRESETS = {
   { id = "custom", label = "Stock",  tag = "Game Defaults",     desc = "Leaves your in-game graphics, render passes, VSync & FPS cap untouched." },
-  { id = "low",    label = "Low",    tag = "200+ Max FPS",      desc = "Strips 43 heavy post/volumetric passes, 75% scale, 300 FPS uncap." },
-  { id = "medium", label = "Medium", tag = "Balanced · 100%",   desc = "Native 100% scale with crisp lighting and heavy volumetric fog off." },
-  { id = "high",   label = "High",   tag = "DLSS 4 · 75%",      desc = "High fidelity with DLSS upscaling; motion blur & DoF disabled." },
+  { id = "low",    label = "Low",    tag = "Max FPS · Uncapped",desc = "Strips 43 heavy passes, DX11 queue=1, 75% scale, true EUnlimit uncap." },
+  { id = "medium", label = "Medium", tag = "Balanced · 100%",   desc = "Native 100% scale, DX11 queue=1, heavy volumetric fog off, uncapped." },
+  { id = "high",   label = "High",   tag = "DLSS 4 · 75%",      desc = "High fidelity with DLSS 4 (RTX Preset K), motion blur & DoF off." },
   { id = "max",    label = "Max",    tag = "Photo Mode",        desc = "Maximum scene detail and shadows for screenshots & recording." },
+}
+
+local UPSCALERS = {
+  { id = "ENone", label = "Off (Fastest)" },
+  { id = "ESGSR", label = "SGSR Spatial" },
+  { id = "EEASU", label = "FSR1 Spatial" },
+  { id = "EDLSS", label = "DLSS 4" },
+  { id = "EFSR3", label = "FSR 3" },
+  { id = "EXESS", label = "XeSS" },
+}
+
+local SCALES = {
+  { id = "E50Percent",  label = "50%" },
+  { id = "E75Percent",  label = "75%" },
+  { id = "E100Percent", label = "100%" },
 }
 
 local POSITIONS = {
@@ -94,22 +109,22 @@ function M.Render(ctx)
   end
 
   -- Opt-In Graphics Presets Section
-  local secY = telY + 74
-  text(root, x, secY, w, 18, "OPT-IN GRAPHICS PRESETS (CLICK ANY PRESET TO APPLY · STOCK REVERTS ALL)", 11, muted, ctx.left)
+  local secY = telY + 68
+  text(root, x, secY, w, 16, "OPT-IN GRAPHICS PRESETS (CLICK ANY PRESET TO APPLY · STOCK REVERTS ALL)", 11, muted, ctx.left)
 
-  local cardY = secY + 24
-  local rowH = 50
+  local cardY = secY + 20
+  local rowH = 42
   for _, p in ipairs(PRESETS) do
     local isSelected = (tierId == p.id)
     box(root, x, cardY, w, rowH, ink("border"))
     box(root, x + 1, cardY + 1, w - 2, rowH - 2, isSelected and ink("accent", 0.12) or ink("card"))
     if isSelected then box(root, x + 1, cardY + 1, 3, rowH - 2, accent) end
 
-    text(root, x + 16, cardY + 5, 190, 20, p.label .. "  ·  " .. p.tag, 14, isSelected and accent or fg, ctx.left)
-    text(root, x + 16, cardY + 26, w - 150, 18, p.desc, 12, muted, ctx.left)
+    text(root, x + 14, cardY + 3, 210, 18, p.label .. "  ·  " .. p.tag, 13, isSelected and accent or fg, ctx.left)
+    text(root, x + 14, cardY + 22, w - 140, 16, p.desc, 11, muted, ctx.left)
 
     local pid, plbl = p.id, p.label
-    button(root, x + w - 118, cardY + 9, 104, 32, isSelected and "Active" or (pid == "custom" and "Restore" or "Apply"), function()
+    button(root, x + w - 112, cardY + 7, 100, 28, isSelected and "Active" or (pid == "custom" and "Restore" or "Apply"), function()
       if not ov then ctx.show("FPS overlay module unavailable"); return end
       if pid == "custom" then
         local ok, why = ov.DisablePresets()
@@ -120,60 +135,107 @@ function M.Render(ctx)
       end
       ctx.render()
     end, {
-      size = 13,
+      size = 12,
       selected = isSelected,
       background = isSelected and nil or ink("border"),
     })
-    cardY = cardY + rowH + 6
+    cardY = cardY + rowH + 5
   end
 
+  -- Upscaler, Render Scale & Display Mode (Zero-DLL Native Controls)
+  local disp = (ov and type(ov.GetDisplaySummary) == "function" and ov.GetDisplaySummary())
+    or { upScale = "ENone", renderScale = "E100Percent", fsMode = "FullScreenWindow" }
+  local upY = cardY + 8
+  text(root, x, upY, w, 16, "UPSCALER & LOW-LATENCY DISPLAY (OFF/SGSR = ZERO TEMPORAL LAG · DLSS 4 USES RTX DRIVER OVERRIDE)", 11, muted, ctx.left)
+
+  local upRowY = upY + 20
+  local upStep = math.floor((w + 6) / #UPSCALERS)
+  for i, u in ipairs(UPSCALERS) do
+    local uid, ulbl = u.id, u.label
+    local uw = (i == #UPSCALERS) and (w - upStep * (#UPSCALERS - 1)) or (upStep - 6)
+    button(root, x + (i - 1) * upStep, upRowY, uw, 28, ulbl, function()
+      if ov and ov.SetUpscaler then
+        local ok, msg = ov.SetUpscaler(uid)
+        ctx.show(ok and ("Upscaler -> " .. ulbl) or tostring(msg))
+        ctx.render()
+      end
+    end, { size = 11, selected = (disp.upScale == uid) })
+  end
+
+  local scRowY = upRowY + 34
+  local scW = 74
+  for i, sc in ipairs(SCALES) do
+    local sid, slbl = sc.id, sc.label
+    button(root, x + (i - 1) * (scW + 6), scRowY, scW, 28, "Scale " .. slbl, function()
+      if ov and ov.SetRenderScale then
+        local ok, msg = ov.SetRenderScale(sid)
+        ctx.show(ok and ("Render Scale -> " .. slbl) or tostring(msg))
+        ctx.render()
+      end
+    end, { size = 11, selected = (disp.renderScale == sid) })
+  end
+  local fseX = x + (#SCALES * (scW + 6)) + 8
+  local fseW = w - (fseX - x)
+  local isFse = (disp.fsMode == "ExclusiveFullScreen")
+  button(root, fseX, scRowY, fseW, 28, isFse and "Display: Exclusive Fullscreen (Zero DWM Lag)" or "Display: Borderless -> Switch to Exclusive Fullscreen", function()
+    if ov and ov.ToggleFullscreen then
+      local ok, after = ov.ToggleFullscreen()
+      ctx.show(ok and ("Display -> " .. tostring(after)) or "Display toggle unavailable")
+      ctx.render()
+    end
+  end, {
+    size = 11,
+    background = isFse and ink("active", 0.16) or ink("card"),
+    textColor = isFse and activeCol or fg,
+  })
+
   -- Overlay Position & Display Options
-  local hudY = cardY + 10
-  text(root, x, hudY, w, 18, "FPS OVERLAY DISPLAY", 11, muted, ctx.left)
-  local posY = hudY + 24
+  local hudY = scRowY + 36
+  text(root, x, hudY, w, 16, "FPS OVERLAY DISPLAY", 11, muted, ctx.left)
+  local posY = hudY + 20
   local posStep = math.floor((w + 8) / 4)
   for i, pos in ipairs(POSITIONS) do
     local pid = pos.id
     local pw = (i == 4) and (w - posStep * 3) or (posStep - 8)
-    button(root, x + (i - 1) * posStep, posY, pw, 30, pos.label, function()
+    button(root, x + (i - 1) * posStep, posY, pw, 26, pos.label, function()
       if ov and ov.SetConfig then
         ov.SetConfig({ position = pid })
         ctx.show("FPS Pill -> " .. pos.label)
         ctx.render()
       end
-    end, { size = 12, selected = (cfg.position == pid) })
+    end, { size = 11, selected = (cfg.position == pid) })
   end
 
-  local optY = posY + 38
+  local optY = posY + 32
   local half = math.floor((w - 8) / 2)
-  button(root, x, optY, half, 30, cfg.show_frametime ~= false and "Frametime (ms)   On" or "Frametime (ms)   Off", function()
+  button(root, x, optY, half, 26, cfg.show_frametime ~= false and "Frametime (ms)   On" or "Frametime (ms)   Off", function()
     if ov and ov.SetConfig then
       ov.SetConfig({ show_frametime = not (cfg.show_frametime ~= false) })
       ctx.render()
     end
-  end, { size = 12, background = ink("card"), textColor = cfg.show_frametime ~= false and activeCol or muted })
+  end, { size = 11, background = ink("card"), textColor = cfg.show_frametime ~= false and activeCol or muted })
 
-  button(root, x + half + 8, optY, w - half - 8, 30, cfg.show_1pct_low ~= false and "1% Low FPS   On" or "1% Low FPS   Off", function()
+  button(root, x + half + 8, optY, w - half - 8, 26, cfg.show_1pct_low ~= false and "1% Low FPS   On" or "1% Low FPS   Off", function()
     if ov and ov.SetConfig then
       ov.SetConfig({ show_1pct_low = not (cfg.show_1pct_low ~= false) })
       ctx.render()
     end
-  end, { size = 12, background = ink("card"), textColor = cfg.show_1pct_low ~= false and activeCol or muted })
+  end, { size = 11, background = ink("card"), textColor = cfg.show_1pct_low ~= false and activeCol or muted })
 
   -- Runtime Recovery Row
-  local recY = optY + 42
-  if recY + 36 <= ctx.contentBottom then
+  local recY = optY + 34
+  if recY + 30 <= ctx.contentBottom then
     local third = math.floor((w - 16) / 3)
-    button(root, x, recY, third, 32, "Purge Memory Now", function()
+    button(root, x, recY, third, 28, "Purge Memory Now", function()
       local msg = runPerfGuardAction("perf_guard.purge", function()
         collectgarbage("collect")
         return "Lua memory collected"
       end)
       ctx.show(tostring(msg))
       ctx.render()
-    end, { size = 12 })
+    end, { size = 11 })
 
-    button(root, x + third + 8, recY, third, 32, "Fix Clock / TimeScale", function()
+    button(root, x + third + 8, recY, third, 28, "Fix Clock / TimeScale", function()
       local msg = runPerfGuardAction("perf_guard.fix_clock", function()
         if UnityEngine and UnityEngine.Time then
           UnityEngine.Time.maximumDeltaTime = 0.05
@@ -183,15 +245,15 @@ function M.Render(ctx)
       end)
       ctx.show(tostring(msg))
       ctx.render()
-    end, { size = 12 })
+    end, { size = 11 })
 
-    button(root, x + (third + 8) * 2, recY, w - (third + 8) * 2, 32, "Fix Stuck Keys (Q / F)", function()
+    button(root, x + (third + 8) * 2, recY, w - (third + 8) * 2, 28, "Fix Stuck Keys (Q / F)", function()
       local msg = runPerfGuardAction("perf_guard.fix_input", function()
         return "Enable Perf Guard plugin for 12-source key recovery"
       end)
       ctx.show(tostring(msg))
       ctx.render()
-    end, { size = 12 })
+    end, { size = 11 })
   end
 end
 

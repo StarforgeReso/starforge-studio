@@ -17,7 +17,7 @@ local DEFAULT_CFG = {
   show_1pct_low = true,
   opacity = 0.86,
   native_uncap = false,           -- Opt-in only: leave user's VSync / FPS cap untouched until enabled
-  target_fps = 300,               -- Used when native_uncap=true or a tier preset is opted into (-1 removes limit)
+  target_fps = -1,                -- Used when native_uncap=true or a tier preset is opted into (-1 removes limit)
   adaptive_presets = false,       -- Opt-in only: NEVER override user's stock in-game graphics settings by default
   default_tier = "low",           -- Default tier once adaptive_presets is opted into (low | medium | high | max)
   enforce_optimal_runtime = false,-- Legacy flag (handled per-tier by adaptive_presets)
@@ -25,7 +25,7 @@ local DEFAULT_CFG = {
   poll_config_disk = false,       -- Config updates run in-memory via SetConfig/ApplyTier/F4 (0 steady-state disk polls)
   tune_job_workers = true,        -- Cap Unity JobWorkerCount (23 -> 11) on >12-thread dual-CCD CPUs in Low tier
 }
-local BUILD = "pacing5-zerostutter"
+local BUILD = "pacing6-lowlatency"
 local readCurrentQualitySnapshot, startBeatProfile, startUnityProfile, runBurstDiag
 local applyTierProfile, restoreAll
 
@@ -127,31 +127,37 @@ local TIER_PROFILES = {
   low = {
     id = "low",
     badge = "LOW",
-    tuning = "Max FPS / Zero-Stutter",
+    tuning = "Max FPS / Low-Latency",
     label = "Low",
     gradeEnum = "ELow",
-    targetFps = 300,
+    targetFps = -1,
     aniso = "Disable",
     jobWorkers = 11, -- Optimal physical-core worker cap for >12-thread dual-CCD CPUs (Ryzen 9 5900X)
     disablePasses = HEAVY_FPS_STRIP_PASSES,
+    bgLoadLow = true,
     physics = {
       defaultSolverIterations = 2,
+      defaultSolverVelocityIterations = 1,
       reuseCollisionCallbacks = true,
     },
     unityQuality = {
       realtimeReflectionProbes = false,
       shadowDistance = 0.0,
+      shadowCascades = 0,
       shadows = "Disable",
       skinWeights = "TwoBones",
       pixelLightCount = 0,
       enableLODCrossFade = false,
+      billboardsFaceCameraPosition = false,
       particleRaycastBudget = 0,
       softParticles = false,
       softVegetation = false,
       streamingMipmapsActive = false,
       asyncUploadTimeSlice = 2,
+      maxQueuedFrames = 1,
     },
     quality = {
+      FrameRate = "EUnlimit",
       SrpBatchSwitch = true,
       UpScaleGrade = "ENone",
       RenderScale = "E75Percent",
@@ -180,9 +186,10 @@ local TIER_PROFILES = {
     badge = "MED",
     label = "Medium",
     gradeEnum = "EMiddle",
-    targetFps = 230,
+    targetFps = -1,
     aniso = "Enable",
     disablePasses = MEDIUM_STOCK_DISABLE_PASSES,
+    bgLoadLow = true,
     physics = {
       defaultSolverIterations = 4,
     },
@@ -195,8 +202,10 @@ local TIER_PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 64,
       softParticles = true,
+      maxQueuedFrames = 1,
     },
     quality = {
+      FrameRate = "EUnlimit",
       SrpBatchSwitch = true,
       UpScaleGrade = "ENone",
       RenderScale = "E100Percent",
@@ -221,7 +230,7 @@ local TIER_PROFILES = {
     badge = "HIGH",
     label = "High",
     gradeEnum = "EHigh",
-    targetFps = 230,
+    targetFps = -1,
     aniso = "ForceEnable",
     disablePasses = HIGH_DLSS_DISABLE_PASSES,
     physics = {
@@ -236,8 +245,10 @@ local TIER_PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 256,
       softParticles = true,
+      maxQueuedFrames = 1,
     },
     quality = {
+      FrameRate = "EUnlimit",
       SrpBatchSwitch = true,
       UpScaleGrade = "EDLSS",
       RenderScale = "E75Percent",
@@ -262,7 +273,7 @@ local TIER_PROFILES = {
     badge = "MAX",
     label = "Max",
     gradeEnum = "EVeryHigh",
-    targetFps = 230,
+    targetFps = -1,
     aniso = "ForceEnable",
     disablePasses = MAX_PHOTO_DISABLE_PASSES,
     physics = {
@@ -279,6 +290,7 @@ local TIER_PROFILES = {
       softParticles = true,
     },
     quality = {
+      FrameRate = "EUnlimit",
       SrpBatchSwitch = true,
       UpScaleGrade = "EDLSS",
       RenderScale = "E100Percent",
@@ -749,20 +761,55 @@ end
 local pandaKeys = {
   -- Apply coarse Panda grades FIRST so they never clobber fine overrides (LodBias, ShadowGrade, RenderScale, etc.)!
   "PostEffectGrade", "SceneDetailGrade", "CharDetailGrade", "EffectDetailGrade",
-  "SrpBatchSwitch", "ShadowGrade", "CSMShadowDistance", "LodBias", "TextureQuality",
+  "FrameRate", "SrpBatchSwitch", "ShadowGrade", "CSMShadowDistance", "LodBias", "TextureQuality",
   "CharLimit", "EnableAA", "UpScaleGrade", "RenderScale", "EnableOutline", "EnableBloom",
   "EnableBloomLensflare", "EnableMotionBlur", "EnableSsr", "EnableVolumeFog",
   "EnableLightScattering", "ApplySharpness", "EnableVSync",
 }
 local unityKeys = {
-  "shadows", "shadowDistance", "realtimeReflectionProbes",
+  "shadows", "shadowDistance", "shadowCascades", "realtimeReflectionProbes",
   "lodBias", "anisotropicFiltering", "skinWeights", "vSyncCount",
-  "pixelLightCount", "enableLODCrossFade", "particleRaycastBudget",
-  "softParticles", "softVegetation", "streamingMipmapsActive", "asyncUploadTimeSlice",
+  "pixelLightCount", "enableLODCrossFade", "billboardsFaceCameraPosition",
+  "particleRaycastBudget", "softParticles", "softVegetation",
+  "streamingMipmapsActive", "asyncUploadTimeSlice", "maxQueuedFrames",
 }
 local physicsKeys = {
-  "defaultSolverIterations", "reuseCollisionCallbacks",
+  "defaultSolverIterations", "defaultSolverVelocityIterations", "reuseCollisionCallbacks",
 }
+
+local function setBackgroundLoadLow(owner, enableLow)
+  pcall(function()
+    local tApp = typeof("UnityEngine.Application")
+    local tPrio = typeof("UnityEngine.ThreadPriority")
+    local p = tApp and tolua.getproperty(tApp, "backgroundLoadingPriority") or nil
+    if not (p and tPrio) then return end
+    if enableLow then
+      if owner.origBgLoadPriority == nil then
+        owner.origBgLoadPriority = p:Get(nil, nil)
+      end
+      p:Set(nil, System.Enum.ToObject(tPrio, 0), nil) -- ThreadPriority.Low
+    elseif owner.origBgLoadPriority ~= nil then
+      p:Set(nil, owner.origBgLoadPriority, nil)
+      owner.origBgLoadPriority = nil
+    end
+  end)
+end
+
+local function effectiveDisablePasses(baseMap, upScaleName)
+  if type(baseMap) ~= "table" then return baseMap end
+  local needDlss = (upScaleName == "EDLSS")
+  local needFsr3 = (upScaleName == "EFSR3")
+  if not needDlss and not needFsr3 then return baseMap end
+  local out = {}
+  for k, v in pairs(baseMap) do out[k] = v end
+  if needDlss then
+    out.DLSSRenderPass = nil
+    out.DLSSCameraMatrixPass = nil
+  elseif needFsr3 then
+    out.FSR3CameraMatrixPass = nil
+  end
+  return out
+end
 
 local cachedPhys = nil
 local function getPhysReflect()
@@ -1143,6 +1190,8 @@ restoreAll = function(owner)
     end
   end
   if #failures>0 then return false,table.concat(failures,", ") end
+  setBackgroundLoadLow(owner, false)
+  owner.upscalerOverride, owner.scaleOverride = nil, nil
   owner.settings,owner.originalGrade,owner.target = nil,nil,nil
   return true
 end
@@ -1150,12 +1199,13 @@ end
 local function targetFor(owner, prof)
   if not owner.cfg.native_uncap then return nil end
   local n = prof and prof.id ~= "low" and prof.targetFps or tonumber(owner.cfg.target_fps)
-  return n == -1 and n or math.max(30, math.min(1000, math.floor(n or 300)))
+  return n == -1 and n or math.max(30, math.min(1000, math.floor(n or -1)))
 end
 
 local function setTarget(owner, wanted, prof)
   owner.target = targetFor(owner, prof)
   if owner.target then
+    wanted.FrameRate = "EUnlimit"
     wanted.EnableVSync = false
     wanted["UQ.vSyncCount"] = 0
     wanted.targetFrameRate = owner.target
@@ -1188,6 +1238,8 @@ applyTierProfile = function(tierId, fromNativeSwitch)
   end
   wanted["UQ.anisotropicFiltering"] = prof.aniso
   wanted["UQ.lodBias"] = prof.quality.LodBias
+  if owner.upscalerOverride then wanted.UpScaleGrade = owner.upscalerOverride end
+  if owner.scaleOverride then wanted.RenderScale = owner.scaleOverride end
   if wanted.UpScaleGrade=="EDLSS" and owner.engine.dlss_supported~=true then
     wanted.UpScaleGrade="ENone"
     report.upscale_fallback="DLSS support unconfirmed"
@@ -1198,7 +1250,8 @@ applyTierProfile = function(tierId, fromNativeSwitch)
     local q = qualitySettings()
     if q and type(q.applyLodBias) == "function" then q.applyLodBias() end
   end)
-  report.passes = applyRenderPassesForTier(owner, prof.disablePasses)
+  report.passes = applyRenderPassesForTier(owner, effectiveDisablePasses(prof.disablePasses, wanted.UpScaleGrade))
+  setBackgroundLoadLow(owner, prof.bgLoadLow == true)
   local jw = applyJobWorkers(owner, prof.jobWorkers)
   if jw ~= nil then report.job_workers = jw end
   local ok,why=pcall(tuneLua,owner)
@@ -2323,6 +2376,79 @@ function M.DisablePresets()
   return true, "Restored stock in-game graphics (presets OFF)"
 end
 function M.GetTierProfiles() return TIER_PROFILES end
+
+function M.GetDisplaySummary()
+  local out = { upScale = "ENone", renderScale = "E100Percent", fsMode = "FullScreenWindow", dlss = false }
+  pcall(function()
+    local q = qualitySettings()
+    if q then
+      out.upScale = tostring(q.UpScaleGrade or "ENone"):gsub("^.*%.", "")
+      out.renderScale = tostring(q.RenderScale or "E100Percent"):gsub("^.*%.", "")
+      out.dlss = (q.IsSupportDLSS == true)
+    end
+  end)
+  pcall(function()
+    out.fsMode = tostring(UnityEngine.Screen.fullScreenMode or "FullScreenWindow"):gsub("^.*%.", "")
+  end)
+  return out
+end
+
+function M.SetUpscaler(mode)
+  local owner = rawget(_G, KEY)
+  if not owner or not owner.active then return false, "overlay unavailable" end
+  local allowed = { ENone = true, ESGSR = true, EEASU = true, EDLSS = true, EFSR3 = true, EXESS = true }
+  local key = tostring(mode or "ENone")
+  if not allowed[key] then return false, "unknown upscaler: " .. key end
+  if key == "EDLSS" and owner.engine and owner.engine.dlss_supported ~= true then
+    return false, "DLSS not supported on this GPU"
+  end
+  owner.upscalerOverride = key
+  local report = { applied = {}, errors = {} }
+  applySettings(owner, { UpScaleGrade = key }, report)
+  local prof = TIER_PROFILES[owner.activeTier]
+  if prof and prof.disablePasses then
+    applyRenderPassesForTier(owner, effectiveDisablePasses(prof.disablePasses, key))
+  end
+  owner.cachedQualitySnap = readCurrentQualitySnapshot()
+  clearSamples(owner)
+  return true, key
+end
+
+function M.SetRenderScale(scaleEnum)
+  local owner = rawget(_G, KEY)
+  if not owner or not owner.active then return false, "overlay unavailable" end
+  local allowed = { E50Percent = true, E75Percent = true, E100Percent = true }
+  local key = tostring(scaleEnum or "E100Percent")
+  if not allowed[key] then return false, "unknown scale: " .. key end
+  owner.scaleOverride = key
+  local report = { applied = {}, errors = {} }
+  applySettings(owner, { RenderScale = key }, report)
+  owner.cachedQualitySnap = readCurrentQualitySnapshot()
+  clearSamples(owner)
+  return true, key
+end
+
+function M.ToggleFullscreen()
+  local cur = "FullScreenWindow"
+  pcall(function() cur = tostring(UnityEngine.Screen.fullScreenMode):gsub("^.*%.", "") end)
+  local wantExclusive = (cur ~= "ExclusiveFullScreen")
+  local ok = pcall(function()
+    local tScr = typeof("UnityEngine.Screen")
+    local tFsm = typeof("UnityEngine.FullScreenMode")
+    local target = System.Enum.ToObject(tFsm, wantExclusive and 0 or 1)
+    local mSetRes = tolua.getmethod(tScr, "SetResolution", typeof("System.Int32"), typeof("System.Int32"), tFsm)
+    local sw = tonumber(UnityEngine.Screen.width) or 2560
+    local sh = tonumber(UnityEngine.Screen.height) or 1440
+    if mSetRes then
+      mSetRes:Call(sw, sh, target)
+    else
+      UnityEngine.Screen.fullScreenMode = target
+    end
+  end)
+  local after = cur
+  pcall(function() after = tostring(UnityEngine.Screen.fullScreenMode):gsub("^.*%.", "") end)
+  return ok, after
+end
 
 function M.Init()
   assert(M.Destroy())
