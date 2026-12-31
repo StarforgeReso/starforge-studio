@@ -1201,10 +1201,101 @@ local PROF = {
   beatSumLub = 0,
   beatCurUb = 0,
   beatCurLub = 0,
+  -- Auto-restoring 10s Diagnostic X-Ray arm (F12: isolates native C++ bottleneck!)
+  xrayArm = nil,
+  xrayRestoreFn = nil,
   -- Final report
   lastReport = nil,
   lastSummary = "Idle (click Run 10s Profile or press F11 in combat)",
 }
+
+M.XRAY_ORDER = { "no_lights_copy", "no_zeffect", "no_ui_hud", "no_wwise_audio" }
+M.XRAY_LABELS = {
+  no_lights_copy = "XRAY 1/4: No MultiLight + CopyColor (10s auto-restore)",
+  no_zeffect     = "XRAY 2/4: No Own VFX / ZEffectManager OFF (10s auto-restore)",
+  no_ui_hud      = "XRAY 3/4: No DrawUI + HudRenderPass (10s auto-restore)",
+  no_wwise_audio = "XRAY 4/4: Wwise Audio Suspended (10s auto-restore)",
+}
+
+local function restoreXray()
+  local fn = PROF.xrayRestoreFn
+  PROF.xrayRestoreFn = nil
+  if type(fn) == "function" then pcall(fn) end
+end
+
+local function applyXrayArm(armId)
+  restoreXray()
+  if not armId then return nil end
+
+  local function togglePassesTemp(nameSet)
+    local saved = {}
+    if bindOutlinePasses() and R.mFindAll then
+      pcall(function()
+        local objs = R.mFindAll:Call(R.tPass)
+        if not objs then return end
+        for i = 0, objs.Length - 1 do
+          local p = objs[i]
+          local nm = p and tostring(p.name or "") or ""
+          if nameSet[nm] then
+            local origV = true
+            if R.lfPassActive then
+              local okG, v = pcall(R.lfPassActive.Get, R.lfPassActive, p)
+              if okG and v ~= nil then origV = (v == true) end
+              pcall(R.lfPassActive.Set, R.lfPassActive, p, false)
+            elseif R.mPassSetActive then
+              pcall(R.mPassSetActive.Call, R.mPassSetActive, p, false)
+            end
+            saved[#saved + 1] = { pass = p, orig = origV }
+          end
+        end
+      end)
+    end
+    return function()
+      for _, rec in ipairs(saved) do
+        if R.lfPassActive then pcall(R.lfPassActive.Set, R.lfPassActive, rec.pass, rec.orig)
+        elseif R.mPassSetActive then pcall(R.mPassSetActive.Call, R.mPassSetActive, rec.pass, rec.orig) end
+      end
+    end
+  end
+
+  if armId == "no_lights_copy" then
+    return togglePassesTemp({
+      MultiLight = true,
+      CopyColorAfterTransparentPass = true,
+      CopyColorAfterTransparentPassScene = true,
+    })
+  elseif armId == "no_ui_hud" then
+    return togglePassesTemp({
+      DrawUI = true,
+      HudRenderPass = true,
+      DrawUISceneView = true,
+      GenUIMask = true,
+    })
+  elseif armId == "no_zeffect" then
+    local mgr = resolveDI("Panda.ZEffect.ZEffectManager")
+    local t = safeType("Panda.ZEffect.ZEffectManager")
+    local mSet = t and optionalMethod(t, "set_IsEnabled", safeType("System.Boolean")) or nil
+    local mGet = t and optionalMethod(t, "get_IsEnabled") or nil
+    local origEn = true
+    if mgr and mGet then
+      local okG, v = pcall(mGet.Call, mGet, mgr)
+      if okG and v ~= nil then origEn = (v == true) end
+    end
+    if mgr and mSet then pcall(mSet.Call, mSet, mgr, false) end
+    return function()
+      if mgr and mSet then pcall(mSet.Call, mSet, mgr, origEn) end
+    end
+  elseif armId == "no_wwise_audio" then
+    local tAk = safeType("AkSoundEngine")
+    local mSusp = tAk and optionalMethod(tAk, "Suspend", safeType("System.Boolean")) or nil
+    local mWake = tAk and optionalMethod(tAk, "WakeupFromSuspend") or nil
+    if mSusp then pcall(mSusp.Call, mSusp, false) end
+    return function()
+      if mWake then pcall(mWake.Call, mWake) end
+    end
+  end
+  return nil
+end
 
 local function unwrapBeats()
   if type(PROF.beatWrapped) ~= "table" then return end
@@ -1792,6 +1883,7 @@ local function finishProfile()
   PROF.active = false
   PROF.draining = false
   unwrapBeats()
+  restoreXray()
 
   for _, r in ipairs(PROF.recorders) do
     if r.mDispose then pcall(r.mDispose.Call, r.mDispose, r.rec) end
@@ -1943,6 +2035,7 @@ local function finishProfile()
 
   local report = {
     captured_at = os.date("%Y-%m-%d %H:%M:%S"),
+    xray_arm = PROF.xrayArm or "none",
     elapsed_s = tonumber(string.format("%.2f", PROF.elapsed)),
     frames = n,
     avg_fps = tonumber(string.format("%.1f", 1000.0 / math.max(0.01, meanMs))),
@@ -2032,10 +2125,12 @@ local function finishProfile()
   elseif skillDiff and (skillDiff.total_damage or 0) > 0 then
     topSkillStr = string.format(" | DPS %d", skillDiff.dps or 0)
   end
+  local armPrefix = PROF.xrayArm and ("[" .. PROF.xrayArm .. "] ") or ""
   PROF.lastSummary = string.format(
-    "%.0f FPS (%.1f ms · 1%% %.0f)%s",
-    report.avg_fps, report.mean_ms, report.low_1pct_fps, topSkillStr
+    "%s%.0f FPS (%.1f ms · 1%% %.0f)%s",
+    armPrefix, report.avg_fps, report.mean_ms, report.low_1pct_fps, topSkillStr
   )
+  PROF.xrayArm = nil
 
   if PROF.outPath and PROF.outPath ~= "" then
     pcall(function()
@@ -2056,7 +2151,7 @@ local function finishProfile()
   return report
 end
 
-function M.StartCombatProfile(durationSec, outPath, onDone)
+function M.StartCombatProfile(durationSec, outPath, onDone, xrayArm)
   if PROF.active or PROF.draining then
     return false, "Combat profiler already running (" .. string.format("%.1fs", math.max(0, PROF.duration - PROF.elapsed)) .. " left)"
   end
@@ -2066,6 +2161,8 @@ function M.StartCombatProfile(durationSec, outPath, onDone)
   PROF.nextSampleAt = 0
   PROF.outPath = outPath
   PROF.onDone = onDone
+  PROF.xrayArm = xrayArm or nil
+  PROF.xrayRestoreFn = xrayArm and applyXrayArm(xrayArm) or nil
   PROF.fxSum, PROF.fxPeak, PROF.fxSamples = 0, 0, 0
   PROF.twActiveSum, PROF.twPlaySum, PROF.twPeak, PROF.twSamples = 0, 0, 0, 0
   PROF.luaStartKb = math.floor(collectgarbage("count"))
@@ -2081,7 +2178,8 @@ function M.StartCombatProfile(durationSec, outPath, onDone)
   PROF.active = true
   PROF.draining = false
   PROF.drainLeft = 0
-  PROF.lastSummary = string.format("Capturing %.0fs combat sample... Fight normally!", PROF.duration)
+  PROF.lastSummary = xrayArm and (M.XRAY_LABELS[xrayArm] or ("X-Ray " .. tostring(xrayArm)))
+    or string.format("Capturing %.0fs combat sample... Fight normally!", PROF.duration)
   return true, PROF.lastSummary
 end
 
@@ -2190,6 +2288,7 @@ function M.Destroy()
   if PROF.active or PROF.draining then
     pcall(finishProfile)
   end
+  restoreXray()
   pcall(M.RestoreAll)
   if R.ecsCtx and ecsAlive(R.ecsCtx) then
     pcall(R.ecsCtx.mDisposeQ.Call, R.ecsCtx.mDisposeQ, R.ecsCtx.query)

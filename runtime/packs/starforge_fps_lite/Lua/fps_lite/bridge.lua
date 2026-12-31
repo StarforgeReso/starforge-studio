@@ -44,6 +44,7 @@ local function bindOnce()
       B.kcF9 = System.Enum.ToObject(tKc, 290)
       B.kcF10 = System.Enum.ToObject(tKc, 291)
       B.kcF11 = System.Enum.ToObject(tKc, 292)
+      B.kcF12 = System.Enum.ToObject(tKc, 293)
     end
   end)
 
@@ -136,6 +137,7 @@ function M.IsKeyDown(name)
     or (name == "F9" and B.kcF9)
     or (name == "F10" and B.kcF10)
     or (name == "F11" and B.kcF11)
+    or (name == "F12" and B.kcF12)
   if not kc then return false end
   local ok, v = pcall(B.mGetKeyDown.Call, B.mGetKeyDown, kc)
   return ok and v == true

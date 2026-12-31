@@ -99,7 +99,8 @@ $BackgroundProcessNames = @(
     "steamwebhelper", "JagexLauncher",
     "chrome", "msedge", "copilotapp",
     "parsecd",
-    "Antigravity IDE", "agy", "node"
+    "Antigravity IDE", "agy", "node",
+    "BPSR-ZDPS", "ZDPS"
 )
 
 $RazerBloatServices = @(
@@ -204,8 +205,16 @@ function Invoke-LiveBoost {
     foreach ($name in $BackgroundProcessNames) {
         foreach ($p in (Get-Process -Name $name -ErrorAction SilentlyContinue)) {
             try {
+                $oldPri = $p.PriorityClass
                 $p.ProcessorAffinity = $topo.CCD1
-                $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+                # Keep ExitLag at Normal (not BelowNormal) on CCD1 so packet forwarding stays zero-jitter
+                # while demoting it from RealTime (24) so it can NEVER preempt BPSR.exe (High 13) on CCD0!
+                if ($name -eq "ExitLag") {
+                    $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::Normal
+                    Write-Log ("  [NET]  ExitLag (PID {0}) -> CCD1 (0x{1:X6}) + Normal (was {2})" -f $p.Id, ([int64]$topo.CCD1), $oldPri) "Green"
+                } else {
+                    $p.PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
+                }
                 $bgMoved++
             } catch {
                 $bgDenied++

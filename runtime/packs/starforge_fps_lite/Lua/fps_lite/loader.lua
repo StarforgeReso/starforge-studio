@@ -15,6 +15,7 @@ local luaRoot = ""
 local activePreset = "raid"
 local activeBadge = "RAID"
 local activeCombatPreset = "stock"
+local xrayIdx = 0
 local hudVisible = true
 local listener = nil
 local alive = false
@@ -179,6 +180,21 @@ local function onUpdate()
         bridge.Toast("Done: " .. tostring(sum), 10.0)
       end)
       bridge.Toast(tostring(msg), 5.0)
+    end
+  elseif bridge.IsKeyDown("F12") then
+    local cst = combat.GetStatus()
+    if cst.profActive then
+      local _, sum = combat.StopCombatProfile()
+      bridge.Toast("X-Ray Stopped: " .. tostring(sum), 9.0)
+    else
+      local order = combat.XRAY_ORDER
+      xrayIdx = (xrayIdx % #order) + 1
+      local arm = order[xrayIdx]
+      local outPath = (luaRoot ~= "" and (luaRoot .. "/fps_lite_combat_profile.json")) or nil
+      local _, msg = combat.StartCombatProfile(10.0, outPath, function(_, sum)
+        bridge.Toast("X-Ray Done: " .. tostring(sum), 10.0)
+      end, arm)
+      bridge.Toast(tostring(msg), 6.0)
     end
   end
 
