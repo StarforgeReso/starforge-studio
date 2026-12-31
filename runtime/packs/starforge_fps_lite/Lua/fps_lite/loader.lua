@@ -76,6 +76,21 @@ local function computeHudStats()
   return fps, ftMs, low1, peak
 end
 
+local COMBAT_BADGES = {
+  stock = "STK",
+  raid_safe = "SAFE",
+  combat_med = "CMED",
+  solo_max = "CMAX",
+}
+
+local function currentExtraTag()
+  local cst = combat.GetStatus()
+  if cst and cst.profActive then
+    return string.format("PROF %.0fs", math.ceil(tonumber(cst.profRemaining) or 0))
+  end
+  return COMBAT_BADGES[activeCombatPreset] or "STK"
+end
+
 local function cycleCombatPreset()
   local order = combat.COMBAT_PRESET_ORDER
   local curIdx = 1
@@ -87,7 +102,7 @@ local function cycleCombatPreset()
   if ok and p then
     activeCombatPreset = p.id
     clearSamples()
-    bridge.Toast("Combat -> " .. p.label)
+    bridge.Toast("F6 Combat -> " .. p.label, 5.5)
   end
 end
 
@@ -156,13 +171,13 @@ local function onUpdate()
     local cst = combat.GetStatus()
     if cst.profActive then
       local _, sum = combat.StopCombatProfile()
-      bridge.Toast("Combat Profile: " .. tostring(sum))
+      bridge.Toast("Profile: " .. tostring(sum), 9.0)
     else
       local outPath = (luaRoot ~= "" and (luaRoot .. "/fps_lite_combat_profile.json")) or nil
       local _, msg = combat.StartCombatProfile(10.0, outPath, function(_, sum)
-        bridge.Toast("Combat Profile: " .. tostring(sum))
+        bridge.Toast("Done: " .. tostring(sum), 10.0)
       end)
-      bridge.Toast(tostring(msg))
+      bridge.Toast(tostring(msg), 5.0)
     end
   end
 
@@ -178,7 +193,7 @@ local function onUpdate()
     if elapsed >= nextHudAt then
       nextHudAt = elapsed + 0.25
       local fps, ftMs, low1, peak = computeHudStats()
-      hud.Update(activeBadge, fps, ftMs, low1)
+      hud.Update(activeBadge, fps, ftMs, low1, currentExtraTag())
       if (not snapWritten) and sampleCount >= 180 then
         snapWritten = true
         pcall(writeOneShotSnap, fps, ftMs, low1, peak)

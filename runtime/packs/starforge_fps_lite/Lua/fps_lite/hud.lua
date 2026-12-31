@@ -9,6 +9,9 @@ local ui = {
   root = nil,
   label = nil,
   accentImg = nil,
+  toastGo = nil,
+  toastLabel = nil,
+  toastUntil = 0,
   visible = true,
   lastText = "",
   lastBucket = "",
@@ -134,6 +137,9 @@ function M.Destroy()
   ui.root = nil
   ui.label = nil
   ui.accentImg = nil
+  ui.toastGo = nil
+  ui.toastLabel = nil
+  ui.toastUntil = 0
   ui.lastText = ""
   ui.lastBucket = ""
 end
@@ -165,14 +171,14 @@ function M.Create(visible)
     local sh = tonumber(UnityEngine.Screen.height) or 1080
     setRect(api, root, 0, 0, sw, sh)
 
-    local pillW, pillH = 360, 32
+    local pillW, pillH = 420, 32
     local pad = 14
     local px, py = sw - pillW - pad, pad
 
-    local function makeBox(name, x, y, w, h, col)
+    local function makeBox(name, x, y, w, h, col, parent)
       local go = newObj(api, name)
       if not go then return nil, nil end
-      go.transform:SetParent(root.transform, false)
+      go.transform:SetParent((parent or root).transform, false)
       setRect(api, go, x, y, w, h)
       local img = addComp(api, go, api.tImg)
       if img then
@@ -199,6 +205,35 @@ function M.Create(visible)
     lbl.alignment = api.center
     lbl.supportRichText = false
     lbl.raycastTarget = false
+
+    -- Zero-error built-in toast strip directly below the FPS pill (never calls broken Z.TipsVM!)
+    local toastW, toastH = 540, 26
+    local tx, ty = sw - toastW - pad, py + pillH + 6
+    local toastGo = newObj(api, "ToastRoot")
+    if toastGo then
+      toastGo.transform:SetParent(root.transform, false)
+      setRect(api, toastGo, tx, ty, toastW, toastH)
+      makeBox("ToastBorder", -1, -1, toastW + 2, toastH + 2, colour(0.24, 0.68, 0.92, 0.88), toastGo)
+      makeBox("ToastBg", 0, 0, toastW, toastH, colour(0.05, 0.07, 0.11, 0.92), toastGo)
+      local tTxtGo = newObj(api, "ToastLabel")
+      if tTxtGo then
+        tTxtGo.transform:SetParent(toastGo.transform, false)
+        setRect(api, tTxtGo, 8, 0, toastW - 16, toastH)
+        local tLbl = addComp(api, tTxtGo, api.tTxt)
+        if tLbl then
+          tLbl.text = ""
+          tLbl.font = api.mono or api.font
+          tLbl.fontSize = 12
+          tLbl.color = colour(0.94, 0.97, 1.0, 1.0)
+          tLbl.alignment = api.center
+          tLbl.supportRichText = false
+          tLbl.raycastTarget = false
+          ui.toastLabel = tLbl
+        end
+      end
+      toastGo:SetActive(false)
+      ui.toastGo = toastGo
+    end
 
     root:SetActive(ui.visible)
     ui.root = root
@@ -231,7 +266,22 @@ function M.IsVisible()
   return ui.visible == true
 end
 
-function M.Update(badge, fps, frametimeMs, low1pct)
+function M.ShowToast(msg, durationSec)
+  if not ui.toastGo or not ui.toastLabel then return end
+  local now = (UnityEngine and UnityEngine.Time and tonumber(UnityEngine.Time.realtimeSinceStartup)) or os.clock()
+  ui.toastLabel.text = tostring(msg or "")
+  ui.toastUntil = now + (tonumber(durationSec) or 5.0)
+  pcall(function() ui.toastGo:SetActive(true) end)
+end
+
+function M.Update(badge, fps, frametimeMs, low1pct, extraTag)
+  if ui.toastGo and ui.toastUntil > 0 then
+    local now = (UnityEngine and UnityEngine.Time and tonumber(UnityEngine.Time.realtimeSinceStartup)) or os.clock()
+    if now >= ui.toastUntil then
+      ui.toastUntil = 0
+      pcall(function() ui.toastGo:SetActive(false) end)
+    end
+  end
   if not ui.visible then return end
   if not ui.label then
     M.Create(true)
@@ -243,8 +293,9 @@ function M.Update(badge, fps, frametimeMs, low1pct)
     M.Create(true)
     if not ui.label then return end
   end
+  local tag = (extraTag and extraTag ~= "") and (badge .. "·" .. extraTag) or badge
   local txt = string.format("%s  %d FPS  ·  %.1f ms  ·  1%% %d  (F6-F11)",
-    badge, fps, frametimeMs, low1pct)
+    tag, fps, frametimeMs, low1pct)
   if txt ~= ui.lastText then
     ui.label.text = txt
     ui.lastText = txt

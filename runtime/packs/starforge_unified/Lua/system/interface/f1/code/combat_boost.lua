@@ -87,6 +87,54 @@ local function ensureBase()
   pcall(tolua.loadassembly, "UnityEngine")
   pcall(tolua.loadassembly, "UnityEngine.CoreModule")
   pcall(tolua.loadassembly, "ZRenderPipeline")
+  pcall(tolua.loadassembly, "DOTween")
+  pcall(tolua.loadassembly, "DOTween.Modules")
+end
+
+-- Proven BPSR dependency-injection singleton resolver (`Panda.ZGame.DI.DIScopeManager.Resolve<T>()`)
+-- Used by ZEffectManager, HudMgr, and other Panda services that are NOT static .Instance fields.
+local diCache = {}
+local function resolveDI(typeName)
+  if diCache[typeName] ~= nil then return diCache[typeName] or nil end
+  ensureBase()
+  local targetT = safeType(typeName)
+  if not targetT then return nil end
+  local found = nil
+  pcall(function()
+    local diT = safeType("Panda.ZGame.DI.DIScopeManager")
+    if not diT then return end
+    local tType = typeof(System.Type)
+    local tBF = safeType("System.Reflection.BindingFlags")
+    local bfPub = System.Enum.ToObject(tBF, 28) -- Public | Instance | Static
+    local ms = optionalMethod(tType, "GetMethods", tBF):Call(diT, bfPub)
+    local mName = optionalMethod(safeType("System.Reflection.MemberInfo"), "get_Name")
+    local mIsGen = optionalMethod(safeType("System.Reflection.MethodBase"), "get_IsGenericMethodDefinition")
+    local mGetP = optionalMethod(safeType("System.Reflection.MethodBase"), "GetParameters")
+    local mMakeGen = optionalMethod(safeType("System.Reflection.MethodInfo"), "MakeGenericMethod", tType:MakeArrayType())
+    local mInvoke = optionalMethod(safeType("System.Reflection.MethodBase"), "Invoke", safeType("System.Object"), safeType("System.Object"):MakeArrayType())
+    local empty = tolua.toarray({}, safeType("System.Object"))
+    local typeArr = tolua.toarray({ targetT }, tType)
+    local diInst = nil
+    pcall(function() diInst = Panda.ZGame.DI.DIScopeManager.Instance end)
+    if not diInst then
+      local mGi = optionalMethod(diT, "get_Instance")
+      if mGi then pcall(function() diInst = mGi:Call() end) end
+    end
+    for i = 0, (ms and ms.Length or 0) - 1 do
+      local mi = ms[i]
+      if tostring(mName:Call(mi)) == "Resolve" and mIsGen:Call(mi) == true and mGetP:Call(mi).Length == 0 then
+        local closed = mMakeGen:Call(mi, typeArr)
+        local ok1, v1 = pcall(mInvoke.Call, mInvoke, closed, nil, empty)
+        if ok1 and v1 ~= nil then found = v1; break end
+        if diInst then
+          local ok2, v2 = pcall(mInvoke.Call, mInvoke, closed, diInst, empty)
+          if ok2 and v2 ~= nil then found = v2; break end
+        end
+      end
+    end
+  end)
+  if found ~= nil then diCache[typeName] = found end
+  return found
 end
 
 local function pandaQuality()
@@ -148,7 +196,8 @@ local function getHudInstance()
     local ok, v = pcall(R.hudGetInst.Call, R.hudGetInst)
     if ok and v ~= nil then return v end
   end
-  return nil
+  inst = resolveDI("Panda.Hud.HudMgr")
+  return inst
 end
 
 local function readHudNumbers()
@@ -442,9 +491,9 @@ local function bindEcsCloth()
     local mArrLen = assert(optionalMethod(arrT, "get_Length"))
     local mArrItem = assert(optionalMethod(arrT, "get_Item", I))
 
-    -- EntityMgr CharDict reflection (for discovering confirmed remote players cleanly!)
+    -- EntityMgr character dict reflection (probe get_CharDict / get_CanHitCharDict / charDic_ / entCharDict_)
     local tEntMgr = safeType("Panda.ZGame.ZEntityMgr")
-    local mCharDict = tEntMgr and optionalMethod(tEntMgr, "get_CharDict") or nil
+    local mCharDict = tEntMgr and (optionalMethod(tEntMgr, "get_CharDict") or optionalMethod(tEntMgr, "get_CanHitCharDict")) or nil
 
     return {
       world = world,
@@ -578,11 +627,15 @@ local function collectRemotePlayerEntities()
     end
   end)
 
-  -- 2. Nearby visible remote players in ZEntityMgr.CharDict (never monsters/bosses/NPCs!)
+  -- 2. Nearby visible remote players in ZEntityMgr (CharDict / CanHitCharDict / EntDic filtered by EntChar)
   pcall(function()
     local ctx = R.ecsCtx
-    if not (ctx and ctx.mCharDict and Z and Z.EntityMgr) then return end
-    local dict = ctx.mCharDict:Call(Z.EntityMgr)
+    if not (ctx and Z and Z.EntityMgr) then return end
+    local dict = ctx.mCharDict and ctx.mCharDict:Call(Z.EntityMgr) or nil
+    if not dict then
+      dict = ctx.getFieldVal(Z.EntityMgr, "charDict_") or ctx.getFieldVal(Z.EntityMgr, "canHitCharDict_")
+        or ctx.getFieldVal(Z.EntityMgr, "playerDic_") or ctx.getFieldVal(Z.EntityMgr, "charDic_")
+    end
     if not dict then return end
     local dt = ctx.ty(dict)
     local mVals = optionalMethod(dt, "get_Values")
@@ -966,24 +1019,37 @@ local function readEffectCountAndInfo(includeIntrospection)
   pcall(function()
     local mgr = nil
     pcall(function() mgr = Panda.ZEffect.ZEffectManager.Instance end)
+    if not mgr then mgr = resolveDI("Panda.ZEffect.ZEffectManager") end
     if not mgr then
       local t = safeType("Panda.ZEffect.ZEffectManager")
       local bt = t and optionalMethod(safeType("System.Type"), "get_BaseType"):Call(t)
       local gi = (t and optionalMethod(t, "get_Instance")) or (bt and optionalMethod(bt, "get_Instance"))
-      if gi then mgr = gi:Call() end
+      if gi then pcall(function() mgr = gi:Call() end) end
     end
+    if info then info.resolved = (mgr ~= nil) end
     if not mgr then return end
     local dict = nil
     pcall(function() dict = mgr.EffectDict end)
+    if dict == nil then
+      local t = safeType("Panda.ZEffect.ZEffectManager")
+      local mgd = t and optionalMethod(t, "get_EffectDict")
+      if mgd then pcall(function() dict = mgd:Call(mgr) end) end
+    end
     if dict ~= nil then
       pcall(function() count = tonumber(dict.Count) or -1 end)
+      if count < 0 then
+        pcall(function()
+          local dt = optionalMethod(safeType("System.Object"), "GetType"):Call(dict)
+          local mc = dt and optionalMethod(dt, "get_Count")
+          if mc then count = tonumber(mc:Call(dict)) or -1 end
+        end)
+      end
     end
     if includeIntrospection then
       pcall(function() info.lodEnabled = mgr.lodEnabled_ end)
       pcall(function() info.isEnabled = mgr.IsEnabled end)
       pcall(function() info.deActiveOnClose = mgr.IsDeActiveOnCloseGrade end)
       pcall(function() info.countMonitor = mgr.EffectCountMonitor end)
-      -- Probe method parameter counts for SetEffectGradeLimit / GetEffectLimitGradeGroup
       local t = safeType("Panda.ZEffect.ZEffectManager")
       if t then
         local tBF = safeType("System.Reflection.BindingFlags")
@@ -1011,6 +1077,7 @@ local function readEffectCountAndInfo(includeIntrospection)
 end
 
 local function readTweenCounts()
+  ensureBase()
   local act, play = -1, -1
   pcall(function()
     if DG and DG.Tweening and DG.Tweening.DOTween then
@@ -1021,6 +1088,16 @@ local function readTweenCounts()
   if act < 0 then
     pcall(function()
       local t = safeType("DG.Tweening.DOTween")
+      if not t then
+        -- Fallback: locate DOTween assembly dynamically via AppDomain
+        local curDom = optionalMethod(safeType("System.AppDomain"), "get_CurrentDomain"):Call()
+        local asms = optionalMethod(safeType("System.AppDomain"), "GetAssemblies"):Call(curDom)
+        local mAsmGetT = optionalMethod(safeType("System.Reflection.Assembly"), "GetType", safeType("System.String"), safeType("System.Boolean"))
+        for i = 0, (asms and asms.Length or 0) - 1 do
+          local cand = mAsmGetT:Call(asms[i], "DG.Tweening.DOTween", false)
+          if cand then t = cand; break end
+        end
+      end
       if not t then return end
       local ma = optionalMethod(t, "TotalActiveTweens")
       local mp = optionalMethod(t, "TotalPlayingTweens")
@@ -1070,13 +1147,32 @@ local function startReleaseRecorders()
   end
 
   local cats = {}
+  local tBF = safeType("System.Reflection.BindingFlags")
+  local bfStat = (tBF and System and System.Enum) and System.Enum.ToObject(tBF, 24) or nil -- Public | Static
+  local mGetField = bfStat and optionalMethod(safeType("System.Type"), "GetField", tStr, tBF) or nil
+  local mFieldVal = optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", safeType("System.Object"))
+  local mGetProp = bfStat and optionalMethod(safeType("System.Type"), "GetProperty", tStr, tBF) or nil
+  local mPropVal = optionalMethod(safeType("System.Reflection.PropertyInfo"), "GetValue", safeType("System.Object"), safeType("System.Object"):MakeArrayType())
   for _, cn in ipairs({ "Render", "Internal", "Memory", "Scripts" }) do
     pcall(function()
+      -- Unity 2022.3 ProfilerCategory.Render / Internal / Memory are static readonly properties or fields on the struct
       local m = optionalMethod(tCat, "get_" .. cn)
-      if m then cats[cn] = m:Call()
-      else
+      if m then cats[cn] = m:Call() end
+      if cats[cn] == nil then
         local p = optionalProp(tCat, cn)
         if p then cats[cn] = p:Get(nil, nil) end
+      end
+      if cats[cn] == nil and mGetProp and mPropVal then
+        local pi = mGetProp:Call(tCat, cn, bfStat)
+        if pi then cats[cn] = mPropVal:Call(pi, nil, nil) end
+      end
+      if cats[cn] == nil and mGetField and mFieldVal then
+        local fi = mGetField:Call(tCat, cn, bfStat)
+        if fi then cats[cn] = mFieldVal:Call(fi, nil) end
+      end
+      if cats[cn] == nil then
+        local okF, f = pcall(tolua.getfield, tCat, cn)
+        if okF and f then cats[cn] = f:Get(nil) end
       end
     end)
   end
@@ -1287,6 +1383,59 @@ local function finishProfile()
     end)
   end
   local hOnly, hClose = readHudNumbers()
+  local diag = { hud_resolved = (getHudInstance() ~= nil), job_workers = -1, passes_active = -1, passes_disabled = -1, ps_playing = -1, particles = -1, canvases = -1, lights = -1 }
+  pcall(function()
+    local tJobs = safeType("Unity.Jobs.LowLevel.Unsafe.JobsUtility")
+    local mj = tJobs and optionalMethod(tJobs, "get_JobWorkerCount")
+    if mj then diag.job_workers = tonumber(mj:Call()) or -1 end
+  end)
+  pcall(function()
+    if bindOutlinePasses() and R.mFindAll and R.lfPassActive then
+      local objs = R.mFindAll:Call(R.tPass)
+      if objs then
+        local onC, offC = 0, 0
+        for i = 0, objs.Length - 1 do
+          local p = objs[i]
+          if p then
+            local okV, v = pcall(R.lfPassActive.Get, R.lfPassActive, p)
+            if okV then
+              if v == true then onC = onC + 1 else offC = offC + 1 end
+            end
+          end
+        end
+        diag.passes_active = onC
+        diag.passes_disabled = offC
+      end
+    end
+  end)
+  pcall(function()
+    pcall(tolua.loadassembly, "UnityEngine.ParticleSystemModule")
+    pcall(tolua.loadassembly, "UnityEngine.UIModule")
+    local tObj = safeType("UnityEngine.Object")
+    local mFind = tObj and optionalMethod(tObj, "FindObjectsOfType", safeType("System.Type"))
+    if not mFind then return end
+    local tPs = safeType("UnityEngine.ParticleSystem")
+    if tPs then
+      local arr = mFind:Call(tPs)
+      local pPlay = optionalProp(tPs, "isPlaying")
+      local pCnt = optionalProp(tPs, "particleCount")
+      local playC, partC = 0, 0
+      for i = 0, (arr and arr.Length or 0) - 1 do
+        local ps = arr[i]
+        if ps then
+          if pPlay and pPlay:Get(ps, nil) == true then playC = playC + 1 end
+          partC = partC + ((pCnt and tonumber(pCnt:Get(ps, nil))) or 0)
+        end
+      end
+      diag.ps_total = arr and arr.Length or 0
+      diag.ps_playing = playC
+      diag.particles = partC
+    end
+    local tCv = safeType("UnityEngine.Canvas")
+    if tCv then local arr = mFind:Call(tCv); diag.canvases = arr and arr.Length or 0 end
+    local tLt = safeType("UnityEngine.Light")
+    if tLt then local arr = mFind:Call(tLt); diag.lights = arr and arr.Length or 0 end
+  end)
 
   local report = {
     captured_at = os.date("%Y-%m-%d %H:%M:%S"),
@@ -1302,6 +1451,7 @@ local function finishProfile()
     spikes_over_8_33ms = sp8,
     spikes_over_11_11ms = sp11,
     spikes_over_16_67ms = sp16,
+    engine_diag = diag,
     combat_modes = {
       numbers = STATE.numbersMode,
       remote_cloth = STATE.remoteClothMode,

@@ -165,12 +165,12 @@ function M.ToggleExclusiveFullscreen()
   return ok, after
 end
 
-function M.Toast(msg)
-  pcall(function()
-    if Z and Z.TipsVM and type(Z.TipsVM.OpenViewByContent) == "function" then
-      Z.TipsVM.OpenViewByContent("[FPS Lite] " .. tostring(msg))
-    end
-  end)
+function M.Toast(msg, durationSec)
+  -- Render cleanly inside the FPS Lite HUD banner (avoids broken Z.TipsVM config id=1 logError spam!)
+  local okH, hudMod = pcall(require, "fps_lite.hud")
+  if okH and type(hudMod) == "table" and type(hudMod.ShowToast) == "function" then
+    pcall(hudMod.ShowToast, "[FPS Lite] " .. tostring(msg), durationSec or 5.5)
+  end
 end
 
 function M.ReadSceneKey()
