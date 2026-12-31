@@ -1047,10 +1047,195 @@ local PROF = {
   ftmSamples = 0,
   ftmMainSum = 0, ftmRenderSum = 0, ftmWaitSum = 0, ftmGpuSum = 0,
   ftmMainPeak = 0, ftmGpuPeak = 0,
+  -- Exact Skill / Lance hit-count snapshot at start of capture (0 per-frame cost!)
+  skillStart = nil,
   -- Final report
   lastReport = nil,
   lastSummary = "Idle (click Run 10s Profile or press F11 in combat)",
 }
+
+-- Snapshot player's per-skill damage & hit counts from Z.DamageData.damageValue_ (runs ONCE at start & ONCE at end!)
+local function snapshotSelfSkills()
+  local out = {}
+  pcall(function()
+    if not (Z and Z.DamageData and Z.EntityMgr and Z.EntityMgr.PlayerEnt) then return end
+    local uuid = Z.EntityMgr.PlayerEnt.Uuid
+    if uuid == nil then return end
+    local tObj = safeType("System.Object")
+    local tType = typeof(System.Type)
+    local tBF = safeType("System.Reflection.BindingFlags")
+    local bfInst = System.Enum.ToObject(tBF, 52) -- Public | NonPublic | Instance
+    local mGetT = optionalMethod(tObj, "GetType")
+    local mGetF = optionalMethod(tType, "GetField", safeType("System.String"), tBF)
+    local mGetFs = optionalMethod(tType, "GetFields", tBF)
+    local mFVal = optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", tObj)
+    local mFName = optionalMethod(safeType("System.Reflection.MemberInfo"), "get_Name")
+    if not (mGetT and mGetF and mFVal) then return end
+
+    local ddT = mGetT:Call(Z.DamageData)
+    local fDmg = mGetF:Call(ddT, "damageValue_", bfInst)
+    local dmgDict = fDmg and mFVal:Call(fDmg, Z.DamageData) or nil
+    if not dmgDict then return end
+
+    -- Find player's inner dictionary matching tostring(uuid)
+    local dT = mGetT:Call(dmgDict)
+    local mKeys = optionalMethod(dT, "get_Keys")
+    local keys = mKeys and mKeys:Call(dmgDict) or nil
+    if not keys then return end
+    local kT = mGetT:Call(keys)
+    local mEnum = optionalMethod(kT, "GetEnumerator")
+    local en = mEnum and mEnum:Call(keys) or nil
+    if not en then return end
+    local eT = mGetT:Call(en)
+    local mMove = optionalMethod(eT, "MoveNext")
+    local mCur = optionalMethod(eT, "get_Current")
+    local mDisp = optionalMethod(eT, "Dispose")
+    local genArgs = optionalMethod(tType, "GetGenericArguments"):Call(dT)
+    local mItem = genArgs and optionalMethod(dT, "get_Item", genArgs[0]) or nil
+    local targetKey = tostring(uuid)
+    local inner = nil
+    if mMove and mCur and mItem then
+      pcall(function()
+        local guard = 0
+        while mMove:Call(en) and guard < 256 do
+          guard = guard + 1
+          local k = mCur:Call(en)
+          if tostring(k) == targetKey then
+            inner = mItem:Call(dmgDict, k)
+            break
+          end
+        end
+      end)
+    end
+    if mDisp then pcall(mDisp.Call, mDisp, en) end
+    if not inner then return end
+
+    -- Walk player's skill damage entries
+    local inT = mGetT:Call(inner)
+    local inArgs = optionalMethod(tType, "GetGenericArguments"):Call(inT)
+    local mInItem = inArgs and optionalMethod(inT, "get_Item", inArgs[0]) or nil
+    local inKeys = optionalMethod(inT, "get_Keys"):Call(inner)
+    local inEn = optionalMethod(mGetT:Call(inKeys), "GetEnumerator"):Call(inKeys)
+    local inET = mGetT:Call(inEn)
+    local mInMove = optionalMethod(inET, "MoveNext")
+    local mInCur = optionalMethod(inET, "get_Current")
+    local mInDisp = optionalMethod(inET, "Dispose")
+
+    local entryFields = nil
+    pcall(function()
+      local guard = 0
+      while mInMove:Call(inEn) and guard < 512 do
+        guard = guard + 1
+        local dk = mInCur:Call(inEn)
+        local data = mInItem:Call(inner, dk)
+        if data then
+          if not entryFields and mGetFs and mFName then
+            entryFields = {}
+            local fs = mGetFs:Call(mGetT:Call(data), bfInst)
+            for i = 0, (fs and fs.Length or 0) - 1 do
+              entryFields[#entryFields + 1] = { name = tostring(mFName:Call(fs[i])), fi = fs[i] }
+            end
+          end
+          local rec = { damage_id = tostring(dk) }
+          if entryFields then
+            for _, ef in ipairs(entryFields) do
+              local okV, v = pcall(mFVal.Call, mFVal, ef.fi, data)
+              if okV and v ~= nil then
+                local nv = tonumber(v)
+                if nv ~= nil then rec[ef.name] = nv end
+              end
+            end
+          end
+          local sid = rec.skillId or tonumber(dk)
+          pcall(function()
+            local row = Z.TableMgr.GetTable("RecountTableMgr").GetRow(tonumber(dk), true)
+            if row and type(row.RecountName) == "string" and row.RecountName ~= "" then
+              rec.name = row.RecountName
+            else
+              local cfg = sid and Z.TableMgr.GetTable("SkillTableMgr").GetRow(sid, true)
+              local nm = cfg and cfg.Name
+              if type(nm) == "table" then nm = nm[2] or nm[1] end
+              if type(nm) == "string" and nm ~= "" then rec.name = nm end
+            end
+          end)
+          out[tostring(dk)] = rec
+        end
+      end
+    end)
+    if mInDisp then pcall(mInDisp.Call, mInDisp, inEn) end
+  end)
+  return out
+end
+
+local function diffSelfSkills(beforeMap, afterMap, elapsedSec)
+  local list = {}
+  local totalHits, totalDmg = 0, 0
+  local hitFieldName = nil
+  for dk, cur in pairs(afterMap or {}) do
+    local prev = (beforeMap and beforeMap[dk]) or {}
+    local dmgDelta = (tonumber(cur.actualValue) or 0) - (tonumber(prev.actualValue) or 0)
+    -- Detect whichever hit-count field BPSR's DamageData entry exposes (count, hitCount, times, etc.)
+    local hitsDelta = 0
+    for _, fn in ipairs({ "count", "hitCount", "hitTimes", "times", "triggerCount", "attackCount", "num", "hitNum" }) do
+      if cur[fn] ~= nil then
+        hitFieldName = hitFieldName or fn
+        hitsDelta = math.max(0, (tonumber(cur[fn]) or 0) - (tonumber(prev[fn]) or 0))
+        break
+      end
+    end
+    if dmgDelta > 0 or hitsDelta > 0 then
+      totalHits = totalHits + hitsDelta
+      totalDmg = totalDmg + dmgDelta
+      local row = {
+        damage_id = dk,
+        skill_id = cur.skillId,
+        name = cur.name or ("Skill " .. tostring(cur.skillId or dk)),
+        hits = hitsDelta,
+        hits_per_sec = tonumber(string.format("%.2f", hitsDelta / math.max(0.1, elapsedSec))),
+        damage = dmgDelta,
+      }
+      -- Include raw numeric fields on first row if hitFieldName wasn't matched so we see exact field names!
+      if not hitFieldName and #list == 0 then row.raw_fields = cur end
+      list[#list + 1] = row
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.hits ~= b.hits then return a.hits > b.hits end
+    return a.damage > b.damage
+  end)
+  return {
+    total_hits = totalHits,
+    total_hits_per_sec = tonumber(string.format("%.2f", totalHits / math.max(0.1, elapsedSec))),
+    total_damage = totalDmg,
+    dps = math.floor(totalDmg / math.max(0.1, elapsedSec)),
+    hit_field = hitFieldName or "unmatched_check_raw_fields",
+    skills = list,
+  }
+end
+
+local function dumpCombatSettingIds()
+  local out = {}
+  pcall(function()
+    if not (E and type(E.SettingID) == "table") then return end
+    local getFn = Z and Z.SettingVM and Z.SettingVM.Get
+    for k, id in pairs(E.SettingID) do
+      local kl = string.lower(tostring(k))
+      if string.find(kl, "effect", 1, true) or string.find(kl, "damage", 1, true)
+        or string.find(kl, "num", 1, true) or string.find(kl, "hud", 1, true)
+        or string.find(kl, "hit", 1, true) or string.find(kl, "float", 1, true)
+        or string.find(kl, "skill", 1, true) or string.find(kl, "other", 1, true)
+        or string.find(kl, "battle", 1, true) or string.find(kl, "camera", 1, true) then
+        local val = "?"
+        if type(getFn) == "function" then
+          local okV, v = pcall(getFn, id)
+          if okV then val = tostring(v) end
+        end
+        out[tostring(k)] = tostring(id) .. "=" .. val
+      end
+    end
+  end)
+  return out
+end
 
 local function readEffectCountAndInfo(includeIntrospection)
   local count = -1
@@ -1428,6 +1613,9 @@ local function finishProfile()
   PROF.luaEndKb = math.floor(collectgarbage("count"))
   PROF.gc0End, PROF.csMemEndMb = readGcSnapshot()
   local _, fxIntrospect = readEffectCountAndInfo(true)
+  local skillAfter = snapshotSelfSkills()
+  local skillDiff = diffSelfSkills(PROF.skillStart, skillAfter, PROF.elapsed)
+  local combatSettingIds = dumpCombatSettingIds()
 
   local recOut = {}
   for _, r in ipairs(PROF.recorders) do
@@ -1478,6 +1666,7 @@ local function finishProfile()
       qSnap.unityShadowDist = tonumber(qs("shadowDistance")) or -1
       qSnap.skinWeights = tostring(qs("skinWeights") or "?")
       qSnap.pixelLightCount = tonumber(qs("pixelLightCount")) or -1
+      qSnap.maxQueuedFrames = tonumber(qs("maxQueuedFrames")) or -1
     end
   end)
   local hOnly, hClose = readHudNumbers()
@@ -1593,25 +1782,34 @@ local function finishProfile()
     unavailable_recorders = PROF.unavailableRecorders,
     quality = qSnap,
     effect_manager_introspect = fxIntrospect,
+    skills_delta = skillDiff,
+    combat_setting_ids = combatSettingIds,
   }
 
   PROF.lastReport = report
-  local dcStr = type(recOut["Draw Calls Count"]) == "table" and tostring(math.floor(recOut["Draw Calls Count"].avg)) or "N/A"
-  local spStr = type(recOut["SetPass Calls Count"]) == "table" and tostring(math.floor(recOut["SetPass Calls Count"].avg)) or "N/A"
-  local ftStr = (type(report.frame_timing) == "table")
-    and string.format("Main %.1f / GPU %.1f ms", report.frame_timing.cpu_main_avg_ms, report.frame_timing.gpu_avg_ms)
-    or "FTM N/A"
+  local topSkillStr = ""
+  if skillDiff and skillDiff.skills and skillDiff.skills[1] then
+    local top = skillDiff.skills[1]
+    topSkillStr = string.format(" | Top: %s %d hits (%.1f/s) · Total %d hits",
+      tostring(top.name), top.hits or 0, top.hits_per_sec or 0, skillDiff.total_hits or 0)
+  elseif skillDiff and (skillDiff.total_damage or 0) > 0 then
+    topSkillStr = string.format(" | DPS %d", skillDiff.dps or 0)
+  end
   PROF.lastSummary = string.format(
-    "%.0f FPS (%.1f ms · 1%% %.0f) | FX %.0f (pk %d) | Tw %.0f | DC %s / SP %s | %s",
-    report.avg_fps, report.mean_ms, report.low_1pct_fps,
-    report.workload.effects_avg, report.workload.effects_peak,
-    report.workload.tweens_playing_avg, dcStr, spStr, ftStr
+    "%.0f FPS (%.1f ms · 1%% %.0f)%s",
+    report.avg_fps, report.mean_ms, report.low_1pct_fps, topSkillStr
   )
 
   if PROF.outPath and PROF.outPath ~= "" then
     pcall(function()
+      local encoded = encodeSimpleJson(report)
       local f = io.open(PROF.outPath, "wb")
-      if f then f:write(encodeSimpleJson(report) .. "\n"); f:close() end
+      if f then f:write(encoded .. "\n"); f:close() end
+      -- Also append to multi-run history JSONL so A/B comparisons never overwrite previous runs!
+      local histPath = PROF.outPath:gsub("%.json$", "_history.jsonl")
+      if histPath == PROF.outPath then histPath = PROF.outPath .. ".jsonl" end
+      local hf = io.open(histPath, "ab")
+      if hf then hf:write(encoded .. "\n"); hf:close() end
     end)
   end
 
@@ -1641,6 +1839,7 @@ function M.StartCombatProfile(durationSec, outPath, onDone)
   PROF.ftmSamples = 0
   PROF.ftmMainSum, PROF.ftmRenderSum, PROF.ftmWaitSum, PROF.ftmGpuSum = 0, 0, 0, 0
   PROF.ftmMainPeak, PROF.ftmGpuPeak = 0, 0
+  PROF.skillStart = snapshotSelfSkills()
   PROF.active = true
   PROF.draining = false
   PROF.drainLeft = 0
