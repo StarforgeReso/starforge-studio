@@ -95,9 +95,9 @@ $BackgroundProcessNames = @(
     "ExitLag",
     "DiscordCanary", "Discord", "discord_media", "DiscordSystemHelper",
     "Creative Cloud", "Creative Cloud UI Helper", "CCXProcess", "Adobe Desktop Service", "AdobeIPCBroker", "CoreSync",
-    "RazerAppEngine", "RzEngineMon", "RazerExperienceService",
-    "steamwebhelper",
-    "chrome", "msedge",
+    "RazerAppEngine", "RzEngineMon", "RazerExperienceService", "GameManagerService3",
+    "steamwebhelper", "JagexLauncher",
+    "chrome", "msedge", "copilotapp",
     "parsecd",
     "Antigravity IDE", "agy", "node"
 )
