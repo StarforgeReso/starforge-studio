@@ -86,10 +86,10 @@ local function renderCombatTab(ctx, ov, cb, startY)
   for i, qp in ipairs(quick) do
     local qid, qlbl = qp.id, qp.label
     local qw = (i == #quick) and (w - qStep * (#quick - 1)) or (qStep - 8)
-    local isCur = (qid == "stock" and st.numbersMode == "stock" and st.remoteClothMode == "stock" and st.effectGradeMode == "stock" and not st.stripOutlinePasses)
-      or (qid == "raid_safe" and st.numbersMode == "mine" and st.remoteClothMode == "cull" and st.effectGradeMode == "stock" and not st.stripOutlinePasses)
-      or (qid == "combat_med" and st.numbersMode == "mine" and st.remoteClothMode == "cull" and st.effectGradeMode == "EMiddle" and st.stripOutlinePasses)
-      or (qid == "solo_max" and st.numbersMode == "off" and st.remoteClothMode == "cull" and st.effectGradeMode == "ELow" and st.stripOutlinePasses)
+    local isCur = (qid == "stock" and st.numbersMode == "stock" and not st.raidClutterOff and st.remoteClothMode == "stock" and st.effectGradeMode == "stock" and not st.stripOutlinePasses)
+      or (qid == "raid_safe" and st.numbersMode == "simple" and st.raidClutterOff and st.remoteClothMode == "cull" and st.effectGradeMode == "stock" and not st.stripOutlinePasses)
+      or (qid == "combat_med" and st.numbersMode == "simple" and st.raidClutterOff and st.remoteClothMode == "cull" and st.effectGradeMode == "EMiddle" and st.stripOutlinePasses)
+      or (qid == "solo_max" and st.numbersMode == "off" and st.raidClutterOff and st.remoteClothMode == "cull" and st.effectGradeMode == "ELow" and st.stripOutlinePasses)
     button(root, x + (i - 1) * qStep, y, qw, 30, qlbl, function()
       if not cb then ctx.show("Combat boost unavailable"); return end
       local ok, res = cb.ApplyCombatPreset(qid)
@@ -103,12 +103,12 @@ local function renderCombatTab(ctx, ov, cb, startY)
   text(root, x, y, w, 16, "LAYER A — COMBAT SAFE (ZERO MECHANIC RISK · PRESERVES ALL BOSS TELEGRAPHS & SELF CLOTH)", 11, activeCol, ctx.left)
   y = y + 20
 
-  -- Floating Damage Numbers row
+  -- Floating Damage Numbers row (Native SettingID 3010/3011 + HudMgr)
   box(root, x, y, w, 46, ink("border"))
   box(root, x + 1, y + 1, w - 2, 44, ink("card"))
-  text(root, x + 12, y + 5, 290, 17, "Floating Damage Numbers (HudMgr)", 13, fg, ctx.left)
-  text(root, x + 12, y + 23, 295, 16, "Hides other 19 players' numbers in raids; keeps HP bars.", 11, muted, ctx.left)
-  local numModes = { { id = "stock", label = "Stock" }, { id = "mine", label = "Mine Only" }, { id = "off", label = "Off" } }
+  text(root, x + 12, y + 5, 290, 17, "Floating Damage Numbers (Native 3010/3011)", 13, fg, ctx.left)
+  text(root, x + 12, y + 23, 295, 16, "Cuts multi-target & raid number storm; keeps HP bars.", 11, muted, ctx.left)
+  local numModes = { { id = "stock", label = "Stock" }, { id = "simple", label = "Simple" }, { id = "off", label = "Off" } }
   local bx = x + w - 252
   for i, nm in ipairs(numModes) do
     local nid = nm.id
@@ -163,13 +163,23 @@ local function renderCombatTab(ctx, ov, cb, startY)
     end, { size = 11, selected = (st.effectGradeMode == fid) })
   end
 
-  -- Outline + SobelOutlineFinal strip row
+  -- Outline + SobelOutlineFinal + Raid Clutter strip row
   y = y + 52
   box(root, x, y, w, 44, ink("border"))
   box(root, x + 1, y + 1, w - 2, 42, ink("card"))
-  text(root, x + 12, y + 4, 340, 17, "Strip Outline & SobelOutlineFinal Passes", 13, fg, ctx.left)
-  text(root, x + 12, y + 22, 360, 16, "Eliminates full-screen Sobel edge pass & outline draw calls.", 11, muted, ctx.left)
-  button(root, x + w - 168, y + 8, 156, 28, st.stripOutlinePasses and "Outline Strip   ON" or "Outline Strip   OFF", function()
+  text(root, x + 12, y + 4, 285, 17, "Raid Clutter & Outline Strip", 13, fg, ctx.left)
+  text(root, x + 12, y + 22, 295, 16, "Hides other VFX/Aoyi/names/pets/shake + Sobel outline.", 11, muted, ctx.left)
+  button(root, x + w - 318, y + 8, 150, 28, st.raidClutterOff and "Raid Strip   ON" or "Raid Strip   OFF", function()
+    if not cb then return end
+    local _, msg = cb.SetRaidClutterOff(not st.raidClutterOff)
+    ctx.show(tostring(msg))
+    ctx.render()
+  end, {
+    size = 11,
+    background = st.raidClutterOff and ink("active", 0.16) or ink("border"),
+    textColor = st.raidClutterOff and activeCol or fg,
+  })
+  button(root, x + w - 162, y + 8, 150, 28, st.stripOutlinePasses and "Outline Strip   ON" or "Outline Strip   OFF", function()
     if not cb then return end
     local _, msg = cb.SetStripOutlinePasses(not st.stripOutlinePasses)
     ctx.show(tostring(msg))

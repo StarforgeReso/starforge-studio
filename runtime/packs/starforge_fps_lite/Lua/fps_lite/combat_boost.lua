@@ -28,6 +28,7 @@ if type(orig) ~= "table" then
     hudCaptured = false,
     hudOnlyPlayer = nil,
     hudClose = nil,
+    settings = {}, -- [settingId] = original value from settingVM.Get(id)
     effectGradeCaptured = false,
     effectGrade = nil,
     outlineCaptured = false,
@@ -37,9 +38,11 @@ if type(orig) ~= "table" then
   }
   rawset(_G, ORIG_KEY, orig)
 end
+if type(orig.settings) ~= "table" then orig.settings = {} end
 
 local STATE = {
-  numbersMode = "stock",       -- "stock" | "mine" | "off"
+  numbersMode = "stock",       -- "stock" | "simple" | "mine" | "off"
+  raidClutterOff = false,      -- Native E.SettingID raid clutter strip (EffOther, Aoyi, OtherNames, OtherPets, Shake)
   remoteClothMode = "stock",   -- "stock" | "throttle" | "cull"
   effectGradeMode = "stock",   -- "stock" | "EMiddle" | "ELow"
   stripOutlinePasses = false,
@@ -158,8 +161,100 @@ local function parseEffectGradeEnum(name)
 end
 
 -- ============================================================================
--- 1. HudMgr Floating Damage Number Controls (100% Reversible, Telegraph-Safe)
+-- 1. Native E.SettingID + HudMgr Combat Controls (100% Reversible, Telegraph-Safe)
 -- ============================================================================
+
+local function getSettingVM()
+  local vm = nil
+  pcall(function()
+    if Z and Z.VMMgr and type(Z.VMMgr.GetVM) == "function" then
+      vm = Z.VMMgr.GetVM("setting")
+    end
+  end)
+  if vm == nil then
+    pcall(function()
+      if Z and Z.SettingVM then vm = Z.SettingVM end
+    end)
+  end
+  return vm
+end
+
+local function settingIdByName(name, fallbackId)
+  local id = nil
+  pcall(function()
+    if E and type(E.SettingID) == "table" then id = E.SettingID[name] end
+  end)
+  return id or fallbackId
+end
+
+local function readNativeSetting(id)
+  local vm = getSettingVM()
+  if not (vm and type(vm.Get) == "function" and id ~= nil) then return nil end
+  local ok, v = pcall(vm.Get, id)
+  if ok then return v end
+  -- Some VMs use colon self-call
+  ok, v = pcall(vm.Get, vm, id)
+  return ok and v or nil
+end
+
+local function writeNativeSetting(id, wantBool)
+  local vm = getSettingVM()
+  if not (vm and type(vm.Set) == "function" and id ~= nil) then return false, "setting VM unavailable" end
+  local cur = readNativeSetting(id)
+  if orig.settings[id] == nil and cur ~= nil then
+    orig.settings[id] = cur
+  end
+  local target = wantBool
+  if type(cur) == "number" then
+    target = wantBool and 1 or 0
+  elseif type(cur) == "string" then
+    target = wantBool and "1" or "0"
+  elseif type(cur) == "boolean" then
+    target = (wantBool == true)
+  end
+  local ok, res = pcall(vm.Set, id, target)
+  if not ok then ok, res = pcall(vm.Set, vm, id, target) end
+  local after = readNativeSetting(id)
+  return ok and (res ~= false), after
+end
+
+local function restoreNativeSetting(id)
+  local saved = orig.settings[id]
+  if saved == nil then return true end
+  local vm = getSettingVM()
+  if not (vm and type(vm.Set) == "function") then return false end
+  local ok = pcall(vm.Set, id, saved)
+  if not ok then ok = pcall(vm.Set, vm, id, saved) end
+  return ok
+end
+
+local RAID_CLUTTER_SPECS = {
+  { name = "EffOther",                   fallback = 3004, raidVal = false }, -- Hide other players' skill VFX
+  { name = "HideOtherAoyiSkill",         fallback = 1030, raidVal = true  }, -- Hide other players' ultimates
+  { name = "OtherPlayerHeadInformation", fallback = 4003, raidVal = false }, -- Hide other players' nameplates
+  { name = "OtherPetHud",                fallback = 4008, raidVal = false }, -- Hide other players' pet HUDs
+  { name = "CameraSeismicScreen",        fallback = 1014, raidVal = false }, -- Disable crit camera shake
+}
+
+function M.SetRaidClutterOff(enable)
+  enable = (enable == true)
+  local applied = 0
+  for _, sp in ipairs(RAID_CLUTTER_SPECS) do
+    local id = settingIdByName(sp.name, sp.fallback)
+    if id then
+      if enable then
+        if writeNativeSetting(id, sp.raidVal) then applied = applied + 1 end
+      else
+        if restoreNativeSetting(id) then applied = applied + 1 end
+      end
+    end
+  end
+  STATE.raidClutterOff = enable
+  STATE.lastActionNote = enable
+    and string.format("Raid Clutter Strip -> ON (%d native settings)", applied)
+    or string.format("Raid Clutter Strip -> Stock (%d restored)", applied)
+  return applied > 0, STATE.lastActionNote
+end
 
 local function bindHud()
   if R.hudBound then return R.hudType ~= nil end
@@ -280,39 +375,65 @@ end
 
 function M.SetDamageNumbersMode(mode)
   mode = tostring(mode or "stock"):lower()
-  if mode ~= "stock" and mode ~= "mine" and mode ~= "off" then
+  if mode ~= "stock" and mode ~= "simple" and mode ~= "mine" and mode ~= "off" then
     return false, "Invalid damage numbers mode: " .. mode
   end
-  local curOnly, curClose = readHudNumbers()
-  if curOnly == nil and curClose == nil then
-    STATE.numbersMode = mode
-    return false, "HudMgr not ready yet (enter world first)"
-  end
-  if not orig.hudCaptured then
-    orig.hudOnlyPlayer = curOnly
-    orig.hudClose = curClose
-    orig.hudCaptured = true
-  end
 
-  local wantOnly, wantClose
+  local idClose = settingIdByName("HudNumberClose", 3010)
+  local idSimple = settingIdByName("HudNumberSimple", 3011)
+  local nativeOk = false
+  local rbClose, rbSimple = nil, nil
+
   if mode == "stock" then
-    wantOnly = orig.hudOnlyPlayer
-    wantClose = orig.hudClose
+    local c1 = restoreNativeSetting(idClose)
+    local c2 = restoreNativeSetting(idSimple)
+    nativeOk = c1 or c2
+    rbClose = readNativeSetting(idClose)
+    rbSimple = readNativeSetting(idSimple)
+  elseif mode == "simple" then
+    local c1, r1 = writeNativeSetting(idClose, false)
+    local c2, r2 = writeNativeSetting(idSimple, true)
+    nativeOk = c1 or c2
+    rbClose, rbSimple = r1, r2
   elseif mode == "mine" then
-    wantOnly = true
-    wantClose = false
+    local c1, r1 = writeNativeSetting(idClose, false)
+    local c2, r2 = writeNativeSetting(idSimple, true)
+    nativeOk = c1 or c2
+    rbClose, rbSimple = r1, r2
   else -- "off"
-    wantOnly = orig.hudOnlyPlayer
-    wantClose = true
+    local c1, r1 = writeNativeSetting(idClose, true)
+    nativeOk = c1
+    rbClose = r1
+    rbSimple = readNativeSetting(idSimple)
   end
 
-  local ok, rOnly, rClose = writeHudNumbers(wantOnly, wantClose)
-  if not ok then return false, tostring(rOnly) end
+  -- Also mirror to HudMgr if resolved (provides player-only filter in addition to SettingVM!)
+  local curOnly, curClose = readHudNumbers()
+  local hudOk = false
+  if curOnly ~= nil or curClose ~= nil then
+    if not orig.hudCaptured then
+      orig.hudOnlyPlayer = curOnly
+      orig.hudClose = curClose
+      orig.hudCaptured = true
+    end
+    local wantOnly, wantClose
+    if mode == "stock" then wantOnly, wantClose = orig.hudOnlyPlayer, orig.hudClose
+    elseif mode == "mine" then wantOnly, wantClose = true, false
+    elseif mode == "simple" then wantOnly, wantClose = orig.hudOnlyPlayer, false
+    else wantOnly, wantClose = orig.hudOnlyPlayer, true end
+    hudOk = writeHudNumbers(wantOnly, wantClose)
+  end
+
+  if not nativeOk and not hudOk then
+    STATE.numbersMode = mode
+    return false, "SettingVM & HudMgr not ready yet (enter world first)"
+  end
   STATE.numbersMode = mode
-  local label = (mode == "mine" and "Damage Numbers -> Mine Only (Raid Safe)")
-    or (mode == "off" and "Damage Numbers -> Off")
+  local label = (mode == "off" and "Damage Numbers -> OFF (Max Lance FPS)")
+    or (mode == "simple" and "Damage Numbers -> Simple")
+    or (mode == "mine" and "Damage Numbers -> Simple / Mine")
     or "Damage Numbers -> Stock"
-  STATE.lastActionNote = string.format("%s [only=%s close=%s]", label, tostring(rOnly), tostring(rClose))
+  STATE.lastActionNote = string.format("%s [close=%s simple=%s]", label, tostring(rbClose), tostring(rbSimple))
   return true, STATE.lastActionNote
 end
 
@@ -986,10 +1107,10 @@ end
 
 -- Convenience compound Combat Mode presets (used by FPS Lite F6 & Unified 1-click buttons)
 M.COMBAT_PRESETS = {
-  stock = { id = "stock", label = "Stock Combat", numbers = "stock", cloth = "stock", effect = "stock", outline = false },
-  raid_safe = { id = "raid_safe", label = "Raid Safe (My Numbers + Remote Cloth Cull)", numbers = "mine", cloth = "cull", effect = "stock", outline = false },
-  combat_med = { id = "combat_med", label = "Combat Budget Med (Safe + VFX Med + No Outline)", numbers = "mine", cloth = "cull", effect = "EMiddle", outline = true },
-  solo_max = { id = "solo_max", label = "Solo Max Test (No Numbers + Remote Cloth + VFX Low)", numbers = "off", cloth = "cull", effect = "ELow", outline = true },
+  stock = { id = "stock", label = "Stock Combat", numbers = "stock", clutter = false, cloth = "stock", effect = "stock", outline = false },
+  raid_safe = { id = "raid_safe", label = "Raid Safe (Simple Numbers + Raid Clutter Off + Remote Cloth)", numbers = "simple", clutter = true, cloth = "cull", effect = "stock", outline = false },
+  combat_med = { id = "combat_med", label = "Combat Med (Simple Numbers + Raid Strip + VFX Med)", numbers = "simple", clutter = true, cloth = "cull", effect = "EMiddle", outline = true },
+  solo_max = { id = "solo_max", label = "Max Lance FPS (Numbers OFF + Raid Strip + VFX Low)", numbers = "off", clutter = true, cloth = "cull", effect = "ELow", outline = true },
 }
 M.COMBAT_PRESET_ORDER = { "stock", "raid_safe", "combat_med", "solo_max" }
 
@@ -997,6 +1118,7 @@ function M.ApplyCombatPreset(presetId)
   local p = M.COMBAT_PRESETS[tostring(presetId or "stock")]
   if not p then return false, "Unknown combat preset" end
   M.SetDamageNumbersMode(p.numbers)
+  M.SetRaidClutterOff(p.clutter == true)
   M.SetRemoteClothMode(p.cloth)
   M.SetEffectGradeMode(p.effect)
   M.SetStripOutlinePasses(p.outline)
@@ -1006,6 +1128,7 @@ end
 
 function M.RestoreAll()
   pcall(M.SetDamageNumbersMode, "stock")
+  pcall(M.SetRaidClutterOff, false)
   pcall(M.SetRemoteClothMode, "stock")
   pcall(M.SetEffectGradeMode, "stock")
   pcall(M.SetStripOutlinePasses, false)
@@ -1217,20 +1340,15 @@ local function dumpCombatSettingIds()
   local out = {}
   pcall(function()
     if not (E and type(E.SettingID) == "table") then return end
-    local getFn = Z and Z.SettingVM and Z.SettingVM.Get
     for k, id in pairs(E.SettingID) do
       local kl = string.lower(tostring(k))
       if string.find(kl, "effect", 1, true) or string.find(kl, "damage", 1, true)
         or string.find(kl, "num", 1, true) or string.find(kl, "hud", 1, true)
         or string.find(kl, "hit", 1, true) or string.find(kl, "float", 1, true)
-        or string.find(kl, "skill", 1, true) or string.find(kl, "other", 1, true)
-        or string.find(kl, "battle", 1, true) or string.find(kl, "camera", 1, true) then
-        local val = "?"
-        if type(getFn) == "function" then
-          local okV, v = pcall(getFn, id)
-          if okV then val = tostring(v) end
-        end
-        out[tostring(k)] = tostring(id) .. "=" .. val
+        or string.find(kl, "other", 1, true) or string.find(kl, "aoyi", 1, true)
+        or string.find(kl, "seismic", 1, true) then
+        local v = readNativeSetting(id)
+        out[tostring(k)] = tostring(id) .. "=" .. tostring(v == nil and "?" or v)
       end
     end
   end)
@@ -1748,9 +1866,13 @@ local function finishProfile()
     engine_diag = diag,
     combat_modes = {
       numbers = STATE.numbersMode,
+      raid_clutter_off = STATE.raidClutterOff,
       remote_cloth = STATE.remoteClothMode,
       effect_grade = STATE.effectGradeMode,
       strip_outline = STATE.stripOutlinePasses,
+      native_hud_close = readNativeSetting(settingIdByName("HudNumberClose", 3010)),
+      native_hud_simple = readNativeSetting(settingIdByName("HudNumberSimple", 3011)),
+      native_eff_other = readNativeSetting(settingIdByName("EffOther", 3004)),
       hud_only_player = hOnly,
       hud_number_close = hClose,
       ecs_remote_players = STATE.ecsRemotePlayers,
@@ -1930,6 +2052,7 @@ end
 function M.GetStatus()
   return {
     numbersMode = STATE.numbersMode,
+    raidClutterOff = STATE.raidClutterOff,
     remoteClothMode = STATE.remoteClothMode,
     effectGradeMode = STATE.effectGradeMode,
     stripOutlinePasses = STATE.stripOutlinePasses,
