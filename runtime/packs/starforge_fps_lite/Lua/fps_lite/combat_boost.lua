@@ -229,12 +229,29 @@ local function restoreNativeSetting(id)
 end
 
 local RAID_CLUTTER_SPECS = {
-  { name = "EffOther",                   fallback = 3004, raidVal = false }, -- Hide other players' skill VFX
-  { name = "HideOtherAoyiSkill",         fallback = 1030, raidVal = true  }, -- Hide other players' ultimates
-  { name = "OtherPlayerHeadInformation", fallback = 4003, raidVal = false }, -- Hide other players' nameplates
-  { name = "OtherPetHud",                fallback = 4008, raidVal = false }, -- Hide other players' pet HUDs
-  { name = "CameraSeismicScreen",        fallback = 1014, raidVal = false }, -- Disable crit camera shake
+  { name = "EffOther",           fallback = 3004, raidVal = -1    }, -- -1 = OFF for other players' skill VFX
+  { name = "HideOtherAoyiSkill", fallback = 1030, raidVal = true  }, -- Hide other players' ultimates
+  { name = "OtherPetHud",        fallback = 4008, raidVal = 0     }, -- Hide other players' pet HUDs
+  { name = "CameraSeismicScreen",fallback = 1014, raidVal = false }, -- Disable crit camera shake
 }
+
+local function writeNativeSettingExact(id, wantVal)
+  local vm = getSettingVM()
+  if not (vm and type(vm.Set) == "function" and id ~= nil) then return false, "setting VM unavailable" end
+  local cur = readNativeSetting(id)
+  if orig.settings[id] == nil and cur ~= nil then
+    orig.settings[id] = cur
+  end
+  local target = wantVal
+  if type(wantVal) == "boolean" then
+    if type(cur) == "number" then target = wantVal and 1 or 0
+    elseif type(cur) == "string" then target = wantVal and "1" or "0" end
+  end
+  local ok, res = pcall(vm.Set, id, target)
+  if not ok then ok, res = pcall(vm.Set, vm, id, target) end
+  local after = readNativeSetting(id)
+  return ok and (res ~= false), after
+end
 
 function M.SetRaidClutterOff(enable)
   enable = (enable == true)
@@ -243,7 +260,7 @@ function M.SetRaidClutterOff(enable)
     local id = settingIdByName(sp.name, sp.fallback)
     if id then
       if enable then
-        if writeNativeSetting(id, sp.raidVal) then applied = applied + 1 end
+        if writeNativeSettingExact(id, sp.raidVal) then applied = applied + 1 end
       else
         if restoreNativeSetting(id) then applied = applied + 1 end
       end
@@ -390,16 +407,21 @@ function M.SetDamageNumbersMode(mode)
     nativeOk = c1 or c2
     rbClose = readNativeSetting(idClose)
     rbSimple = readNativeSetting(idSimple)
-  elseif mode == "simple" then
-    local c1, r1 = writeNativeSetting(idClose, false)
+  elseif mode == "simple" or mode == "mine" then
+    -- Respect users who already have floating damage numbers OFF (3010=true): never turn numbers back ON!
+    local curCloseVal = readNativeSetting(idClose)
+    local alreadyOff = (curCloseVal == true or curCloseVal == 1 or curCloseVal == "1")
+    if not alreadyOff then
+      local c1, r1 = writeNativeSetting(idClose, false)
+      nativeOk = nativeOk or c1
+      rbClose = r1
+    else
+      rbClose = curCloseVal
+      nativeOk = true
+    end
     local c2, r2 = writeNativeSetting(idSimple, true)
-    nativeOk = c1 or c2
-    rbClose, rbSimple = r1, r2
-  elseif mode == "mine" then
-    local c1, r1 = writeNativeSetting(idClose, false)
-    local c2, r2 = writeNativeSetting(idSimple, true)
-    nativeOk = c1 or c2
-    rbClose, rbSimple = r1, r2
+    nativeOk = nativeOk or c2
+    rbSimple = r2
   else -- "off"
     local c1, r1 = writeNativeSetting(idClose, true)
     nativeOk = c1
@@ -1172,10 +1194,79 @@ local PROF = {
   ftmMainPeak = 0, ftmGpuPeak = 0,
   -- Exact Skill / Lance hit-count snapshot at start of capture (0 per-frame cost!)
   skillStart = nil,
+  -- Native UpdateBeat / LateUpdateBeat combat listener profiler (active ONLY during F11!)
+  beatWrapped = nil,
+  beatStats = nil,
+  beatSumUb = 0,
+  beatSumLub = 0,
+  beatCurUb = 0,
+  beatCurLub = 0,
   -- Final report
   lastReport = nil,
   lastSummary = "Idle (click Run 10s Profile or press F11 in combat)",
 }
+
+local function unwrapBeats()
+  if type(PROF.beatWrapped) ~= "table" then return end
+  for _, w in ipairs(PROF.beatWrapped) do
+    if w.target and w.target[w.field] == w.proxy then
+      w.target[w.field] = w.orig
+    end
+  end
+  PROF.beatWrapped = nil
+end
+
+local function wrapBeatsForCombat()
+  unwrapBeats()
+  local wrapped, stats = {}, {}
+  PROF.beatWrapped = wrapped
+  PROF.beatStats = stats
+  PROF.beatSumUb, PROF.beatSumLub = 0, 0
+  PROF.beatCurUb, PROF.beatCurLub = 0, 0
+
+  local function wrapOne(beatObj, beatName)
+    if not (beatObj and type(beatObj.list) == "table") then return 0 end
+    local head = beatObj.list
+    local node = head._next
+    local cnt = 0
+    while node and node ~= head and cnt < 500 do
+      local val = node.value
+      local isTbl = (type(val) == "table" and type(val.func) == "function")
+      local origFn = isTbl and val.func or (type(val) == "function" and val or nil)
+      if origFn then
+        local info = debug and debug.getinfo and debug.getinfo(origFn, "Sl")
+        local src = (info and tostring(info.short_src or info.source or "?")) or "?"
+        local line = (info and tonumber(info.linedefined)) or 0
+        local st = { beat = beatName, src = src, line = line, total_ms = 0, max_ms = 0, calls = 0 }
+        stats[#stats + 1] = st
+        local function rec(t0, ...)
+          local dtMs = (os.clock() - t0) * 1000.0
+          st.total_ms = st.total_ms + dtMs
+          if dtMs > st.max_ms then st.max_ms = dtMs end
+          st.calls = st.calls + 1
+          if beatName == "UB" then PROF.beatCurUb = PROF.beatCurUb + dtMs
+          else PROF.beatCurLub = PROF.beatCurLub + dtMs end
+          return ...
+        end
+        local function proxy(...)
+          return rec(os.clock(), origFn(...))
+        end
+        if isTbl then
+          val.func = proxy
+          wrapped[#wrapped + 1] = { target = val, field = "func", orig = origFn, proxy = proxy }
+        else
+          node.value = proxy
+          wrapped[#wrapped + 1] = { target = node, field = "value", orig = origFn, proxy = proxy }
+        end
+        cnt = cnt + 1
+      end
+      node = node._next
+    end
+    return cnt
+  end
+  pcall(wrapOne, UpdateBeat, "UB")
+  pcall(wrapOne, LateUpdateBeat, "LUB")
+end
 
 -- Snapshot player's per-skill damage & hit counts from Z.DamageData.damageValue_ (runs ONCE at start & ONCE at end!)
 local function snapshotSelfSkills()
@@ -1700,6 +1791,7 @@ end
 local function finishProfile()
   PROF.active = false
   PROF.draining = false
+  unwrapBeats()
 
   for _, r in ipairs(PROF.recorders) do
     if r.mDispose then pcall(r.mDispose.Call, r.mDispose, r.rec) end
@@ -1906,6 +1998,29 @@ local function finishProfile()
     effect_manager_introspect = fxIntrospect,
     skills_delta = skillDiff,
     combat_setting_ids = combatSettingIds,
+    lua_beats = (function()
+      local top = {}
+      local st = PROF.beatStats or {}
+      table.sort(st, function(a, b) return a.total_ms > b.total_ms end)
+      for i = 1, math.min(15, #st) do
+        local s = st[i]
+        if s.total_ms > 0 then
+          top[#top + 1] = {
+            beat = s.beat, src = s.src, line = s.line,
+            avg_ms = tonumber(string.format("%.3f", s.total_ms / math.max(1, n))),
+            max_ms = tonumber(string.format("%.2f", s.max_ms)),
+            tot_ms = tonumber(string.format("%.1f", s.total_ms)),
+            calls = s.calls,
+          }
+        end
+      end
+      return {
+        listeners_wrapped = #st,
+        avg_ub_ms = tonumber(string.format("%.3f", PROF.beatSumUb / math.max(1, n))),
+        avg_lub_ms = tonumber(string.format("%.3f", PROF.beatSumLub / math.max(1, n))),
+        top_listeners = top,
+      }
+    end)(),
   }
 
   PROF.lastReport = report
@@ -1962,6 +2077,7 @@ function M.StartCombatProfile(durationSec, outPath, onDone)
   PROF.ftmMainSum, PROF.ftmRenderSum, PROF.ftmWaitSum, PROF.ftmGpuSum = 0, 0, 0, 0
   PROF.ftmMainPeak, PROF.ftmGpuPeak = 0, 0
   PROF.skillStart = snapshotSelfSkills()
+  wrapBeatsForCombat()
   PROF.active = true
   PROF.draining = false
   PROF.drainLeft = 0
@@ -1999,6 +2115,9 @@ function M.Tick(dt, now)
       PROF.frames = PROF.frames + 1
       profDt[PROF.frames] = dt
     end
+    PROF.beatSumUb = PROF.beatSumUb + PROF.beatCurUb
+    PROF.beatSumLub = PROF.beatSumLub + PROF.beatCurLub
+    PROF.beatCurUb, PROF.beatCurLub = 0, 0
   end
 
   pollFrameTimingManager()
