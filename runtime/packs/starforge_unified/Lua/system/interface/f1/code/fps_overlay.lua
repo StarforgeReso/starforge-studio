@@ -169,7 +169,7 @@ local TIER_PROFILES = {
       softVegetation = false,
       streamingMipmapsActive = false,
       asyncUploadTimeSlice = 2,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     quality = {
       FrameRate = "EUnlimit",
@@ -217,7 +217,7 @@ local TIER_PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 64,
       softParticles = true,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     quality = {
       FrameRate = "EUnlimit",
@@ -260,7 +260,7 @@ local TIER_PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 256,
       softParticles = true,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     quality = {
       FrameRate = "EUnlimit",

@@ -137,7 +137,7 @@ M.PROFILES = {
       softParticles = false,
       softVegetation = false,
       asyncUploadTimeSlice = 2,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -191,7 +191,7 @@ M.PROFILES = {
       softParticles = false,
       softVegetation = false,
       asyncUploadTimeSlice = 2,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -239,7 +239,7 @@ M.PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 64,
       softParticles = true,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     panda = {
       FrameRate = "EUnlimit",
@@ -286,7 +286,7 @@ M.PROFILES = {
       enableLODCrossFade = true,
       particleRaycastBudget = 256,
       softParticles = true,
-      maxQueuedFrames = 1,
+      maxQueuedFrames = 2,
     },
     panda = {
       FrameRate = "EUnlimit",
