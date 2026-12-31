@@ -187,6 +187,10 @@ local function getHudInstance()
   if not bindHud() then return nil end
   local inst = nil
   pcall(function()
+    if Z and Z.HudMgr ~= nil then inst = Z.HudMgr end
+  end)
+  if inst ~= nil then return inst end
+  pcall(function()
     if Panda and Panda.Hud and Panda.Hud.HudMgr then
       inst = Panda.Hud.HudMgr.Instance
     end
@@ -197,6 +201,36 @@ local function getHudInstance()
     if ok and v ~= nil then return v end
   end
   inst = resolveDI("Panda.Hud.HudMgr")
+  if inst ~= nil then return inst end
+  -- Walk BaseType chain up to 5 levels for Singleton<T>.get_Instance or static instance field
+  pcall(function()
+    local tType = typeof(System.Type)
+    local mBase = optionalMethod(tType, "get_BaseType")
+    local tBF = safeType("System.Reflection.BindingFlags")
+    local bfStat = tBF and System.Enum.ToObject(tBF, 56) or nil -- Public | NonPublic | Static
+    local mGetF = bfStat and optionalMethod(tType, "GetField", safeType("System.String"), tBF) or nil
+    local mFVal = optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", safeType("System.Object"))
+    local cur = R.hudType
+    for _ = 1, 5 do
+      if not cur then break end
+      local mg = optionalMethod(cur, "get_Instance")
+      if mg then
+        local okV, v = pcall(mg.Call, mg)
+        if okV and v ~= nil then inst = v; R.hudGetInst = mg; break end
+      end
+      if mGetF and mFVal then
+        for _, fn in ipairs({ "Instance", "instance_", "_instance", "s_Instance", "m_Instance" }) do
+          local fi = mGetF:Call(cur, fn, bfStat)
+          if fi then
+            local okV, v = pcall(mFVal.Call, mFVal, fi, nil)
+            if okV and v ~= nil then inst = v; break end
+          end
+        end
+        if inst ~= nil then break end
+      end
+      cur = mBase and mBase:Call(cur) or nil
+    end
+  end)
   return inst
 end
 
@@ -882,7 +916,12 @@ local function bindOutlinePasses()
     local tBF = safeType("System.Reflection.BindingFlags")
     local bfAll = System.Enum.ToObject(tBF, 62)
     local mGetF = optionalMethod(tType, "GetField", safeType("System.String"), tBF)
-    local lfCtor = tolua.getconstructor(safeType("LuaInterface.LuaField"), safeType("System.Reflection.FieldInfo"), tType)
+    local tLuaField = nil
+    pcall(function()
+      if LuaInterface and LuaInterface.LuaField then tLuaField = typeof(LuaInterface.LuaField) end
+    end)
+    tLuaField = tLuaField or safeType("LuaInterface.LuaField")
+    local lfCtor = tLuaField and tolua.getconstructor(tLuaField, safeType("System.Reflection.FieldInfo"), tType) or nil
     local function wrapF(nm)
       local fi = mGetF and mGetF:Call(tPass, nm, bfAll)
       return (fi and lfCtor) and lfCtor:Call(fi, tPass) or nil
@@ -1029,11 +1068,26 @@ local function readEffectCountAndInfo(includeIntrospection)
     if info then info.resolved = (mgr ~= nil) end
     if not mgr then return end
     local dict = nil
-    pcall(function() dict = mgr.EffectDict end)
-    if dict == nil then
-      local t = safeType("Panda.ZEffect.ZEffectManager")
-      local mgd = t and optionalMethod(t, "get_EffectDict")
+    local t = safeType("Panda.ZEffect.ZEffectManager")
+    if t then
+      local mgd = optionalMethod(t, "get_EffectDict")
       if mgd then pcall(function() dict = mgd:Call(mgr) end) end
+    end
+    if dict == nil then pcall(function() dict = mgr.EffectDict end) end
+    if dict == nil and t then
+      pcall(function()
+        local tBF = safeType("System.Reflection.BindingFlags")
+        local bfInst = System.Enum.ToObject(tBF, 52) -- Public | NonPublic | Instance
+        local mGF = optionalMethod(typeof(System.Type), "GetField", safeType("System.String"), tBF)
+        local mFV = optionalMethod(safeType("System.Reflection.FieldInfo"), "GetValue", safeType("System.Object"))
+        for _, fn in ipairs({ "effectDict_", "m_EffectDict", "EffectDict", "_effectDict" }) do
+          local fi = mGF and mGF:Call(t, fn, bfInst)
+          if fi then
+            local v = mFV:Call(fi, mgr)
+            if v ~= nil then dict = v; break end
+          end
+        end
+      end)
     end
     if dict ~= nil then
       pcall(function() count = tonumber(dict.Count) or -1 end)
@@ -1045,19 +1099,25 @@ local function readEffectCountAndInfo(includeIntrospection)
         end)
       end
     end
-    if includeIntrospection then
-      pcall(function() info.lodEnabled = mgr.lodEnabled_ end)
-      pcall(function() info.isEnabled = mgr.IsEnabled end)
-      pcall(function() info.deActiveOnClose = mgr.IsDeActiveOnCloseGrade end)
-      pcall(function() info.countMonitor = mgr.EffectCountMonitor end)
-      local t = safeType("Panda.ZEffect.ZEffectManager")
-      if t then
+    if includeIntrospection and t then
+      pcall(function()
+        local mLod = optionalMethod(t, "get_lodEnabled_")
+        if mLod then info.lodEnabled = mLod:Call(mgr) end
+        local mEn = optionalMethod(t, "get_IsEnabled")
+        if mEn then info.isEnabled = mEn:Call(mgr) end
+        local mDe = optionalMethod(t, "get_IsDeActiveOnCloseGrade")
+        if mDe then info.deActiveOnClose = mDe:Call(mgr) end
+        local mCm = optionalMethod(t, "get_EffectCountMonitor")
+        if mCm then info.countMonitor = mCm:Call(mgr) end
+      end)
+      pcall(function()
         local tBF = safeType("System.Reflection.BindingFlags")
         local flags = System.Enum.ToObject(tBF, 60)
-        local ms = optionalMethod(safeType("System.Type"), "GetMethods", tBF):Call(t, flags)
+        local ms = optionalMethod(typeof(System.Type), "GetMethods", tBF):Call(t, flags)
         local mName = optionalMethod(safeType("System.Reflection.MemberInfo"), "get_Name")
         local mParams = optionalMethod(safeType("System.Reflection.MethodBase"), "GetParameters")
         local mPType = optionalMethod(safeType("System.Reflection.ParameterInfo"), "get_ParameterType")
+        local mToStr = optionalMethod(safeType("System.Object"), "ToString")
         local sigs = {}
         for i = 0, (ms and ms.Length or 0) - 1 do
           local mi = ms[i]
@@ -1065,12 +1125,12 @@ local function readEffectCountAndInfo(includeIntrospection)
           if nm == "SetEffectGradeLimit" or nm == "GetEffectGradeLimit" or nm == "GetEffectLimitGradeGroup" or nm == "GetEffectLimitGrade" then
             local ps = mParams:Call(mi)
             local pList = {}
-            for j = 0, ps.Length - 1 do pList[#pList + 1] = tostring(mPType:Call(ps[j])) end
+            for j = 0, ps.Length - 1 do pList[#pList + 1] = tostring(mToStr:Call(mPType:Call(ps[j]))) end
             sigs[#sigs + 1] = nm .. "(" .. table.concat(pList, ", ") .. ")"
           end
         end
         info.limitSignatures = sigs
-      end
+      end)
     end
   end)
   return count, info
@@ -1147,6 +1207,8 @@ local function startReleaseRecorders()
   end
 
   local cats = {}
+  local mStartStr3 = optionalMethod(tRec, "StartNew", tStr, tStr, tInt)
+  local mStartStr2 = optionalMethod(tRec, "StartNew", tStr, tStr)
   local tBF = safeType("System.Reflection.BindingFlags")
   local bfStat = (tBF and System and System.Enum) and System.Enum.ToObject(tBF, 24) or nil -- Public | Static
   local mGetField = bfStat and optionalMethod(safeType("System.Type"), "GetField", tStr, tBF) or nil
@@ -1176,6 +1238,16 @@ local function startReleaseRecorders()
       end
     end)
   end
+  -- If categories still nil, try Unity.Profiling.ProfilerCategory(string) constructor
+  if not next(cats) then
+    local catCtor = nil
+    pcall(function() catCtor = tolua.getconstructor(tCat, tStr) end)
+    if catCtor then
+      for _, cn in ipairs({ "Render", "Internal", "Memory", "Scripts" }) do
+        pcall(function() cats[cn] = catCtor:Call(cn) end)
+      end
+    end
+  end
 
   local specs = {
     { cat = "Render",   name = "Draw Calls Count",       scale = 1 },
@@ -1201,13 +1273,17 @@ local function startReleaseRecorders()
 
   for _, sp in ipairs(specs) do
     local catObj = cats[sp.cat]
-    if not catObj then
+    if not catObj and not mStartStr3 and not mStartStr2 then
       unavail[sp.name] = "category unavailable"
     else
       local okR, rec = pcall(function()
-        if mStart4 and optDefault then return mStart4:Call(catObj, sp.name, 1, optDefault) end
-        if mStart3 then return mStart3:Call(catObj, sp.name, 1) end
-        if mStart2 then return mStart2:Call(catObj, sp.name) end
+        if catObj then
+          if mStart4 and optDefault then return mStart4:Call(catObj, sp.name, 1, optDefault) end
+          if mStart3 then return mStart3:Call(catObj, sp.name, 1) end
+          if mStart2 then return mStart2:Call(catObj, sp.name) end
+        end
+        if mStartStr3 then return mStartStr3:Call(sp.cat, sp.name, 1) end
+        if mStartStr2 then return mStartStr2:Call(sp.cat, sp.name) end
         return nil
       end)
       local valid = okR and rec ~= nil and (readProp(rec, pValid) == true)
@@ -1370,9 +1446,21 @@ local function finishProfile()
   local q = pandaQuality()
   if q then
     pcall(function()
+      qSnap.QualityGrade = tostring(q.QualityGrade):gsub("^.*%.", "")
+      qSnap.ShadowGrade = tostring(q.ShadowGrade):gsub("^.*%.", "")
+      qSnap.CSMShadowDistance = tonumber(q.CSMShadowDistance) or -1
+      qSnap.PostEffectGrade = tostring(q.PostEffectGrade):gsub("^.*%.", "")
+      qSnap.SceneDetailGrade = tostring(q.SceneDetailGrade):gsub("^.*%.", "")
+      qSnap.CharDetailGrade = tostring(q.CharDetailGrade):gsub("^.*%.", "")
       qSnap.EffectDetailGrade = tostring(q.EffectDetailGrade):gsub("^.*%.", "")
+      qSnap.TextureQuality = tostring(q.TextureQuality):gsub("^.*%.", "")
+      qSnap.LodBias = tonumber(q.LodBias) or -1
       qSnap.EnableOutline = (q.EnableOutline == true)
       qSnap.EnableAA = (q.EnableAA == true)
+      qSnap.EnableBloom = (q.EnableBloom == true)
+      qSnap.EnableSsr = (q.EnableSsr == true)
+      qSnap.EnableVolumeFog = (q.EnableVolumeFog == true)
+      qSnap.EnableLightScattering = (q.EnableLightScattering == true)
       qSnap.CharLimit = tonumber(q.CharLimit) or -1
       qSnap.BulletLimit = tonumber(q.BulletLimit) or -1
       qSnap.MaxParticleCount = tonumber(q.MaxParticleCount) or -1
@@ -1382,8 +1470,18 @@ local function finishProfile()
       qSnap.SrpBatchSwitch = (q.SrpBatchSwitch == true)
     end)
   end
+  pcall(function()
+    local tQs = safeType("UnityEngine.QualitySettings")
+    if tQs then
+      local function qs(nm) local p = optionalProp(tQs, nm); return p and p:Get(nil, nil) or nil end
+      qSnap.unityShadows = tostring(qs("shadows") or "?")
+      qSnap.unityShadowDist = tonumber(qs("shadowDistance")) or -1
+      qSnap.skinWeights = tostring(qs("skinWeights") or "?")
+      qSnap.pixelLightCount = tonumber(qs("pixelLightCount")) or -1
+    end
+  end)
   local hOnly, hClose = readHudNumbers()
-  local diag = { hud_resolved = (getHudInstance() ~= nil), job_workers = -1, passes_active = -1, passes_disabled = -1, ps_playing = -1, particles = -1, canvases = -1, lights = -1 }
+  local diag = { hud_resolved = (getHudInstance() ~= nil), job_workers = -1, passes_active = -1, passes_disabled = -1, active_pass_names = {}, ps_playing = -1, particles = -1, canvases = -1, lights = -1 }
   pcall(function()
     local tJobs = safeType("Unity.Jobs.LowLevel.Unsafe.JobsUtility")
     local mj = tJobs and optionalMethod(tJobs, "get_JobWorkerCount")
@@ -1394,17 +1492,24 @@ local function finishProfile()
       local objs = R.mFindAll:Call(R.tPass)
       if objs then
         local onC, offC = 0, 0
+        local onList = {}
         for i = 0, objs.Length - 1 do
           local p = objs[i]
           if p then
             local okV, v = pcall(R.lfPassActive.Get, R.lfPassActive, p)
             if okV then
-              if v == true then onC = onC + 1 else offC = offC + 1 end
+              if v == true then
+                onC = onC + 1
+                onList[#onList + 1] = tostring(p.name or "?")
+              else
+                offC = offC + 1
+              end
             end
           end
         end
         diag.passes_active = onC
         diag.passes_disabled = offC
+        diag.active_pass_names = onList
       end
     end
   end)

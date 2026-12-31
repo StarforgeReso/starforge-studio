@@ -40,10 +40,10 @@ local function writeOneShotSnap(fps, ftMs, low1, peakFps)
   local f = io.open(luaRoot .. "/fps_lite_snap.txt", "wb")
   if not f then return end
   local cap = bridge.ReadCapStatus()
-  f:write(string.format("preset=%s\nbadge=%s\nhud=%s\nfps=%d\npeak_fps=%d\nft_ms=%.2f\nlow_1pct=%d\nsamples=%d\nlua_kb=%d\nscene=%s\ntargetFps=%s\nvSyncCount=%s\npandaVSync=%s\npandaFrameRate=%s\nfsMode=%s\ntime=%d\n",
+  f:write(string.format("preset=%s\nbadge=%s\nhud=%s\nfps=%d\npeak_fps=%d\nft_ms=%.2f\nlow_1pct=%d\nsamples=%d\nlua_kb=%d\nscene=%s\ntargetFps=%s\nvSyncCount=%s\npandaVSync=%s\npandaFrameRate=%s\nfsMode=%s\npassesOff=%s\ntime=%d\n",
     tostring(activePreset), tostring(activeBadge), tostring(hudVisible),
     fps or 0, peakFps or 0, ftMs or 0, low1 or 0, sampleCount, floor(collectgarbage("count")), tostring(lastSceneId),
-    cap.targetFps, cap.vSync, cap.pandaVSync, cap.pandaRate, cap.fsMode, os.time()))
+    cap.targetFps, cap.vSync, cap.pandaVSync, cap.pandaRate, cap.fsMode, cap.passesOff, os.time()))
   f:close()
 end
 
@@ -112,7 +112,7 @@ local function cyclePreset()
     if presets.ORDER[i] == activePreset then curIdx = i; break end
   end
   local nextId = presets.ORDER[(curIdx % #presets.ORDER) + 1]
-  local ok, prof = bridge.ApplyPreset(nextId)
+  local ok, prof, passesOff = bridge.ApplyPreset(nextId)
   if ok and prof then
     activePreset = prof.id
     activeBadge = prof.badge
@@ -122,7 +122,7 @@ local function cyclePreset()
     end
     clearSamples()
     bridge.SaveState(luaRoot, activePreset, hudVisible)
-    bridge.Toast("Preset -> " .. prof.label)
+    bridge.Toast(string.format("Preset -> %s (%d passes OFF)", prof.label, tonumber(passesOff) or 0), 5.5)
   end
 end
 
@@ -135,7 +135,8 @@ local function reloadLite()
     require("fps_lite.loader").Start(luaRoot)
   end, debug.traceback)
   if ok then
-    bridge.Toast("Hot-reloaded FPS Lite cleanly")
+    local cap = require("fps_lite.bridge").ReadCapStatus()
+    require("fps_lite.bridge").Toast(string.format("Reloaded FPS Lite (%s passes OFF)", tostring(cap.passesOff or "?")), 5.5)
   elseif type(logError) == "function" then
     pcall(logError, "[StarForge FPS Lite] reload error: " .. tostring(err))
   end

@@ -515,10 +515,12 @@ function M.ApplyPreset(presetId)
     end)
   end
 
-  applyRenderPasses(effectiveDisablePasses(prof.disablePasses, prof.panda and prof.panda.UpScaleGrade))
+  local disabled, kept = applyRenderPasses(effectiveDisablePasses(prof.disablePasses, prof.panda and prof.panda.UpScaleGrade))
+  B.lastPassesDisabled = disabled
+  B.lastPassesKept = kept
   setBackgroundLoadLow(prof.bgLoadLow == true)
   M.TryTuneLuaGC()
-  return true, prof
+  return true, prof, disabled
 end
 
 function M.CycleUpscaler(presetId)
@@ -549,13 +551,8 @@ end
 function M.ReapplyPassesOnly(presetId)
   local prof = presets.PROFILES[presetId]
   if not prof or prof.restoreOnly then return end
-  local curUp = nil
-  pcall(function()
-    local q = pandaSettings()
-    if q then curUp = tostring(q.UpScaleGrade or ""):gsub("^.*%.", "") end
-  end)
-  applyRenderPasses(effectiveDisablePasses(prof.disablePasses, curUp))
-  M.EnforceUncap(presetId)
+  -- Full preset reapply on scene entry so BPSR's scene-load quality reset never leaves shadows/detail/passes ON!
+  M.ApplyPreset(presetId)
 end
 
 -- Lightweight drift guard (called at 2s cadence, never per-frame): keeps game from re-enabling VSync or 120 FPS cap
@@ -595,7 +592,7 @@ function M.EnforceUncap(presetId)
 end
 
 function M.ReadCapStatus()
-  local st = { targetFps = "?", vSync = "?", pandaVSync = "?", pandaRate = "?", fsMode = "?" }
+  local st = { targetFps = "?", vSync = "?", pandaVSync = "?", pandaRate = "?", fsMode = "?", passesOff = tostring(B.lastPassesDisabled or -1) }
   pcall(function() st.targetFps = tostring(UnityEngine.Application.targetFrameRate) end)
   local vs = getQsProp("vSyncCount")
   if vs ~= nil then st.vSync = tostring(vs) end
